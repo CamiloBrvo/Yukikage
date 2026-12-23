@@ -1,0 +1,26 @@
+// Plays scenes in the real game and records what comes out of the speakers (the dev server must run on :5190).
+//   node tools/audio-game.mjs [scene ...]      writes $TMPDIR/yukikage-audio/game_<scene>.wav and prints levels, music state and active layers
+import { chromium } from 'playwright-core'; import fs from 'node:fs'; import { wav, lufs, peak, toDb, spectrum, sheet, SR } from './audio-dsp.mjs';
+const OUT = (process.env.TMPDIR || '/tmp/') + 'yukikage-audio/'; fs.mkdirSync(OUT, { recursive: true });
+/* [name, seconds, set-up, repeated every .5 s] */
+const S = {
+  title: [9, G => { G.setState('title'); }],
+  walk: [9, G => { G.start(); G.player.teleport(0, undefined, 60); G.sky.setHours(10); G.weather.force('clear', true); }, G => { G.events.emit('step', { pos: G.player.pos, surface: 'snow', speed: 1.6, who: G.player }); }],
+  blizzard: [7, G => { G.player.teleport(-60, undefined, 60); G.weather.force('blizzard', true); }],
+  lake: [7, G => { G.weather.force('clear', true); G.player.teleport(20, undefined, 34); }],
+  night: [8, G => { G.sky.setHours(22); G.player.teleport(-95, undefined, 60); }],
+  house: [16, G => { G.sky.setHours(19); G.weather.force('snow', true); const r = G.world.rooms.find(r => /minka|teahouse/.test(r.kind)) ?? G.world.rooms[0]; if (r) G.player.teleport(r.center.x, r.center.y - r.half.y + .1, r.center.z); }],
+  combat: [14, G => { G.weather.force('clear', true); G.sky.setHours(12); G.player.teleport(0, undefined, 60); G.events.emit('enemy.alert', { enemy: { pos: G.player.pos.clone().add({ x: 6, y: 0, z: 0 }) } }); G.events.emit('combat', { on: true }); }, (G, i) => { const p = G.player.pos.clone(); p.x += 1.5; p.y += 1; if (i % 3 === 0) G.events.emit('swing', { pos: p, heavy: i % 2 === 0, n: i, who: G.player }); if (i % 3 === 1) G.events.emit(i % 2 ? 'parry' : 'hit', { pos: p, surface: 'flesh' }); if (i === 20) G.events.emit('combat', { on: false }); }],
+};
+const want = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(S), b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--mute-audio'] }), all = [];
+try {
+  const p = await b.newPage({ viewport: { width: 640, height: 360 } }); p.on('console', m => { if (/error|warn/.test(m.type()) && /audio|event|Audio/.test(m.text())) console.log(`[${m.type()}]`, m.text().slice(0, 400)); }); p.on('pageerror', e => console.log('[pageerror]', e.stack?.slice(0, 400)));
+  await p.goto('http://localhost:5190/?test&q=low' + (process.env.URLQ || '')); await p.waitForFunction(() => window.__game?.ready || document.body.dataset.error, null, { timeout: 60000 }); await p.mouse.click(2, 2);
+  await p.waitForFunction(() => window.__game.audio?.mixer?.bank, null, { timeout: 15000 });
+  await p.evaluate(() => { const M = window.__game.audio.mixer, c = M.ctx, n = c.createScriptProcessor(4096, 2, 2); window.__rec = null; n.onaudioprocess = e => { if (window.__rec) for (const k of [0, 1]) window.__rec[k].push(e.inputBuffer.getChannelData(k).slice()); }; M.limiter.connect(n); n.connect(c.destination); });
+  for (const k of want) { const [sec, init, tick] = S[k]; const info = await p.evaluate(async ([sec, init, tick]) => { const G = window.__game, A = G.audio, F = s => s && new Function('return (' + s + ')')(); F(init)(G); window.__rec = [[], []]; const T = F(tick); let vmax = 0; for (let i = 0; i < sec * 2; i++) { T?.(G, i); await new Promise(r => setTimeout(r, 500)); vmax = Math.max(vmax, A.mixer.voices.size); } const r = window.__rec; window.__rec = null; const join = a => { const o = new Float32Array(a.length * 4096); a.forEach((x, i) => o.set(x, i * 4096)); return o; }, b64 = f => { const u = new Uint8Array(f.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
+      return { L: b64(join(r[0])), R: b64(join(r[1])), rate: A.mixer.ctx.sampleRate, music: A.music.state, voices: vmax, stats: { ...A.mixer.stats }, shift: A.mixer.shift, room: G.player?.room?.kind ?? null, loops: Object.entries(A.ambience.L).filter(([, l]) => l.nodes && l.v > .01).map(([n, l]) => n + ' ' + l.v.toFixed(2)).join(', ') }; }, [sec, init.toString(), tick?.toString()]);
+    const f = s => { const q = Buffer.from(s, 'base64'), a = new Float32Array(q.buffer.slice(q.byteOffset, q.byteOffset + q.length)); if (info.rate === SR) return a; const o = new Float32Array(a.length * SR / info.rate | 0); for (let i = 0; i < o.length; i++) { const x = i * info.rate / SR, j = x | 0; o[i] = a[j] + ((a[j + 1] ?? 0) - a[j]) * (x - j); } return o; }, L = f(info.L), R = f(info.R), m = L.map((v, i) => (v + R[i]) / 2), s = spectrum(m); wav(OUT + `game_${k}.wav`, [L, R]); all.push(m);
+    console.log(`${k.padEnd(9)} ${lufs([L, R]).toFixed(1)} LUFS peak ${toDb(Math.max(peak(L), peak(R))).toFixed(1)} centroid ${s.centroid | 0} bands ${s.bands.map(x => x | 0)} | music ${info.music} voices ${info.voices} room ${info.room} shift ${info.shift.toFixed(4)} played ${info.stats.played}/${info.stats.dropped}\n          ${info.loops}`); }
+  sheet(OUT + 'game.png', all, { rowH: 150, w: 1400 }); console.log(OUT + 'game.png');
+} finally { await b.close(); }

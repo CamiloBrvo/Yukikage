@@ -1,0 +1,3 @@
+// Statistics of the random weather: share of the time spent in each mood over 200 game hours.
+import fs from 'node:fs'; const s = fs.readFileSync(new URL('../src/render/weather.js', import.meta.url), 'utf8'), grab = n => eval('(' + s.match(new RegExp(`export const ${n} = (\\{.*\\});`))[1] + ')'), NEXT = grab('NEXT'), SPELL = grab('SPELL');
+let n = 'clear', T = 0; const t = {}; while (T < 720000) { const [a, b] = SPELL[n], d = a + (b - a) * Math.random(); t[n] = (t[n] ?? 0) + d; T += d; let k = Math.random(); for (const [m, w] of NEXT[n]) if ((k -= w) <= 0) { n = m; break; } } for (const k in t) console.log(k.padEnd(9), (100 * t[k] / T).toFixed(1) + ' %');
