@@ -113,6 +113,9 @@ def apply(g):
         if not 1.0 < onp(x, z) < 4.2 or G.gap(x, z, .4) < 0: continue
         n = rnd.choice(['grass_susuki_a', 'grass_b', 'grass_b', 'rock_c', 'shrub_bare_a']); v_ = (R(0, 6.28), R(.45, .8) if n == 'rock_c' else R(.7, 1.05)); G.book(x, z, .45, .45, v_[0], 'fill'); c += 1
         if c % 3: put(n, x, z, *v_, .7, .24 if n == 'rock_c' else 0)
+    for n, x, z, a, s_ in (('shrub_bare_a', 228.0, 92.0, 1.1, .9), ('grass_susuki_a', 228.6, 93.9, .4, 1.0), ('grass_susuki_a', 229.7, 92.9, 2.6, .85), ('grass_b', 230.0, 91.7, 2.0, 1.0), ('grass_b', 226.9, 93.0, .9, .9), ('grass_susuki_a', 232.3, 92.2, 1.7, .9)):      # the slope below the jizo, by hand
+        if onp(x, z) > 1.0: put(n, x, z, a, s_, .7)
+        else: print('   on the lane:', n, x, z)
     print(f'  terraces: {len(LINES)} risers, {log.get("terrace_wall_a")} walls instead of {len(old)}, {log.get("dyke_a")} dykes, {len(patches)} rows of stubble, {len(stairs)} stairs')
     for o in list(OBJ['dyke_a']):                                                                # a dyke without a neighbour on one side runs out into the snow
         if any(not any(q_ is not o and math.hypot(q_[0] - o[0] - sg * 2.9 * math.cos(o[3]), q_[2] - o[2] + sg * 2.9 * math.sin(o[3])) < 1.1 for q_ in OBJ['dyke_a'] + OBJ.get('dyke_b', [])) for sg in (1, -1)): OBJ.setdefault('dyke_b', []).append(o); OBJ['dyke_a'].remove(o)

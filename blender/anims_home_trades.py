@@ -17,7 +17,7 @@ def polish(t, T_=8.4):
     q = P(PB, hd=(32 - 16 * see, 10 - 22 * a * (1 - see) - 4 * see, 9 * turn), sp=(13 - 6 * see, 4 - 9 * a * (1 - see), 0), **T('L', L_, d, (.10, .85 - .5 * turn, -.35 - .5 * turn), .84, (.85, -.35, -.4)), **H('R', tuple(p), (.05, -.05, -1), (.25, .92, -.12), .30, ELB)); r = P(q, **H('R', (-.145, .02, .285), (0, 0, -1), (.36, .8, -.42), .16, (.75, -.45, -.5))); return alive(mix(q, r, see), t / T_, 2, .8)
 home('polish', 8.4, polish, R='cloth', L='blade', posture='seiza', events=[(.1, 'rub'), (1.3, 'rub'), (2.55, 'rub')])
 
-PW = P(LMB, hp=(0, -.25, -.480), hr=(12, 0, 0), sp=(20, 0, 0), hd=(38, 0, 0), fl=(.27, .16, 0, 26, 0, 0, 0), fr=(-.27, .16, 0, -26, 0, 0, 0), kl=(20,), kr=(20,))
+PW = P(LMB, hp=(0, -.25, -.480), hr=(12, 0, 0), sp=(20, 0, 0), hd=(38, 0, 0), fl=(.215, -.06, 0, 14, 0, 0, 0), fr=(-.27, .16, 0, -26, 0, 0, 0), kl=(20,), kr=(20,))
 WHEEL = .43
 def potter_wheel(t, T_=9.6):
     """palms on the wall of the bowl, its foot twice pressed, the wall drawn up to the lip twice; rests the left hand on the knee and looks at the lip. Wheel .43 in front of the root (WHEEL in src/life/hand.js)"""
