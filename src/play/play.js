@@ -55,7 +55,7 @@ export class Play {
   // ------------------------------------------------------------------ words, sounds, events
   emit(n, d) { this.G.events.emit(n, d); }
   say(text, time) { this.X.say(text, time); }
-  sound(name, pos = null, gain = 1, rate = 1) { this.emit('sound', { name, pos: pos?.clone?.() ?? pos, gain, rate }); if (this.G.events.map?.get?.('sound')?.size) return; const s = STAND_IN[name] ?? [name, 1]; this.G.audio?.play?.(s[0], { pos, gain: gain * (s[1] ?? 1), rate: rate * (s[2] ?? 1) }); }
+  sound(name, pos = null, gain = 1, rate = 1) { this.emit('sound', { name, pos: pos?.clone?.() ?? pos, gain, rate }); if (this.G.events.map?.get?.('sound')?.size) return; const s = this.G.audio?.has?.(name) ? [name, 1] : STAND_IN[name] ?? [name, 1]; this.G.audio?.play?.(s[0], { pos, gain: gain * (s[1] ?? 1), rate: rate * (s[2] ?? 1) }); }
   tell(id, step, tone = 'play', pos = this.P.pos, data = undefined, npc = undefined) { (this.told ??= new Map()).set(id, step); this.emit('act', { id, step, pos: pos.clone(), tone, npc, data }); }
   after(t, fn) { this.timers.push({ t: this.time + t, fn }); }
   noise(pos, r) { this.G.combat?.noise?.(pos, r); }
