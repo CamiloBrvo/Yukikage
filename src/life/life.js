@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { loadModel } from '../core/world.js';
 import { actorMaterial } from '../render/materials.js';
-import { CAST } from './people.js';
+import { CAST, ROUTES } from './people.js';
 import { PETS } from './households.js';
 import { Roads } from './roads.js';
 import { Places } from './places.js';
@@ -12,19 +12,30 @@ import { Person } from './person.js';
 import { PAIRS } from './voices.js';
 import { herds, pets, Ox } from './beasts.js';
 import { loadClips, loadKit, build } from './people-kit.js';
-import { bokken, hole } from './things.js';
+import { bokken, hole, shovel, ladder } from './things.js';
 import { V, flat, yawTo, wrap, rand, clamp } from './walk.js';
 const MAX = 30, NEAR = 48, SHOW = 78, F = new THREE.Frustum(), M = new THREE.Matrix4(), sph = new THREE.Sphere(), va = V(), lens = new THREE.PerspectiveCamera();
 
 class Village {
-  constructor(G) { Object.assign(this, { G, npcs: [], cats: [], animals: [], children: [], interactables: [], active: [], wild: [], closing: [], missing: [], stats: { ms: 0, active: 0, stuck: 0, ghosts: 0 }, eye: V(), night: 0, snow: 0, storm: false, drawn: false, fight: { t: -99, pos: V() }, bedShift: 0, steps: 0, last: null, sortT: 0, metT: 0, lampT: 0, said: {}, propLib: new Map(), ambient: null }); }
+  constructor(G) { Object.assign(this, { G, npcs: [], cats: [], animals: [], children: [], interactables: [], active: [], wild: [], closing: [], missing: [], stats: { ms: 0, active: 0, stuck: 0, ghosts: 0, stairs: 0, rejected: [] }, eye: V(), night: 0, snow: 0, storm: false, drawn: false, fight: { t: -99, pos: V() }, bedShift: 0, steps: 0, last: null, sortT: 0, metT: 0, lampT: 0, said: {}, propLib: new Map(), ambient: null }); }
   async init() {
-    const G = this.G, W = G.world, [, S, P] = await Promise.all([loadKit(), loadClips(), loadModel('play_props')]); this.meta = S.meta; this.propSrc = P?.scene ?? null; this.places = new Places(this); this.roads = new Roads(W, (x, z) => this.places.floor(x, z)); this.sense();
+    const G = this.G, W = G.world, [, S, P] = await Promise.all([loadKit(), loadClips(), loadModel('play_props')]); this.meta = S.meta; this.propSrc = P?.scene ?? null; this.places = new Places(this); this.roads = new Roads(W, (x, z) => this.places.floor(x, z)); this.sense(); this.tours = new Map(); this.darts = [];
     for (const [i, d] of CAST.entries()) try { this.npcs.push(new Person(this, d, i)); } catch (e) { console.warn('[life]', d.id, e); }
     this.children = this.npcs.filter(n => n.kid); this.snapAll(); const own = pets(this, PETS); this.cats = own.filter(p => !p.dog); this.pets = own; this.wild = herds(this); this.snowmen = [['square', 'lake_shore'], ['hamlet_sq', 'hamlet_sq']].map(([id, at]) => { const path = q => this.G.world.sample(q.pos.x, q.pos.z, 1), q = this.places.open(at).filter(q => !q.ring && !this.places.held.has(this.places.key(q))).sort((p, q) => path(p) - path(q))[0]; if (!q) return null; for (const o of [q, q.pair]) if (o) this.places.held.set(this.places.key(o), this); return { id, pos: q.pos, ry: q.ry, step: 0 }; }).filter(Boolean); const y = this.npcs.find(n => n.d.ox); if (y) this.ox = new Ox(this, y); this.animals = [...own.filter(p => p.dog), ...this.wild]; this.interactables = [...this.npcs, ...own].map(o => o.target);
-    try { this.ambient = await (await import('./ambient.js')).create(G); } catch (e) { console.warn('[life] no ambient life', e); }
+    this.yard(); try { this.ambient = await (await import('./ambient.js')).create(G); } catch (e) { console.warn('[life] no ambient life', e); }
     const E = G.events, clash = d => { this.fight.t = G.now; this.fight.pos.copy(d?.pos ?? G.player.pos); }; E.on('hit', clash); E.on('swing', d => { if (G.combat?.active) clash(d); for (const c of this.cats) if (c.far < 9) c.flee(G.player.pos); }); E.on('lamp', ({ lamp, on }) => { if (on || !lamp.fire || this.relit) return; const n = this.active.find(n => !n.inside && !n.kid && n.mode === 'at' && !n.mood && flat(n.pos, lamp.pos) < 4.5); if (!n) return; this.relit = { lamp, t: 7 }; n.say('Qui a soufflé le feu ? Laissez, je le rallume.'); }); E.on('bell', d => { if (d?.pos) for (const c of this.cats) if (flat(c.pos, d.pos) < 14) c.flee(d.pos); }); return this;
   }
+  /** the ladders against the porch roof of the hamlet, the straw target of the archer in the castle yard */
+  yard() {
+    const G = this.G; for (const s of this.places.ledge ?? []) { const h = s.lip.y - s.near.y, o = ladder(h + .5, .75); o.position.set(s.pos.x, s.near.y, s.lip.z - .75); G.scene.add(o); o.updateMatrixWorld(true); }
+    const x = -316.4, z = 121, y = this.places.floor(x, z), t = y !== null && this.prop('target_a', G.scene, false); if (!t) return; t.position.set(x, y, z); t.rotation.set(0, Math.PI / 2, 0); t.traverse(o => { o.castShadow = o.receiveShadow = true; }); t.updateMatrixWorld(true); this.butt = V(x + .08, y + 1.12, z);
+  }
+  /** an arrow leaves the bow and stays in the straw; six at the most */
+  shoot(n) { const B = this.butt, b = n.actor?.bones.hand_L; if (!B || !b || n.far > 60) return; const o = this.prop('arrow_a', this.G.scene, false); if (!o) return; const p = V().setFromMatrixPosition(b.matrixWorld), q = B.clone().add(V(.12, rand(-.3, .3), rand(-.3, .3))); this.darts.push({ o, p, q, t: 0, d: Math.max(.2, p.distanceTo(q) / 38) }); const d = q.clone().sub(p).normalize(); o.quaternion.setFromUnitVectors(V(0, 1, 0), d); if (this.darts.length > 6) this.darts.shift().o.removeFromParent(); this.fly(0); }
+  fly(dt) { for (const a of this.darts) if (a.t < 1) { a.t = Math.min(1, a.t + dt / a.d); a.o.position.lerpVectors(a.p, a.q, a.t); a.o.position.y += Math.sin(a.t * Math.PI) * .12; a.o.updateMatrixWorld(true); } }
+  /** a long walk by its name, and a point of it */
+  tour(id) { let t = this.tours.get(id); if (t === undefined) { const n = ROUTES[id] ?? this.W.layout.routes?.find(r => r.id === id)?.path; this.tours.set(id, t = n ? this.roads.tour(n) : null); } return t; }
+  along(R, d) { const P = R.P; let i = 1; while (i < P.length - 1 && P[i].d < d) i++; const a = P[i - 1], b = P[i], k = clamp((d - a.d) / (b.d - a.d || 1), 0, 1); return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k }; }
   sense() { const G = this.G, P = G.player; this.night = G.sky?.night ?? 0; this.snow = G.weather?.snow ?? 0; this.storm = G.weather?.name === 'blizzard'; this.drawn = !!P?.armed && !P.dead; if (G.freeCam) this.eye.set(...G.freeCam.pos); else this.eye.copy(P?.pos ?? G.camera.position); }
   get hours() { return this.G.sky?.hours ?? 12; }
   hour(a, b) { const h = this.hours; return a < b ? h >= a && h < b : h >= a || h < b; }
@@ -36,8 +47,8 @@ class Village {
   get W() { return this.G.world; }
   /** out of one house, along the paths, into another */
   route(from, H1, s, who) {
-    const H2 = s.house, near = s.near ?? s.pos, out = [], pt = (p, o) => ({ x: p.x, y: p.y, z: p.z, ...o }); if (H1 === H2) return [pt(near, { lazy: true, room: !!H2 })]; let a = from; if (H1?.entry) { const e = H1.entry; out.push(pt(e.inn, { lazy: true, room: true }), pt(e.out, { gate: e })); a = e.out; }
-    const b = H2?.entry ? H2.entry.out : near; if (flat(a, b) > 14) { const way = this.roads.way(a, b); if (way) { const l = way.slice(); while (l.length > 1 && flat(a, l[1]) < flat(l[0], l[1])) l.shift(); while (l.length > 1 && flat(b, l.at(-2)) < flat(l.at(-1), l.at(-2))) l.pop(); const k = .35 + (who.i % 4) * .18; l.forEach((n, i) => { const p = l[Math.max(0, i - 1)], q = l[Math.min(l.length - 1, i + 1)], d = flat(p, q) || 1, o = { lazy: i === 0 || n.open }; if (n.w > .4 && !o.lazy) { o.sx = n.x - (q.z - p.z) / d * k; o.sz = n.z + (q.x - p.x) / d * k; } out.push(pt(n, o)); }); } }
+    const H2 = s.house, near = s.near ?? s.pos, out = [], pt = (p, o) => ({ x: p.x, y: p.y, z: p.z, ...o }); if (H1 === H2 && (H1 || flat(from, near) < 14)) return [pt(near, { lazy: true, room: !!H2 })]; let a = from; if (H1?.entry) { const e = H1.entry; out.push(pt(e.inn, { lazy: true, room: true }), pt(e.out, { gate: e })); a = e.out; }
+    const b = H2?.entry ? H2.entry.out : near; if (flat(a, b) > 14) { const way = this.roads.way(a, b); if (way) { const l = way.slice(); while (l.length > 1 && flat(a, l[1]) < flat(l[0], l[1])) l.shift(); while (l.length > 1 && flat(b, l.at(-2)) < flat(l.at(-1), l.at(-2))) l.pop(); const k = .35 + (who.i % 4) * .18; l.forEach((n, i) => { const p = l[Math.max(0, i - 1)], q = l[Math.min(l.length - 1, i + 1)], d = flat(p, q) || 1, o = { lazy: i === 0 || n.open }; o.w = n.w; if (!o.lazy) { o.sx = n.x - (q.z - p.z) / d * k; o.sz = n.z + (q.x - p.x) / d * k; } out.push(pt(n, o)); }); } }
     out.push(pt(b, { lazy: true })); if (H2?.entry) out.push(pt(H2.entry.inn, { gate: H2.entry, room: true }), pt(near, { lazy: true, room: true })); return out;
   }
   inDoor(d, who) { const c = d.center, P = this.G.player; return this.active.some(n => n !== who && flat(n.pos, c) < 1.1) || (P && flat(P.pos, c) < 1.2); }
@@ -52,13 +63,13 @@ class Village {
   light(l, on) { if (l.on !== on) this.W.setLamp(l, on); }
   /** the hole an ice fisherman has cut, in front of him */
   holeAt(s) { const x = s.pos.x + Math.sin(s.ry) * 1.8, z = s.pos.z + Math.cos(s.ry) * 1.8; const y = (this.places.floor(x, z) ?? s.pos.y) + .01; if (!this.ice) this.ice = hole(this.G, x, y, z); else { this.ice.position.set(x, y, z); this.ice.updateMatrixWorld(true); } }
-  prop(name, bone, left) { let g = this.propLib.get(name); if (g === undefined && name === 'bokken') this.propLib.set(name, g = bokken()); if (g === undefined) { g = this.propSrc?.getObjectByName(name) ?? null; g?.traverse(o => { if (o.isMesh) o.material = actorMaterial(o.material); }); this.propLib.set(name, g); } if (!g || !bone) return null; const o = g.clone(); o.position.set(0, 0, 0); if (left) { o.position.set(0, .075, .026); o.quaternion.set(0, Math.SQRT1_2, Math.SQRT1_2, 0); } bone.add(o); return o; }
+  prop(name, bone, left) { let g = this.propLib.get(name); if (g === undefined && (name === 'bokken' || name === 'shovel')) this.propLib.set(name, g = name === 'shovel' ? shovel() : bokken()); if (g === undefined) { g = this.propSrc?.getObjectByName(name) ?? null; g?.traverse(o => { if (o.isMesh) o.material = actorMaterial(o.material); }); this.propLib.set(name, g); } if (!g || !bone) return null; const o = g.clone(); o.position.set(0, 0, 0); if (left) { o.position.set(0, .075, .026); o.quaternion.set(0, Math.SQRT1_2, Math.SQRT1_2, 0); } bone.add(o); return o; }
   /** a shared line, not more often than every `gap` seconds */
   word(n, key, gap = 10) { if (this.G.now - (this.said[key] ?? -99) < gap) return; this.said[key] = this.G.now; n.say(key !== 'react' ? n.voice.any(key) : n.inside ? n.voice.draw('react') : n.voice.any(n.kid ? 'child_react' : 'adult_react')); }
 
   // ------------------------------------------------------------------ frame
   update(dt) {
-    const t0 = performance.now(), G = this.G, W = G.world, P = G.player, h = this.hours; this.sense(); this.steps = 6; build(.6); const cam = G.freeCam ? lens.copy(G.camera, false) : G.camera; if (G.freeCam) { cam.position.set(...G.freeCam.pos); cam.lookAt(...G.freeCam.look); } cam.updateMatrixWorld(); F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const t0 = performance.now(), G = this.G, W = G.world, P = G.player, h = this.hours; this.sense(); this.steps = 8; this.fly(dt); build(.6); const cam = G.freeCam ? lens.copy(G.camera, false) : G.camera; if (G.freeCam) { cam.position.set(...G.freeCam.pos); cam.lookAt(...G.freeCam.look); } cam.updateMatrixWorld(); F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const leap = this.last === null ? 1 : Math.abs(wrap((h - this.last) / 24 * 6.2832)) * 3.82, fast = leap > .02 + dt * 40 / (G.sky?.dayLength ?? 1440) * 24; if (fast) this.jump = true; else if (this.jump) { this.jump = false; this.snapAll(); } this.last = h;   // the clock was set, or somebody slept: once it has settled everybody is where he should be
     if ((this.sortT -= dt) < 0) { this.sortT = .3; this.pick(); }
     this.turn = ((this.turn ?? 0) + 1) % 24; for (let i = 0; i < this.npcs.length; i++) { const n = this.npcs[i]; n.acc += dt; if (i % 24 === this.turn) n.clock(h); if (!n.detail) { if (i % 24 === this.turn) { n.glide(n.acc); n.acc = 0; } continue; } this.one(n); }
@@ -71,7 +82,7 @@ class Village {
   /** who is simulated in full: outside and close, or in a house one can look into */
   pick() {
     const room = this.G.player?.room?.obj, l = []; for (const n of this.npcs) { n.far = n.pos.distanceTo(this.eye); const H = n.inside ? n.spot?.house ?? null : null; n.vis = n.far < SHOW && (!H || H.obj === room || (n.far < 26 && H.shown)); if (n.vis) l.push(n); } l.sort((a, b) => a.far - b.far); l.length = Math.min(l.length, MAX); const set = new Set(l);
-    for (const n of this.npcs) { const d = set.has(n) && n.far < NEAR; if (set.has(n)) n.attach(); if (d && !n.detail) n.wake(); else if (!d && n.detail) n.sleep(); if (!set.has(n)) { n.show(false); n.seen = false; } } this.active = l.filter(n => n.detail); this.mid = l.filter(n => !n.detail); for (const n of this.mid) { n.detail = true; if (n.w.path === null && n.mode === 'go' && n.route[0]) n.route[0].lazy = false; } this.active = l;
+    for (const n of this.npcs) { const d = set.has(n) && n.far < NEAR; if (set.has(n)) n.attach(); if (d && !n.detail) n.wake(); else if (!d && n.detail) n.sleep(); if (!set.has(n)) { n.show(false); n.seen = false; } } this.active = l.filter(n => n.detail); this.mid = l.filter(n => !n.detail); for (const n of this.mid) { if (!n.detail) n.wake(); if (n.w.path === null && n.mode === 'go' && n.route[0]) n.route[0].lazy = false; } this.active = l;
   }
   one(n) {
     const dt = Math.min(n.acc, .2), view = this.inView(n.pos), gap = n.far < 18 ? 0 : n.far < 40 ? .03 : .09; if (n.acc < (view ? gap : .06)) return; n.acc = 0; n.far = n.pos.distanceTo(this.eye); (n.good ??= V()).copy(n.pos); n.step(dt); if (!Number.isFinite(n.pos.x + n.pos.y + n.pos.z + n.w.yaw + n.w.speed)) { if (!(this.stats.nan)) console.warn('[life] lost', n.id, n.mode, n.mood?.kind, n.w.yaw, n.w.speed, n.w.want, JSON.stringify(n.route[0] ?? null), !!n.slide); this.stats.nan = (this.stats.nan ?? 0) + 1; n.pos.copy(n.good); n.w.yaw = n.w.want = 0; n.w.speed = 0; n.w.stop(); n.route = []; n.settle(true); } if (!n.actor) return; n.show(true); n.seen = view && n.far < 40; n.actor.root.visible = view; if (!view) return; const l = n.far < 9 ? 0 : n.far < 28 ? 1 : 2; if (n.actor.want !== l) { n.actor.setLod(l); n.actor.shade(n.far < 30 && !n.inside); } n.draw(dt);
