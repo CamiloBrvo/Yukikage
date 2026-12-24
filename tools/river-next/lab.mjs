@@ -1,0 +1,19 @@
+// River correction, NOT applied: src/render/river.js belongs to somebody else. river.js here is a full replacement of the file river.before.js (24 Dec 10:16).
+// Apply (integrator): check that  cmp src/render/river.js tools/river-next/river.before.js  is silent, then  cp tools/river-next/river.js src/render/river.js
+// Pictures: tools/slot.sh node tools/river-next/lab.mjs before|after|live <view>...   go to a new folder in $TMPDIR (or OUT=). TIME=3600 adds an hour to the clock, WALK=1 walks, PERF=1 times the river.
+import { chromium } from 'playwright-core'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+const S=import.meta.dirname, OUT=process.env.OUT||fs.mkdtempSync(path.join(os.tmpdir(),'river-')), [ver,...want]=process.argv.slice(2);
+export const V={ // x,z,yaw,pitch,hour,weather
+ mill:[-46,-146,-2.0,.35,12], moulin:[-50,-150,-2.4,.12,10], night:[-46,-146,-2.0,.35,22], dusk:[-50,-150,-2.4,.12,17.3], up:[-47,-163,2.9,.2,12], cal:[-43,-137,.4,.3,14], close:[-46.7,-145.4,2.7,.6,12], rain:[-50,-150,-2.4,.12,10,'rain'], side:[-52,-152,1.2,.2,10], down:[-48.5,-153.5,.3,.25,10], far:[-36,-124,3.6,.1,10], top:[-29,-308.5,-.7,.35,12], pool:[-47,-262,2.9,.15,12], mid:[-34,-227,3.6,.3,12], gorge:[-36.5,-189,2.9,.3,12], mouth:[-28.5,-108,.2,.3,12]};
+console.log('pictures in',OUT);
+const b=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']});
+try{const p=await b.newPage({viewport:{width:1280,height:720}}),seen=new Set();
+ p.on('console',m=>{const t=m.text();if(/error|warn/.test(m.type())&&!seen.has(t.slice(0,80))){seen.add(t.slice(0,80));console.log(`[${m.type()}]`,t.slice(0,1500));}});p.on('pageerror',e=>console.log('[pageerror]',e.stack?.slice(0,500)));
+ if(ver!=='live'){const org=await(await fetch('http://localhost:5190/src/render/river.js')).text(),three=org.match(/from\s+"([^"]*three[^"]*)"/)[1];await p.route(u=>u.pathname==='/src/render/river.js',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(`${S}/${ver==='before'?'river.before.js':'river.js'}`,'utf8').replace("from 'three'",`from '${three}'`)}));}
+ await p.goto('http://localhost:5190/?test&q=high&skip=audio');await p.waitForFunction(()=>window.__game?.ready||document.body.dataset.error,null,{timeout:90000});
+ if(process.env.TIME)await p.evaluate(t=>{window.__game.scene.getObjectByName('river').children[0].material.uniforms.uTime.value+=t},+process.env.TIME);
+ for(const n of want){const v=V[n]??n.split(',').map(Number);await p.evaluate(([x,z,yaw,pitch,h,w])=>{const G=window.__game,P=G.player;if(G.state!=='play')G.start();G.freeCam=null;G.sky.setHours(h);G.weather.force(w||'clear',true);P.teleport(x,undefined,z);P.yaw=yaw;P.camYaw=yaw+Math.PI;P.camPitch=pitch;},v);
+  await p.waitForTimeout(1600);if(process.env.WALK){await p.keyboard.down('KeyW');}await p.waitForTimeout(700);console.log(n,await p.evaluate(()=>{const P=window.__game.player;return[P.pos.x,P.pos.y,P.pos.z,P.surface,P.inWater].join(' ')}));await p.screenshot({path:`${OUT}/${ver}-${n.replace(/,/g,'_')}.jpg`,type:'jpeg',quality:90});if(process.env.STEP)for(let i=1;i<3;i++){await p.waitForTimeout(150);await p.screenshot({path:`${OUT}/${ver}-${n}-t${i}.jpg`,type:'jpeg',quality:90});}if(process.env.WALK)await p.keyboard.up('KeyW');
+  if(process.env.PERF){console.log('ms',await p.evaluate(async()=>{const G=window.__game,gl=G.renderer.getContext(),px=new Uint8Array(4),R=G.scene.getObjectByName('river'),t=[[],[]];G.manual=true;for(let i=0;i<160;i++){const k=i&1;R.visible=!k;const a=performance.now();G.frame(.001);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);t[k].push(performance.now()-a);if(i%8==7)await new Promise(r=>setTimeout(r,20));}R.visible=true;G.manual=false;return t.map(a=>{a.sort((x,y)=>x-y);return a[20].toFixed(2)+'/'+a[40].toFixed(2)}).join(' without river ')}));}
+ }
+}finally{await b.close();}
