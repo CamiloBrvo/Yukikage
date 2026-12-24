@@ -1,9 +1,9 @@
 // Frame time of the whole game at the places the budget names, with the hero's own camera: node tools/perf.mjs [out.json] ["filter"]
 // frame = G.frame() followed by a one-pixel read (the CPU part and the GPU part one after the other, so never faster than what a player gets); cpu = G.frame() alone; raf = interval between real frames (capped at 60 Hz).
-// env: Q=low|medium|high, DPR=1.5, N=frames per view, MODES=day,dusk,night, SHOTS=folder, SRC=folder with another src/ to serve in place of the live one (before / after on the same machine load), EVAL=js run after boot
+// env: Q=low|medium|high, DPR=1.5, N=frames per view, MODES=day,dusk,night, SHOTS=folder, EVAL=js run after boot
 import { chromium } from 'playwright-core'; import fs from 'node:fs'; import path from 'node:path';
 import { PLACES } from './perf-places.mjs';
-const MODES = { day: [10, 'clear'], dusk: [17.6, 'clear'], night: [21.5, 'snow'] }, use = (process.env.MODES || 'day,dusk,night').split(','), [out, filter] = process.argv.slice(2), N = +(process.env.N || 70), SRC = process.env.SRC;
+const MODES = { day: [10, 'clear'], dusk: [17.6, 'clear'], night: [21.5, 'snow'] }, use = (process.env.MODES || 'day,dusk,night').split(','), [out, filter] = process.argv.slice(2), N = +(process.env.N || 70);
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-frame-rate-limit'] }), res = {};
 try {
   const p = await b.newPage({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: +(process.env.DPR || 1.5) }), seen = new Set();
