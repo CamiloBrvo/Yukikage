@@ -3,6 +3,51 @@ from interiors_c_kit import *
 F, L = .32, 3.24
 
 
+def goza(x0, x1, y0, y1, z=L):
+    """pale rush mat with dark hems: the loft floor can be read"""
+    P = np.array([[(x, y, z + .012 + .003 * wob(x * 4, y * 4, 5)) for x in np.linspace(x0, x1, 7)] for y in np.linspace(y0, y1, 6)]); grid('straw', P, P[..., :2], sm=80, tint=(1.75, 1.75, 1.6), ao=.5); [box(x - .02, x + .02, y0, y1, z, z + .018, PLAIN, ch=0, tint=(.16, .2, .3)) for x in (x0, x1)]
+
+
+def great_scales(o, rz=0):
+    """rice scales as high as a man: footed post, iron-bound beam, a bale on the hanging board, stone weights on the other"""
+    with at(o, rz):
+        [box(*q, 0, .09, 'wood_dark', ch=.012, tint=1.1) for q in ((-.42, .42, -.05, .05), (-.05, .05, -.36, .36))]; box(-.05, .05, -.05, .05, .09, 1.66, 'wood_dark', ch=.012, tint=1.25); [beam((dx * .33, dy * .28, .08), (dx * .03, dy * .03, .55), .05, .05, 'wood_dark', ch=.006, tint=1.1, segs=1) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+        a, b = A(-.78, -.09, 1.47), A(.78, -.09, 1.61); beam(a, b, .07, .10, LW, ch=.01, tint=(1.05, .85, .62)); [beam(a + (b - a) * (t - .025), a + (b - a) * (t + .025), .078, .108, 'metal_gold', ch=.004, tint=.8, segs=1) for t in (.02, .5, .98)]; rod((0, -.15, 1.54), (0, .07, 1.54), .022, 'tile_roof', n=8, tint=IRON)
+        for x, zt, zb in ((-.74, 1.43, .30), (.74, 1.56, .44)):
+            for dx in (-.25, .25):
+                for dy in (-.20, .20): rope([(x, -.09, zt), (x + dx, -.09 + dy, zb + .02)], .009)
+            box(x - .30, x + .30, -.33, .15, zb - .025, zb + .012, LW, ch=.006, tint=(1., .85, .65)); lathe_ring((x, -.09, zt - .01), (0, 1, 0), .035, .008, 'tile_roof')
+        bale((-.74, -.09, .312), 0, L=.62, seed=9, lo=True)
+        for x, y, h in ((.62, -.16, .16), (.84, -.16, .16), (.73, .02, .20)): lathe(PLAIN, [(.075, 0), (.092, .02), (.088, h - .02), (.07, h), (.001, h)], (x, y, .452), n=12, sm=40, tint=(.42, .44, .47)); lathe_ring((x, y, .452 + h + .018), (0, 1, 0), .026, .006, 'tile_roof')
+
+
+def koji_rack(x, y0, y1, z=L, h=1.62, n=3, seed=0):
+    """drying frame along y, its cloths face the stair"""
+    for y in (y0, y1): box(x - .03, x + .03, y - .03, y + .03, z, z + h + .05, LW, ch=.008, tint=(1.05, .9, .7)); box(x - .22, x + .22, y - .035, y + .035, z, z + .06, LW, ch=.008, tint=(.95, .8, .62))
+    [rod((x, y0 - .08, z + q), (x, y1 + .08, z + q), .017, LW, n=7, tint=BAM) for q in (h, .16)]; w = (y1 - y0 - .06) / n
+    for k in range(n):
+        g = rnd('koji', k, seed); d = .82 + .22 * g.random(); u, v = np.meshgrid(np.linspace(0, 1, 9), np.linspace(0, 1, 7))
+        for e in (-1, 1):       # folded over the pole, both falls hang
+            q = d if e > 0 else d * .72; yy = y0 + .05 + k * w + u * (w - .05); xx = x + e * (.022 + .035 * (1 - v)) + .018 * np.sin(u * 15 + k * 2 + seed) * (1.1 - v); P = np.stack([xx, yy, z + h + .018 - q * (1 - v) + .012 * np.sin(u * 9 + k) * (1 - v)], -1)
+            for f in (0, 1): grid(PLAIN, P, P[..., 1:], flip=f, sm=80, tint=(1.12, 1.08, .97))
+            for b in (.10, .17): grid(PLAIN, P[:2] + A(e * .004, 0, q * b), sm=80, flip=e < 0, tint=(.16, .24, .42)) if e > 0 and k % 2 == 0 else None
+
+
+def folded_screens(o, rz=0, n=5):
+    """folding screens put away, one leaning on the other: painted gold in front, bare edges behind"""
+    with at(o, rz):
+        for k in range(n):
+            with at((.10 * k - .1 * (k % 2), .155 * (n - 1 - k) + .10, 0), 0, -7 - k): h = 1.52 - .07 * ((k * 2) % 3); w = .92 - .05 * (k % 2); [box(-w / 2, w / 2, .022 * j, .022 * j + .018, 0, h, 'wood_dark', ch=.003, tint=((.75, .16, .1), (.22, .16, .15), (.5, .35, .2))[(k + j) % 3], segs=1) for j in range(4)]; pic(('scr_gold', 'scr_ink')[k % 2], -w / 2 + .035, w / 2 - .035, .035, h - .035, -.003, U=(.12 + .16 * (k % 3), .52 + .16 * (k % 3)), n=2); [box(sx * (w / 2 - .03) - .03, sx * (w / 2 - .03) + .03, -.008, -.002, b, b + .06, 'metal_gold', ch=0, tint=.95) for sx in (-1, 1) for b in (0, h - .06)]
+
+
+def hammock(p, q, d=.42, w=.62):
+    """boat hammock of old sail with a quilt thrown over it"""
+    p, q = A(*p), A(*q); t = np.linspace(0, 1, 15); c = np.linspace(-1, 1, 9); e = unit(np.cross(q - p, Z)); W = .05 + (w / 2) * np.sin(np.pi * np.clip(t, .02, .98)) ** .55; M = sag(p, q, d, 15); P = np.array([[m + e * a * x + Z * (.22 * a * abs(x) ** 2.2 + .012 * math.sin(x * 9 + i)) for x in c] for i, (m, a) in enumerate(zip(M, W))])
+    [grid(PLAIN, P, P[..., :2], flip=f, sm=80, tint=np.multiply((.62, .72, .66), 1 if f else .85)) for f in (0, 1)]; Q = P[4:10] + Z * .02; Q = np.concatenate([Q, (Q[:, -1] + e * .06 - Z * .05)[:, None], (Q[:, -1] + e * .08 - Z * .34)[:, None]], 1); skin('hemp', Q, both=True, tint=1.1)
+    for a, b in ((p, -1), (q, 1)): r = unit(q - p) * b; [rope([a + e * x * .04, a + r * .22 + Z * .1], .008) for x in (-1, 0, 1)]
+    return unit(q - p)
+
+
 def hoist(x, y, drop, load=None):
     """pulley under the ridge"""
     z = 5.3; box(x - .06, x + .06, y - .5, y + .5, z + .1, z + .22, 'wood_dark', ch=.01, tint=1.2); lathe_disc((x, y - .02, z), .09, 'wood_dark', .8); lathe_disc((x, y + .012, z), .1, 'tile_roof', .7); rope([(x - .09, y, z), (x - .09, y, drop)], .013); rope([(x + .09, y, z), (x + .1, y, 3.9), (x + .3, y + .55, 3.6), (x + .32, y + .84, 3.95)], .013); coil((x + .32, y + 1.05, L), .13, 4, .02)
@@ -38,8 +83,9 @@ def rice_store():
     kamidana((-.42, 2.425, 2.18)); plaques((0, -2.425, 3.12), 180, 13, turned=(2, 6, 7))
     with at((.35, 2.43, L), 0): pegs(-.35, .35, 0, 1.75, 3); tools((-.12, 0, .1), 0, ('hat', 'mino'))
     # loft: bales, a bed between them, the cat's place
-    for x, y, z in ((-1.55, 2.15, 0), (-.75, 2.15, 0), (.05, 2.15, 0), (-1.15, 2.15, 1), (-.35, 2.15, 1), (.75, 2.15, 0)): bale((x, y, L + z * H * .93), 0, seed=x * 3 + 1, lo=True)
-    [bale((-1.62, y, L), 90, seed=y, lo=True) for y in (1.45, .68)]; cbox(-1.9, 1.15, 1.92, 2.4, L, L + .6); bed((-.62, .92, L), 0, .85, 1.75, 'stripe', 1, seed=2); place('bed', (-.62, .92, L), 180, 'futon'); lampbox((.12, 1.6, L), 0, .19, .36, 3, .75, (1, .85, .58), ft=.6); crate((.72, 1.45, L), 8, .5, .36, .32, label='l1'); jar((.72, 1.45, L + .32), .08, .16); basket((-1.3, -.15, L), .17, .22); anchor('anchor_cat', (-.2, -.1, L), 20); place('pet', (-.7, 1.6, f), 0, 'hunt')
+    for x, y, z in ((-1.52, 2.2, 0), (-.76, 2.2, 0), (0, 2.2, 0), (-1.14, 2.2, 1), (-.38, 2.2, 1), (-.76, 2.2, 2)): bale((x, y, L + z * H * .93), 0, seed=x * 3 + 1, lo=True)
+    great_scales((-.80, 1.36, L), 4); cbox(-1.9, .4, 1.96, 2.42, L, L + .8); cbox(-1.84, .18, 1.02, 1.56, L, L + .9); goza(-1.82, .75, -.40, .62)
+    bed((-.94, .04, L + .01), 90, .80, 1.75, 'stripe', 1, seed=2); place('bed', (-.84, .04, L), 90, 'futon'); crate((.72, 2.1, L), 8, .5, .4, .34, label='l1'); lampbox((.72, 2.1, L + .34), 0, .2, .42, 3, .95, (1, .85, .58), ft=.6); jar((1.2, 2.16, L), .11, .24); basket((.46, .30, L), .16, .2); sheet('p6', (.98, 1.72, L + .01), 30, .22, .33, .02); abacus((.62, 1.70, L), 25); anchor('anchor_cat', (.60, -.12, L), 20); place('pet', (-.7, 1.6, f), 0, 'hunt')
 
 
 def guard_post():
@@ -93,7 +139,8 @@ def brewery():
     # the house mark over the stove, the brewers' altar over the door, sieves upstairs
     board('l0', (-.16, 2.40, 2.42), 0, .66, .66, (.36, .26, .22)); kamidana((0, -2.425, 2.86), 180); [sieve((-1.05 + .5 * k, 2.44, L + 1.35 + .13 * (k % 2)), (.22, .19, .23, .17)[k]) for k in range(4)]
     # loft: koji room, bed beside the oldest cask, seed rice
-    kojitray((-1.5, 2.12, L), 0, 8, .64, .4); kojitray((-.78, 2.12, L), 3, 6, .64, .4); kojitray((-.06, 2.14, L), -2, 4, .64, .4); [keg((.62 + .1 * k, 2.1 - .5 * k, L), .22, .4, 'l0', -20 * k) for k in range(2)]; bed((-1.25, .68, L), 0, .85, 1.75, 'rings', 1, seed=4); place('bed', (-1.25, .68, L), 180, 'futon'); place('bed', (-1.25, .68, L), 180, 'nap'); lampbox((-.55, 1.32, L), 0, .19, .38, 3, .8, (1, .9, .7), ft=.7); [sack((.2 + .42 * k, 1.35 + .1 * k, L), .19, .4, label='l1', seed=k) for k in range(2)]; [sandals((-.6, -.1, L), 60)]
+    goza(-1.80, .72, -.40, 1.50); koji_rack(-.62, -.22, 1.42, seed=1); koji_rack(-1.34, -.22, 1.42, h=1.46, seed=4); cbox(-.72, -.52, -.25, 1.45, L, L + 1.6); [kojitray((-.98, y, L + .015), 90, k, .60, .36) for y, k in ((.02, 3), (.68, 5))]
+    bed((-.90, 2.0, L), -90, .78, 1.75, 'rings', 1, seed=4); place('bed', (-.90, 2.0, L), 270, 'futon'); place('bed', (-.90, 2.0, L), 270, 'nap'); lampbox((.22, 1.72, L), 0, .2, .42, 3, .95, (1, .9, .7), ft=.7); [keg((x, y, L + z), .22, .4, 'l0', r) for x, y, z, r in ((.62, 2.14, 0, 0), (1.10, 2.14, 0, -20), (.86, 2.14, .4, -8))]; [sack((1.62, 2.12 - .44 * k, L), .19, .4, label='l1', seed=k) for k in range(2)]; [sandals((.10, 1.30, L), 60)]
 
 
 def festival_store():
@@ -151,9 +198,9 @@ def treasury():
         with at(p, 90): lathe(PLAIN, [(.001, -.12), (.035, -.10), (.044, -.05), (.034, 0), (.036, .04), (.001, .04)], n=8, sm=70, tint=c); ball((.045, 0, -.045), .018, PLAIN, c, 6, 5, 1.5); lathe(PLAIN, [(.037, .015), (.039, .03), (.037, .045)], n=8, tint=(1.1, 1.05, .95))
     hibachi((-.98, -1.86, f), .19, .24, (.2, .17, .17), True); place('cook', (-.52, -1.72, f), -70, 'hearth'); seat((-.62, -1.35, f), -35, 'meal', 'patch', .46); P = np.array([[(1.12 + .36 * r * math.cos(a), -.42 + .33 * r * math.sin(a), f + .012 + .07 * (r > .8) * (r < 1.05)) for a in np.arange(17) / 16 * 6.2832] for r in (.01, .7, .88, 1.0, 1.08)]); grid(PLAIN, P[::-1], P[::-1][..., :2], sm=70, tint=(.5, .42, .4)); place('pet', (1.12, -.42, f), -90, 'sleep'); bowl((.72, -.18, f), .1, (.55, .5, .45)); place('work', (.0, -1.75, f), 0, 'door'); rod((-1.7, -1.75, f), (-1.86, -1.75, 1.7), .024, 'wood_dark', n=8, tint=.7, r1=.042)
     globe((-.3, -1.2, 5.3), .2, 2.1, (1, .82, .5), 3, .9, 7.5, hoop=.3); box(-.36, -.24, -1.6, -.8, 5.3, 5.42, 'wood_dark', ch=.01, tint=1.1)
-    board('n4', (0, -2.40, 3.04), 180, .66, .46, (.2, .16, .16), V=(.27, .71)); kake('s_crane', (-.62, 2.43, L + 1.98), 0, .52, 1.42)
-    # loft: wrapped pictures, silk, another chest, his bed at the rail
-    [box(-1.86 + .09 * k, -1.80 + .09 * k, .5, 1.35 + .06 * k, L, L + .75 - .09 * k, FL if k % 2 else PLAIN, ch=.006, tint=(.8, .6, .5) if k % 2 else (.55, .5, .42)) for k in range(4)]; [silkroll((-.95 + .13 * (k % 5), 2.2, L + .10 * (k // 5) + .0), 90, .055, .42, ('wave', 'hemp', 'rings', 'stripe')[k % 4]) for k in range(10)]; coffer((-1.5, 1.98, L), 90, .72, .5, .46, (.42, .08, .06)); coffer((.25, 2.08, L), 0, .8, .48, .5, BLACK); pot_fine((.25, 2.08, L + .5), .34, .12, (.85, .75, .5), (.5, .2, .12)); bed((-.45, .72, L), 0, .9, 1.7, 'patch', .6, seed=2); place('bed', (-.45, .72, L), 180, 'futon'); lampbox((.3, .98, L), 0, .18, .36, 4, .75, (1, .85, .5), 'metal_gold', .5); anchor('anchor_cat', (.62, 1.3, L), 0)
+    board('n4', (0, -2.40, 3.04), 180, .66, .46, (.2, .16, .16), V=(.27, .71)); kake('s_crane', (.18, 2.43, L + 2.22), 0, .52, 1.42)
+    # loft: wrapped pictures, the great gold screen standing, five more put away
+    goza(-1.0, .86, -.42, .50); folded_screens((-1.22, 1.46, L), 38, 5); cbox(-1.9, -.7, 1.5, 2.42, L, L + 1.4); screen('scr_gold', (-1.62, .42, L), 90, 4, .44, 1.5, 16, back='wave', frame_=(.16, .12, .12)); [silkroll((.98 + .13 * (k % 4), 2.18, L + .10 * (k // 4)), 90, .055, .42, ('wave', 'hemp', 'rings', 'stripe')[k % 4]) for k in range(8)]; coffer((.18, 2.12, L), 0, .8, .48, .5, BLACK); pot_fine((.18, 2.12, L + .5), .34, .12, (.85, .75, .5), (.5, .2, .12)); bed((-.12, .04, L + .01), -90, .80, 1.7, 'patch', .6, seed=2); place('bed', (-.12, .04, L), 270, 'futon'); lampbox((-.62, 1.02, L), 0, .2, .42, 4, .95, (1, .85, .5), 'metal_gold', .5); anchor('anchor_cat', (.62, 1.2, L), 0)
 
 
 def smugglers():
@@ -184,9 +231,14 @@ def smugglers():
     globe((-.15, -1.45, 5.3), .13, 1.55, (.9, .75, .5), 4, .5, 6, hoop=.3)
     # bells on a thread over the door: nobody comes in unheard
     P = sag((-1.3, -2.40, 2.98), (1.3, -2.40, 3.02), .14, 9); rope(P, .005, (.6, .5, .4)); [rope([P[k], P[k] - A(0, 0, .06 + .02 * (k % 3))], .003, .7, 3) or lathe('metal_gold', [(.03, -.075), (.027, -.035), (.014, -.008), (.001, 0)], P[k] - A(0, 0, .06 + .02 * (k % 3)), n=9, sm=60, tint=.85) for k in range(1, 8)]
-    robe((-1.12, 2.39, L + 1.52), 0, .5, .98, (.13, .12, .13), (.75, .7, .6))
-    # loft: hides and quilts on straw, hammock, lookout stool by the gable, lantern for signals
-    u, v = np.meshgrid(np.linspace(-1.86, -.1, 7), np.linspace(.6, 2.42, 7)); grid('straw', np.stack([u, v, L + .02 + .02 * wob(u * 2, v * 2, 3)], -1), sm=70, tint=.9); [bed((x, 1.5, L + .02), r, .78, 1.7, c, 1, (.5, .42, .36), .85, seed=k) or place('bed', (x, 1.5, L), 180, 'futon') for k, (x, r, c) in enumerate(((-1.42, 2, 'patch'), (-.55, -3, 'stripe')))]; lantern_hood((-.98, .42, L), 5); crate((.42, 2.1, L), -8, .55, .42, .38, (.8, .7, .6), 'l3'); [sack((.92, 2.12 - .42 * k, L), .18, .38, (.95, .9, .8), label='l3', seed=k + 3) for k in range(2)]; mask((.42, 1.96, L + .5), 0, (1.1, 1.05, .95), 0); mask((-.42, 2.41, L + 1.2), 0, (.85, .16, .1), 1); coil((-1.55, .05, L), .17, 5, .022); lathe(LW, [(.15, 0), (.15, .28), (.001, .28)], (-.1, .0, L), n=10, tint=.8); place('work', (.3, .1, L), 0, 'hatch'); anchor('anchor_cat', (.2, 1.2, L), 30)
+    robe((-1.2, 2.39, L + 1.52), 0, .5, .98, (.13, .12, .13), (.75, .7, .6))
+    # loft: quilts on straw, the hammock across the rail, the great map, lookout stool by the gable, lantern for signals
+    u, v = np.meshgrid(np.linspace(-1.88, .02, 7), np.linspace(.78, 2.42, 7)); grid('straw', np.stack([u, v, L + .02 + .02 * wob(u * 2, v * 2, 3)], -1), sm=70, tint=(1.15, 1.05, .85)); [bed((-.93, y, L + .02), r, .72, 1.7, c, 1, (.5, .42, .36), .85, seed=k) or place('bed', (-.85, y, L), 90, 'futon') for k, (y, r, c) in enumerate(((2.02, 91, 'patch'), (1.18, 88, 'stripe')))]
+    goza(-1.15, .92, -.42, .66)
+    hammock((-1.62, -.10, L + 1.16), (.60, .12, L + 1.24), .50, .60); rope([(.815, .143, L + 1.335), (.90, .147, L + 1.74), (.985, .15, 5.44)], .011); [rope([(.90, y, 5.44), (.90, y, 5.61), (1.07, y, 5.61), (1.07, y, 5.44), (.90, y, 5.44)], .011) for y in (.135, .165)];      # up to the purlin, two turns round it rod((-1.88, -.12, L + 1.27), (-1.80, -.12, L + 1.27), .02, 'tile_roof', n=6, tint=IRON)
+    # the coast at full size on the wall over the pillows, where the stair looks, routes in red thread; tide table and orders beside it
+    with at((-1.875, 1.58, L), 90): pic('map', -.62, .62, .50, 1.53, 0, n=2, tint=1.05); [rod((-.68, -.012, z), (.68, -.012, z), .016, LW, n=6, tint=BAM) for z in (.49, 1.54)]; K = ((-.42, 1.32), (.12, 1.04), (.46, 1.26), (.28, .68), (-.28, .78)); [rope([(a[0], -.014, a[1]), (b[0], -.014, b[1])], .004, (1., .14, .08), 3, PLAIN) for a, b in zip(K, K[1:])]; [lathe_disc((a[0], -.016, a[1]), .017, 'metal_gold') for a in K]; pic('p5', -.96, -.74, .98, 1.31, 0); pic('p4', -1.24, -1.02, .86, 1.19, 0)
+    crate((.52, 2.06, L), -8, .55, .42, .38, (.8, .7, .6), 'l3'); lampbox((.40, 2.06, L + .38), 6, .19, .38, 6, 1.0, (1, .85, .58), ft=.5); mask((.68, 1.96, L + .5), 0, (1.1, 1.05, .95), 0); lantern_hood((.42, 1.22, L), 5); [sack((1.18, 2.12 - .42 * k, L), .18, .38, (.95, .9, .8), label='l3', seed=k + 3) for k in range(2)]; mask((1.02, 2.41, L + 1.62), 0, (.85, .16, .1), 1); coil((-1.5, .42, L), .17, 5, .022); lathe(LW, [(.15, 0), (.15, .28), (.001, .28)], (.28, -.18, L), n=10, tint=.8); place('work', (.66, -.1, L), 0, 'hatch'); anchor('anchor_cat', (.52, .62, L), 30)
 
 
 def lantern_hood(o, i):

@@ -328,7 +328,7 @@ for x in (gx0, gx1):
     for z in (gz0, gz1): put('wall_corner', x, z)
 sdp = lambda x, z: float(pond_sd(x, z))
 for x, z, r in ((86.2, 80.6, .5), (107.4, 84.2, PI), (96.2, 66.2, 0), (82.4, 65.0, 1.2), (77.2, 87.4, PI / 2)): put('lantern_stone_a', x, z, r)
-tree('maple_a', 80.6, 74.6, .95); tree('maple_a', 108.8, 69.6, .9); tree('plum_cherry', 91.4, 91.6, .8); tree('plum_a', 79.4, 61.8, .95); tree('pine_c', 94.6, 62.6, 1.0, .4); tree('pine_c', 110.2, 80.4, .9, 1.9); tree('persimmon_a', 80.0, 92.8, .95); tree('bare_young', 109.4, 61.8, 1.2); tree('plum_a', 109.6, 93.6, .85); tree('plum_camellia', 76.6, 78.6, .95); tree('plum_camellia', 86.0, 60.6, 1); tree('plum_camellia', 111.2, 74.6, 1); tree('pine_lean', 81.4, 71.4, .72, .1)
+tree('maple_a', 80.6, 74.6, .95); tree('maple_a', 108.8, 69.6, .9); tree('maple_a', 89.2, 87.8, .95); tree('plum_a', 79.4, 61.8, .95); tree('pine_c', 94.6, 62.6, 1.0, .4); tree('pine_c', 110.2, 80.4, .9, 1.9); tree('persimmon_a', 80.0, 92.8, .95); tree('bare_young', 109.4, 61.8, 1.2); tree('plum_a', 109.6, 93.6, .85); tree('plum_camellia', 76.6, 78.6, .95); tree('plum_camellia', 86.0, 60.6, 1); tree('plum_camellia', 111.2, 74.6, 1); tree('pine_lean', 81.4, 71.4, .72, .1)
 def tent_pine(x, z, s):
     """a garden pine under its umbrella of straw ropes"""
     if gap(x, z, 1.6 * s) < 0: print('  rope tent refused', x, z); return
