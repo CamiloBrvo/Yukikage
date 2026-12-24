@@ -10,13 +10,15 @@ Z = A(0, 0, 1)
 
 
 class State:
-    lod = 0; ops = []; col = []; xf = [np.eye(4)]; anchors = []; doors = []; seed = 0
+    lod = 0; mid = False; ops = []; col = []; xf = [np.eye(4)]; anchors = []; doors = []; seed = 0
 S = State
 CSCALE = 1.     # houses.py sets it for the export: the glTF exporter clips colours at 1
 PROFILE = {} if 'PROFILE' in os.environ else None      # triangle counts per calling function
 
 
-def begin(lod=0, seed=0): S.lod, S.ops, S.col, S.xf, S.anchors, S.doors, S.seed = lod, [], [], [np.eye(4)], [], [], seed
+def begin(lod=0, seed=0, mid=False):
+    """lod 1 = the far model; mid = the middle model (same shapes as lod 0 without bevels, joinery and small parts)"""
+    S.mid = mid; S.lod, S.ops, S.col, S.xf, S.anchors, S.doors, S.seed = lod, [], [], [np.eye(4)], [], [], seed
 
 
 def rnd(*k): return np.random.default_rng(zlib.crc32(repr((S.seed, *[round(float(x), 3) if isinstance(x, (int, float, np.floating)) else x for x in k])).encode()))
@@ -90,7 +92,7 @@ def beam(p0, p1, w, h, mat='wood_dark', up=None, ch=.012, tint=None, caps=(1, 1)
     p0, p1 = A(*p0), A(*p1); L = np.linalg.norm(p1 - p0); d = (p1 - p0) / L
     if up is None: up = Z if abs(d[2]) < .9 else A(0, -1, 0)
     R = unit(np.cross(d, up)); U = np.cross(R, d); r = rnd(*p0, *p1, w, h); tn = shade(tint, r, var); ch = min(ch, w * .3, h * .3)
-    if S.lod or ch < .004: prof, nn = [(w / 2, h / 2), (-w / 2, h / 2), (-w / 2, -h / 2), (w / 2, -h / 2)], [(0, 1), (-1, 0), (0, -1), (1, 0)]; keys = 'tlbr'; fa = [(a, a, k) for a, k in enumerate(keys)]
+    if S.lod or S.mid or ch < .004: prof, nn = [(w / 2, h / 2), (-w / 2, h / 2), (-w / 2, -h / 2), (w / 2, -h / 2)], [(0, 1), (-1, 0), (0, -1), (1, 0)]; keys = 'tlbr'; fa = [(a, a, k) for a, k in enumerate(keys)]
     else:
         a, b = w / 2, h / 2; prof = [(a - ch, b), (-a + ch, b), (-a, b - ch), (-a, -b + ch), (-a + ch, -b), (a - ch, -b), (a, -b + ch), (a, b - ch)]; nn = [(0, 1), (-1, 0), (0, -1), (1, 0)]; fa = [(0, 0, 't'), (0, 1, 'tl'), (1, 1, 'l'), (1, 2, 'lb'), (2, 2, 'b'), (2, 3, 'br'), (3, 3, 'r'), (3, 0, 'rt')]
     n = len(prof); k = 1 if S.lod else segs or max(1, round(L / 1.6)); t = np.linspace(0, L, k + 1); V = np.concatenate([p0 + d * x + np.array([R * a + U * b for a, b in prof]) for x in t])
@@ -129,7 +131,7 @@ def flat(mat, x0, x1, y0, y1, z, down=False, seg=.8, tint=1., ao=1., rot=False):
 
 
 def wall(x0, x1, z0, z1, y, th=.16, out='plaster_white', inn='plaster_white', holes=(), solid=(), seg=.7, tint=1., tint_in=1., col=True, reveal='wood_dark'):
-    """wall in the local front frame, outer face at y, thickness inwards. holes: (x0,x1,z0,z1) open for the player; solid: holes in the visible wall that stay closed in the collision mesh"""
+    """plaster is damp and darker at its foot. wall in the local front frame, outer face at y, thickness inwards. holes: (x0,x1,z0,z1) open for the player; solid: holes in the visible wall that stay closed in the collision mesh"""
     H = [*holes, *solid]; bx = sorted({x0, x1, *[v for h in H for v in h[:2]]}); bz = sorted({z0, z1, *[v for h in H for v in h[2:]]})
     sub = lambda b: np.array(sorted({v for a, c in zip(b, b[1:]) for v in np.linspace(a, c, (1 if S.lod else max(1, round((c - a) / seg))) + 1)})); X, ZZ = sub(bx), sub(bz)
     for mat, yy, fl, tn in ((out, y, False, tint), (inn, y + th, True, tint_in)):
@@ -139,7 +141,9 @@ def wall(x0, x1, z0, z1, y, th=.16, out='plaster_white', inn='plaster_white', ho
             for i in range(n - 1):
                 cx, cz = (X[i] + X[i + 1]) / 2, (ZZ[j] + ZZ[j + 1]) / 2
                 if not any(h[0] < cx < h[1] and h[2] < cz < h[3] for h in H): q.append((j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i))
-        if q: T = quads(np.array(q)[:, ::-1] if fl else q); add(mat, V, T, V[T][..., [0, 2]], tint=tn)
+        if q:
+            T = quads(np.array(q)[:, ::-1] if fl else q); h_ = V[:, 2] - z0; k_ = 1 if S.lod else (1 - (.17 if yy == y else .1) * np.exp(-h_ / .4) * (1 + .5 * wob(V[:, 0] * 2.1, h_, x0)) + (.035 if yy == y else .02) * wob(V[:, 0] * 1.3, V[:, 2] * 1.1, y))
+            add(mat, V, T, V[T][..., [0, 2]], tint=np.asarray(tn, float) * (np.asarray(k_)[..., None] if np.ndim(k_) else k_) if mat.startswith('plaster') else tn)
     for a, b, c, d in H:
         e = [(A(a, y, c), A(a, y, d), A(1, 0, 0)), (A(b, y, d), A(b, y, c), A(-1, 0, 0)), (A(b, y, c), A(a, y, c), A(0, 0, 1)), (A(a, y, d), A(b, y, d), A(0, 0, -1))]
         for p, q, n in e:
@@ -207,6 +211,7 @@ def loaf(path, w, h, seed=0, over=.03, step=.36, uneven=.22, ends=True, n=7, tap
     if w < .12: n, step = (3, step * 1.5) if w < .06 else (4, step * 1.2)
     path = np.asarray(path, float); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]; L = s[-1]
     if S.lod: step, n = max(step * 2.5, L / 6), 4
+    elif S.mid: step, n = step * 1.7, 4
     m = max(2, round(L / step)); taper = min(taper, L * .3); q = np.linspace(0, L, m + 1)
     if ends and not S.lod: q = np.unique(np.r_[q[(q > taper) & (q < L - taper)], taper * A(0, .12, .5, 1), L - taper * A(0, .12, .5, 1)])
     P = np.stack([np.interp(q, s, path[:, i]) for i in range(3)], 1); _, R, U = frames(P); e = np.minimum(q, L - q); f = np.sqrt(np.clip(1 - (1 - np.clip(e / taper, 0, 1)) ** 2, 0, 1)) if ends else np.ones(len(q)); f = np.maximum(f, .03)
@@ -216,7 +221,7 @@ def loaf(path, w, h, seed=0, over=.03, step=.36, uneven=.22, ends=True, n=7, tap
 
 def mound(x0, x1, y0, y1, z, h=.08, seed=0, over=.02, n=5, sm=80):
     """rounded snow pad on a flat rectangle"""
-    if S.lod: n = 2
+    if S.lod or S.mid: n = 2
     e = np.r_[0, .04, .3] if not S.lod else np.r_[0, .3]; n = min(n, 9); u = np.unique(np.r_[e, np.linspace(.3, .7, n)[1:-1] if n > 4 else [], 1 - e]); v = np.unique(np.r_[e, 1 - e]); X, Y = np.meshgrid(x0 - over + (u if x1 - x0 > y1 - y0 else v) * (x1 - x0 + 2 * over), y0 - over + (v if x1 - x0 > y1 - y0 else u) * (y1 - y0 + 2 * over)); m = min(x1 - x0, y1 - y0) * .3; f = np.ones_like(X)
     for q in (np.minimum(X - x0 + over, x1 + over - X), np.minimum(Y - y0 + over, y1 + over - Y)): f = f * np.sqrt(np.clip(1 - (1 - np.clip(q / m, 0, 1)) ** 2, 0, 1))
     grid('snow_cap', np.stack([X, Y, z - .01 + h * f * (1 + .25 * wob(X * 4, Y * 4, seed))], -1), np.stack([X, Y], -1), sm=sm, ao=.7)
@@ -228,9 +233,9 @@ def anchor(name, p, rz=0, half=None, **x): S.lod or S.anchors.append((name, worl
 
 class door:
     """with door(1, (x, y, z), slide): geometry around the origin becomes a separate sliding node"""
-    def __init__(s, i, o, slide): s.i, s.o, s.slide = i, o, slide
+    def __init__(s, i, o, slide, pair=None): s.i, s.o, s.slide, s.pair = i, o, slide, pair     # pair = name of the leaf that opens with this one
     def __enter__(s): s.keep = (S.ops, S.xf, S.col); s.p = world(s.o); s.rz = heading(); S.ops, S.xf, S.col = [], [np.eye(4)], []
-    def __exit__(s, *a): S.doors.append((f'door_{s.i}', s.p, s.rz, s.slide, S.ops)); S.ops, S.xf, S.col = s.keep
+    def __exit__(s, *a): S.doors.append((f'door_{s.i}', s.p, s.rz, s.slide, S.ops, s.pair)); S.ops, S.xf, S.col = s.keep
 
 
 # ------------------------------------------------------------------------------------------------ baking and meshes

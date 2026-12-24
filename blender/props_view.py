@@ -12,7 +12,7 @@ def human():
 
 def run(sheets, BUILD, build, assemble):
     for sh in sheets:
-        C.reset(); names, _, op = sh.partition(':'); opt = dict(x.split('=') for x in op.split(',') if x); names = names.split('+'); sc = bpy.context.scene; x = 0.; hmax = 1.8; dmax = 1; objs = []; h = human(); h.location.x = .4; x = .95
+        C.reset(); names, _, op = sh.partition(':'); opt = dict(x.split('=') for x in op.split(',') if x); names = names.split('+'); sc = bpy.context.scene; x = 0.; hmax = .3 if opt.get('nohuman') else 1.8; dmax = 1; objs = []; h = human(); h.location.x = .4; x = .95
         if opt.get('nohuman'): h.hide_render = True; x = 0
         for n in names:
             n, _, rep = n.partition('*'); d = build(n); o, l1, *co = assemble(n, d); lod, col = int(opt.get('lod', 0)), int(opt.get('col', 0)); p = d['lod0']['pos'].reshape(-1, 3); w = np.ptp(p[:, 0]); r = float(opt.get('rot', 0)); o.hide_render = lod == 1 or col == 1; l1.hide_render = lod == 0 or col == 1

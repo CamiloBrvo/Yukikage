@@ -2,6 +2,7 @@
 import math
 import numpy as np
 from props_kit import *
+from props_street import chochin
 
 STONE = 'stone_block'; MONO = 'stone_mono'; WD = 'wood_dark'; WL = 'wood_light'; TAU = 2 * math.pi
 
@@ -15,7 +16,7 @@ def crate_a():
     for i in range(4):
         with at((0, 0, 0), rz=90 * i):
             n = 1 if S.lod else 4; h = (H - .04) / n
-            for j in range(n): box(-a + .03, a - .03, -a + .012, -a + .04, j * h + .004 - (.1 if j == 0 else 0), (j + 1) * h - .004, WL, ch=.006, tint=1.02, var=.2, segs=1)
+            for j in range(n): box(-a + .03, a - .03, -a + .012, -a + .04, j * h + .0015 - (.1 if j == 0 else 0), (j + 1) * h - .0015, WL, ch=0, tint=1.02, var=.2, segs=1)
             for z in (.1, H - .09): box(-a - .002, a + .002, -a - .012, -a + .02, z - .045, z + .045, WL, ch=.008, tint=.78, segs=1)
             if not S.lod:
                 beam((-a + .07, -a - .002, .15), (a - .07, -a - .002, H - .14), .075, .024, WL, up=(0, -1, 0), ch=.007, tint=.84, caps=(1, 1), segs=1)
@@ -65,8 +66,8 @@ def sacks_a():
     r = .25
     for i, (y, z, rz) in enumerate(((-.235, r - .025, 1.5), (.245, r - .025, -2.), (.0, r * 2.62, 3.))):
         with at((0, y, z), rz=rz): bale(1.08, r, i); cbox(-.54, .54, -r * .8, r * .8, -r, r * .92)
-    with at((0, 0, r * 2.62), rz=3.): t = np.linspace(-.75, .75, 3 if S.lod else 7); snow(-.5, .5, [(r * 1.02 * math.sin(a), r * 1.02 * math.cos(a) - .004) for a in t], .075, .015, .01, 5, step=.18, uneven=.35)
-    for y, a0, a1, sd in ((-.235, -.95, .05, 7), (.245, -.05, .95, 8)): snow(-.5, .5, [(y + r * 1.02 * math.sin(a), r - .025 + r * 1.02 * math.cos(a) - .004) for a in np.linspace(a0, a1, 3 if S.lod else 5)], .04, .01, .008, sd, step=.2, uneven=.5)
+    with at((0, 0, r * 2.62), rz=3.): t = np.linspace(-.75, .75, 3 if S.lod else 7); snow(-.475, .47, [(r * 1.02 * math.sin(a), r * 1.02 * math.cos(a) - .004) for a in t], .07, .02, .01, 5, step=.12, uneven=.5, edge=.38)
+    for y, a0, a1, sd in ((-.235, -.95, .05, 7), (.245, -.05, .95, 8)): snow(-.5, .5, [(y + r * 1.02 * math.sin(a), r - .025 + r * 1.02 * math.cos(a) - .004) for a in np.linspace(a0, a1, 3 if S.lod else 5)], .042, .015, .008, sd, step=.12, uneven=.6, edge=.34)
 
 
 # ------------------------------------------------------------------------------------------------ transport
@@ -149,7 +150,7 @@ def well_a():
     for s in (-1, 1):
         x = s * .84; loft(STONE, [(.16, -.2), (.16, .08), (.13, .12), (.001, .12)], o=(x, 0, 0), bev=.02, tint=.95); loft(WD, [(.075, .1), (.07, 2.12)], ch=.014, bev=0, o=(x, 0, 0), tint=1.4); beam((x, -.62, 2.0), (x, .62, 2.0), .1, .11, WD, ch=.014, tint=1.35); [beam((x, m * .03, 1.6), (x, m * .48, 1.98), .06, .07, WD, ch=.01, tint=1.3, caps=(0, 0)) for m in (-1, 1)]; box(x - .035, x + .035, -.035, .035, 2.0, 2.44, WD, ch=.008, tint=1.3); cbox(x - .1, x + .1, -.1, .1, -.2, 2.1)
     beam((-1.0, 0, 1.94), (1.0, 0, 1.94), .1, .12, WD, ch=.014, tint=1.4); prof = thatch_roof(-1.0, 1.0, .92, 2.04, 2.62, .11, 1, k=.95); [beam((-.96, y, 2.02 + .02), (.96, y, 2.04), .06, .07, WD, ch=.01, tint=1.4) for y in (-.6, .6)]
-    snow(-1, 1, prof, .15, .045, .05, 7, step=.2, uneven=.27); f = lambda a, z: [(-1.03, -a, z), (1.03, -a, z), (1.03, a, z), (-1.03, a, z)]; cprism(f(.95, 1.96), f(.95, 2.14)); cprism(f(.95, 2.14), f(.06, 2.76)); hexcol([(.63, -.2), (.62, .76)], n=8)
+    snow(-1, 1, prof, .15, .045, .05, 7, step=.2, uneven=.27); [icicles((-.92, m * .93, 2.02), (.92, m * .93, 2.02), 10, .18, .011, 3 + m) for m in (-1, 1)]; f = lambda a, z: [(-1.03, -a, z), (1.03, -a, z), (1.03, a, z), (-1.03, a, z)]; cprism(f(.95, 1.96), f(.95, 2.14)); cprism(f(.95, 2.14), f(.06, 2.76)); hexcol([(.63, -.2), (.62, .76)], n=8)
     # pulley, rope, bucket standing on the rim
     with at((0, 0, 1.72), rx=90): lathe(WD, [(.03, -.03), (.13, -.03), (.13, -.018), (.1, -.006), (.1, .006), (.13, .018), (.13, .03), (.03, .03)], n=16, tint=1.6, sm=30); lathe('metal_dark', [(.001, -.05), (.025, -.05), (.025, .05), (.001, .05)], n=8, tint=1.5)
     if not S.lod:
@@ -181,15 +182,16 @@ def stall_a():
             a, b = .31, .3
             for q in (-1, 1): box(q * a - .012, q * a + .012, -b, b, -.02, .1, WL, ch=.004, tint=.9); box(-a, a, q * b - .012, q * b + .012, -.02, .1, WL, ch=.004, tint=.9)
             flat(WL, -a, a, -b, b, .0, tint=.7); g = rnd('fr', i)
-            if S.lod: box(-a + .02, a - .02, -b + .02, b - .02, 0, .1, PLAIN, tint=cols[i], ch=0); continue
-            if i in (0, 1): [fruit((-.24 + u * .098 + .02 * (v % 2), -.23 + v * .094, .05 + .008 * g.random()), .048, np.multiply(cols[i], .85 + .3 * g.random())) for u in range(6) for v in range(6) if u in (0, 5) or v in (0, 5) or (u + v) % 2]; [fruit((-.17 + u * .1, -.12 + v * .1, .125), .048, np.multiply(cols[i], .9 + .3 * g.random())) for u in range(4) for v in range(3)]
+            if S.lod:      # rows of goods: steep ridges, so that no snow is dusted on them
+                y = np.linspace(-b + .02, b - .02, 9); grid(PLAIN, np.array([np.c_[y * 0 + x, y, .05 + .085 * (np.arange(9) % 2)] for x in (-a + .02, a - .02)]), sm=10, tint=np.multiply(cols[i], .9)); continue
+            if i in (0, 1): [fruit((-.24 + u * .098 + .02 * (v % 2), -.23 + v * .094, .05 + .008 * g.random()), .048, np.multiply(cols[i], .85 + .3 * g.random())) for u in range(6) for v in range(6) if u in (0, 5) or v in (0, 1, 5)]; [fruit((-.17 + u * .1, -.12 + v * .1, .125), .048, np.multiply(cols[i], .9 + .3 * g.random())) for u in range(4) for v in range(3)]
             elif i == 2:      # daikon radishes with their leaves
                 for u in range(6): x = -.25 + u * .1; tube(PLAIN, [(x, -.26, .05), (x + .005, -.2, .055), (x, .02, .06), (x, .12, .06)], [.008, .03, .042, .03], n=8, tint=cols[2]); [tube('tatami', [(x, .11, .065), (x + q * .02, .19, .1 + .02 * abs(q)), (x + q * .045, .27, .09)], [.012, .014, .004], n=4, tint=(.35, .62, .22)) for q in (-1, 0, 1)]
             else:
                 for u in range(3):
                     for v in range(3): ball('straw', .085, (-.19 + u * .19, -.18 + v * .18, .05), 9, 5, sq=(1, 1, .7), tint=(1.0, .72, .45)) if (u + v) % 2 else ball(PLAIN, .08, (-.19 + u * .19, -.18 + v * .18, .06), 9, 5, sq=(1, 1, .75), tint=(.32, .42, .2))
     for i in range(7 if not S.lod else 0):   # pots and bowls on the shelf
-        g = rnd('po', i); x = -1.2 + i * .4; r, h = .075 + .05 * g.random(), .14 + .16 * g.random(); c = [(.3, .36, .42), (.62, .3, .2), (.85, .82, .74), (.28, .2, .16)][i % 4]; lathe(PLAIN, [(r * .6, 0), (r * .8, .02), (r, h * .55), (r * .7, h * .88), (r * .78, h), (r * .6, h), (.001, h * .7)], (x, Y1 - .16, 1.335), n=12, sm=60, tint=np.array([c] * 4 + [np.multiply(c, 1.5)] * 2 + [np.multiply(c, .2)]))
+        g = rnd('po', i); x = -1.2 + i * .4; r, h = .075 + .05 * g.random(), .14 + .16 * g.random(); c = [(.3, .36, .42), (.62, .3, .2), (.85, .82, .74), (.28, .2, .16)][i % 4]; lathe(PLAIN, [(r * .6, 0), (r * .8, .02), (r, h * .55), (r * .7, h * .88), (r * .78, h), (r * .6, h), (.001, h * .7)], (x, Y1 - .16, 1.335), n=16, sm=60, tint=np.array([c] * 4 + [np.multiply(c, 1.5)] * 2 + [np.multiply(c, .2)]))
     # awning: striped cloth sagging between the poles, with snow in the hollows
     nx = 4 if S.lod else 16; ny = 2 if S.lod else 7; L = 1.6; zr = lambda x, v: 2.235 + .5 * v - .07 * np.sin(np.pi * v) * (1 - .5 * np.abs(np.sin(np.pi * (x + L) / (2 * L) * 2))) - .0
     for i in range(8):
@@ -197,7 +199,7 @@ def stall_a():
     v = np.linspace(0, 1, 3 if S.lod else 7); snow(-L + .03, L - .03, [(-1.12 + 2.14 * q, float(zr(L / 2, q)) + .02) for q in np.interp(v, (0, 1), (.09, .99))], .13, .02, .01, 12, step=.24, uneven=.42, edge=.16); cprism([(-L, -1.14, 2.12), (L, -1.14, 2.12), (L, 1.03, 2.62), (-L, 1.03, 2.62)], [(-L, -1.14, 2.36), (L, -1.14, 2.36), (L, 1.03, 2.86), (-L, 1.03, 2.86)])
     # hanging lantern, dried fish and garlic under the beam
     with at((-1.12, -.95, 1.62)):
-        n = 3 if S.lod else 8; pr = [((.13 * (1 - .4 * abs(2 * i / n - 1) ** 2.6)), .03 + .38 * i / n) for i in range(n + 1)]; lathe('glow_red', pr, n=16, sm=75, tint=np.array([np.multiply((1, .82, .7), 1 - .45 * abs(2 * i / n - .9) ** 2) * (1 if i % 2 else .82) for i in range(n + 1)]), ao=0); [lathe(WD, [(.001, a), (.082, a), (.082, b), (.001, b)], n=12, tint=.45) for a, b in ((0, .035), (.405, .44))]; tube(WD, [(0, 0, .44), (0, .1, .56), (0, .17, .6)], .006, n=4, tint=.5)
+        chochin(.6, .135, .4, 2.6, (1.0, .82, .7), 'sake', 'glow_red', ribs=9); S.lod or tube('straw', [(0, 0, .6), (0, .08, .61), (0, .17, .6)], .006, n=4, tint=.6)
     anchor('anchor_lamp_1', (-1.12, -.95, 1.84), color='red', radius=6.5, power=.9)
     if not S.lod:
         for i in range(5): x = .35 + i * .16; g = rnd('fi', i); l = .27 + .05 * g.random(); tube('straw', [(x, Y0, 2.17), (x, Y0, 2.1)], .005, n=4); ball(PLAIN, .05, (x, Y0, 2.1 - l / 2), 7, 6, sq=(.42, .8, l / .1), tint=(.62, .5, .36)); add(PLAIN, [(x, Y0, 2.1 - l * .95), (x, Y0 - .05, 2.1 - l * 1.22), (x, Y0 + .05, 2.1 - l * 1.22)], [(0, 1, 2)], tint=(.5, .4, .3))
@@ -382,4 +384,10 @@ def bench_a():
     # felt: one sheet over the seat, hanging a little on both long sides
     x0, x1 = -.8, .36; sec = [(-D - .012, .27), (-D - .014, .36), (-D - .012, H - .008), (-D + .012, H + .009), (-.1, H + .01), (.1, H + .01), (D - .012, H + .009), (D + .012, H - .008), (D + .014, .36), (D + .012, .27)] if not S.lod else [(-D - .012, .28), (-D - .012, H + .009), (D + .012, H + .009), (D + .012, .28)]; k = 2 if S.lod else 14; x = np.linspace(x0, x1, k); L = np.r_[0, np.cumsum(np.hypot(*np.diff(np.array(sec), axis=0).T))]
     P = np.array([[(u, y + (np.sign(y) * .012 * math.sin(u * 17 + (y > 0)) if z < H - .02 else 0), z + (.012 * math.sin(u * 5) if z < .3 else 0)) for u in x] for y, z in sec]); grid('fabric_red', P, np.stack(np.meshgrid(x, L), -1), tint=1.3, sm=70, ao=.8); S.lod or [grid('fabric_red', [[(e + d, y, z + .0015) for d in ((-.012, .012))] for y, z in sec], tint=.7, sm=70) for e in (x0 + .012, x1 - .012)]
+    if not S.lod:       # a tray somebody left: iron pot, two cups, one tipped over
+        with at((-.02, .06, H + .011), rz=-9):
+            box(-.17, .17, -.11, .11, 0, .008, PLAIN, ch=.002, tint=(.05, .012, .010)); [box(-.17, .17, s * .108 - .004, s * .108 + .004, .004, .02, PLAIN, ch=.002, tint=(.09, .02, .015)) for s in (-1, 1)]; [box(s * .168 - .004, s * .168 + .004, -.11, .11, .004, .02, PLAIN, ch=.002, tint=(.09, .02, .015)) for s in (-1, 1)]
+            pot_ = [(.03, .009), (.058, .02), (.066, .045), (.05, .075), (.028, .084), (.026, .09), (.008, .094), (.009, .106), (.001, .109)]; lathe('metal_dark', pot_, (.06, .015, 0), n=14, sm=60, tint=1.7); tube('metal_dark', [(.115, .015, .05), (.145, .015, .065), (.155, .015, .085)], [.012, .009, .006], n=6, tint=1.7); tube(WL, [(.06 + .05 * math.cos(q), .015, .08 + .062 * math.sin(q)) for q in np.linspace(.15, math.pi - .15, 9)], .005, n=5, tint=.8)
+            cup = [(.016, .009), (.024, .018), (.028, .05), (.025, .05), (.021, .025), (.001, .022)]; lathe(PLAIN, cup, (-.07, -.045, 0), n=12, sm=50, tint=(.42, .56, .46)); lathe(PLAIN, [(.0235, .04), (.001, .041)], (-.07, -.045, 0), n=10, tint=(.2, .26, .05))
+            with at((-.11, .05, .036), rz=35, ry=94): lathe(PLAIN, [(r, z - .02) for r, z in cup], n=12, sm=50, tint=(.42, .56, .46))
     pad(.42, X - .01, -D + .02, D - .01, H - .003, .075, .012, .006, 4, step=.14, uneven=.35); cbox(-X, X, -D - .01, D + .01, -.15, H + .02); anchor('anchor_sit_1', (-.2, -.25, 0))

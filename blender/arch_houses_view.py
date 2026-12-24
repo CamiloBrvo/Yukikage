@@ -14,7 +14,7 @@ def light(name, kind, loc, energy, col, **k):
 
 
 def shoot(n, d, views, assemble):
-    C.reset(); sc = bpy.context.scene; tops = assemble(n, d); o, l1, co = tops; C.textured_preview(); night = 'night' in views; views = [v for v in views if v != 'night']
+    C.reset(); sc = bpy.context.scene; tops = assemble(n, d); o, co = tops[0], tops[-1]; l1 = tops[-2]; [setattr(q, 'hide_render', True) for q in tops[1:]]; C.textured_preview(); night = 'night' in views; views = [v for v in views if v != 'night']
     sc.render.engine = 'BLENDER_EEVEE'; sc.eevee.taa_render_samples = 24; sc.eevee.use_raytracing = False; sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.render.resolution_x, sc.render.resolution_y = 1200, 800; sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 88
     w = sc.world = bpy.data.worlds.new('w'); w.use_nodes = True; bg = next(q for q in w.node_tree.nodes if q.type == 'BACKGROUND'); bg.inputs[0].default_value = (*C.lin('5f86b5' if night else 'a9c0da'), 1); bg.inputs[1].default_value = .3 if night else .8
     s = light('sun', 'SUN', (0, 0, 9), .5 if night else 2.6, C.lin('b9d0ff' if night else 'ffe9cf'), angle=.03); s.rotation_euler = (math.radians(48), 0, math.radians(38)); g = bpy.data.meshes.new('g'); g.from_pydata([(-60, -60, -.02), (60, -60, -.02), (60, 60, -.02), (-60, 60, -.02)], [], [(0, 1, 2, 3)]); g.materials.append(bpy.data.materials.new('gr')); g.materials[0].diffuse_color = (.8, .85, .92, 1); go = bpy.data.objects.new('g', g); sc.collection.objects.link(go)

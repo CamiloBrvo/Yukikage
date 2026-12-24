@@ -14,7 +14,11 @@ def lattice(x0, x1, z0, z1, y, pitch=.085, bar=.034, depth=.045, rails=(.5,), fr
     if glow: glowpane(x0, x1, z0, z1, y + pane, gt)
     f = frame; box(x0, x1, y - .03, y + .05, z0, z0 + f, mat, tint=tint); box(x0, x1, y - .03, y + .05, z1 - f, z1, mat, tint=tint); box(x0, x0 + f, y - .03, y + .05, z0, z1, mat, tint=tint); box(x1 - f, x1, y - .03, y + .05, z0, z1, mat, tint=tint)
     n = max(2, round((x1 - x0 - 2 * f) / (pitch * (3.2 if S.lod else 1)))); w = (x1 - x0 - 2 * f) / n; bw = bar * (2 if S.lod else 1)
-    for i in range(1, n): x = x0 + f + i * w; beam((x, y, z0 + f), (x, y, z1 - f), bw, depth, mat, up=(0, -1, 0), ch=0, caps=(0, 0), sides='trl', tint=tint, segs=1)
+    g_ = rnd('lat', x0, z0, z1); brk = int(g_.integers(2, max(3, n - 1))) if not S.lod and n > 11 and g_.random() < .6 else -1; zs = z0 + f + (z1 - z0) * (.3 + .3 * g_.random())     # fifty winters: uneven wood, one bar broken
+    for i in range(1, n):
+        x = x0 + f + i * w; tt = np.asarray(tint, float) * (1 if S.lod else .86 + .34 * g_.random() ** 1.5); k = dict(up=(0, -1, 0), ch=0, sides='trl', tint=tt, segs=1, var=0)
+        if i != brk: beam((x, y, z0 + f), (x, y, z1 - f), bw, depth, mat, caps=(0, 0), **k)
+        else: beam((x, y, z0 + f), (x + .004, y, zs), bw, depth, mat, caps=(0, 1), **k); beam((x, y, zs + .13), (x, y, z1 - f), bw, depth, mat, caps=(1, 0), **k)
     for r in rails: z = z0 + (z1 - z0) * r; beam((x0 + f, y + .012, z), (x1 - f, y + .012, z), .03, .035, mat, ch=0, caps=(0, 0), tint=tint, segs=1)
 
 
@@ -25,13 +29,14 @@ def inwin(x0, x1, z0, z1, y, n=2, rows=4, cols=3):
     for z in (z0, z1): box(x0 - .05, x1 + .05, y - .05, y + .022, z - .035, z + .035, tint=1.1)
     for i in range(n + 1): x = x0 + i * w; box(x - .03, x + .03, y - .05, y + .012, z0, z1, tint=1.15, ch=.006)
     k = dict(ch=0, caps=(0, 0), tint=1.2, segs=1)
+    if S.mid: return
     for i in range(n * cols): x = x0 + (i + .5 * 0) * w / cols; i % cols and beam((x, y - .02, z0), (x, y - .02, z1), .016, .024, up=(0, 1, 0), sides='trl', **k)
     for i in range(1, rows): z = z0 + (z1 - z0) * i / rows; beam((x0, y - .02, z), (x1, y - .02, z), .024, .016, **k)
 
 
 def glowpane(x0, x1, z0, z1, y, tint=GLOW, back=False):
     """emissive paper, brighter low in the middle as if a lamp stood behind it"""
-    nx, nz = (2, 2) if S.lod else (max(2, round((x1 - x0) / .35)), max(2, round((z1 - z0) / .35))); X, ZZ = np.meshgrid(np.linspace(x0, x1, nx + 1), np.linspace(z0, z1, nz + 1)); u, v = (X - x0) / (x1 - x0) * 2 - 1, (ZZ - z0) / (z1 - z0); g = .55 + .45 * np.exp(-(u * .9) ** 2 - ((v - .42) * 1.7) ** 2); grid('glow_paper', np.stack([X, np.full_like(X, y), ZZ], -1), np.stack([X, ZZ], -1), flip=back, tint=(g[..., None] * np.array(tint)), ao=0)
+    nx, nz = (2, 2) if S.lod else (max(2, round((x1 - x0) / .35)), max(2, round((z1 - z0) / .35))); X, ZZ = np.meshgrid(np.linspace(x0, x1, nx + 1), np.linspace(z0, z1, nz + 1)); u, v = (X - x0) / (x1 - x0) * 2 - 1, (ZZ - z0) / (z1 - z0); g = .4 + .6 * np.exp(-(u * 1.05) ** 2 - ((v - .4) * 1.9) ** 2); grid('glow_paper', np.stack([X, np.full_like(X, y), ZZ], -1), np.stack([X, ZZ], -1), flip=back, tint=(g[..., None] * np.array(tint)), ao=0)
 
 
 def shoji(x0, x1, z0, z1, y, cols=3, rows=5, skirt=.55, both=True, glow=False, frame=.05, tint=1.2, mat='wood_dark', th=.035, gt=GLOW):
@@ -51,15 +56,16 @@ def shoji(x0, x1, z0, z1, y, cols=3, rows=5, skirt=.55, both=True, glow=False, f
 def planks(x0, x1, z0, z1, y, w=.2, t=.025, mat='wood_dark', tint=1., battens=False, back=False, ch=.006, var=.16):
     """vertical boards"""
     if S.lod: plane(mat, x0, x1, z0, z1, y - t, back=back, rot=True, tint=tint); return
+    sd = 't' if S.mid else 'trl'
     n = max(1, round((x1 - x0) / w)); d = (x1 - x0) / n; s = 1 if back else -1
-    for i in range(n): r = rnd('pl', x0 + i * d, y); a = x0 + i * d; yy = y + s * t * (.5 + .12 * (r.random() - .5)); beam((a + d / 2, yy, z0), (a + d / 2, yy, z1), d - .006, t, mat, up=(0, s, 0), ch=ch, caps=(0, 0), sides='trl', tint=tint, var=var, segs=1)
-    if battens:
+    for i in range(n): r = rnd('pl', x0 + i * d, y); a = x0 + i * d; yy = y + s * t * (.5 + .12 * (r.random() - .5)); beam((a + d / 2, yy, z0), (a + d / 2, yy, z1), d - .006, t, mat, up=(0, s, 0), ch=ch, caps=(0, 0), sides=sd, tint=tint, var=var, segs=1)
+    if battens and not S.mid:
         for i in range(n + 1): a = x0 + i * d; beam((a, y + s * (t + .012), z0), (a, y + s * (t + .012), z1), .035, .024, mat, up=(0, s, 0), ch=0, caps=(0, 0), sides='trl', tint=tint, segs=1)
 
 
 def chochin(p, r=.16, h=.42, tint=(1, .8, .55), text=True, cord=.12, anchor_i=None, squash=1.):
     """paper lantern hanging from p"""
-    x, y, z = p; n = 2 if S.lod else 7; top = z - cord; pr, tn = [], []
+    x, y, z = p; n = 2 if S.lod else 4 if S.mid else 7; top = z - cord; pr, tn = [], []
     for i in range(n + 1):
         t = i / n; zz = top - h + .03 + (h - .06) * t; b = r * (.62 + .38 * math.sin(math.pi * (.12 + .76 * t)) ** .7) * squash; g = .62 + .38 * math.sin(math.pi * (t * .9 + .02)); pr.append((b, zz)); tn.append(np.array(tint) * g)
         if i < n and not S.lod: pr.append((b * .955 + .0, zz + (h - .06) / n * .5)); tn.append(np.array(tint) * g * .72)
@@ -77,7 +83,7 @@ def noren(x0, x1, z0, z1, y, n=3, mat='fabric_indigo', mark=True, tint=1.3, hem=
     rod((x0 - .12, y, z1), (x1 + .12, y, z1), .018, 'wood_dark', n=6, tint=1.3); w = (x1 - x0) / n
     for i in range(n):
         a = x0 + i * w; nx, nz = (2, 1) if S.lod else (10, 5); u, v = np.meshgrid(np.linspace(0, 1, nx + 1), np.linspace(0, 1, nz + 1)); ph = i * 2.1; yy = y - .022 + (.018 + .035 * (1 - v)) * np.sin(u * 6.28 * 1.5 + ph) * (1 - v * .7) - .03 * (1 - v) * math.sin(i * 1.7 + 1); P = np.stack([a + .012 + u * (w - .024), yy, z0 + v * (z1 - z0) + .012 * np.sin(u * 5 + i) * (1 - v)], -1); uv = P[..., [0, 2]]; tn = np.ones((*u.shape, 3)) * tint * (.8 + .2 * v[..., None]); grid(mat, P, uv, tint=tn, sm=80); grid(mat, P + A(0, .006, 0), uv, flip=True, tint=tn * .8, sm=80)
-        if mark and not S.lod:   # crest: ring and three bars, drawn following the cloth
+        if mark and not S.lod and not S.mid:   # crest: ring and three bars, drawn following the cloth
             cx, cz, R = .5, .42, min(w, z1 - z0) * .27
             def on(px, pz): uu = np.clip(px, 0, 1) * nx; vv = np.clip(pz, 0, 1) * nz; i0, j0 = min(int(uu), nx - 1), min(int(vv), nz - 1); fu, fv = uu - i0, vv - j0; q = (P[j0, i0] * (1 - fu) + P[j0, i0 + 1] * fu) * (1 - fv) + (P[j0 + 1, i0] * (1 - fu) + P[j0 + 1, i0 + 1] * fu) * fv; return q - A(0, .006, 0)
             def strip(pts, wd): pts = np.array(pts); d = unit(np.gradient(pts, axis=0)); nn = np.stack([-d[:, 1], d[:, 0]], 1) * wd / 2; f = lambda q: on(cx + q[0] / w, cz + q[1] / (z1 - z0)); grid(PLAIN, np.array([[f(q - m), f(q + m)] for q, m in zip(pts, nn)])[:, ::-1], sm=80, ao=.4)
@@ -109,15 +115,15 @@ def deck(x0, x1, y0, y1, z, along='x', w=.16, t=.05, tint=1., mat='wood_dark', s
 
 def boards(x0, x1, y0, y1, z, along='x', w=.24, mat=FLOOR, tint=1., seed=0):
     """interior floor: flat planks as slightly tinted strips (cheap, clean)"""
-    if S.lod: flat(mat, x0, x1, y0, y1, z, tint=tint, rot=along == 'y'); return
-    L, W = (x1 - x0, y1 - y0) if along == 'x' else (y1 - y0, x1 - x0); n = max(1, round(W / w)); d = W / n
+    if S.lod or S.mid: flat(mat, x0, x1, y0, y1, z, tint=tint, rot=along == 'y'); return
+    flat(mat, x0, x1, y0, y1, z - .007, tint=.22, ao=.3, rot=along == 'y'); L, W = (x1 - x0, y1 - y0) if along == 'x' else (y1 - y0, x1 - x0); n = max(1, round(W / w)); d = W / n     # dark bed: no light through the joints
     for i in range(n):
         r = rnd('bo', x0, y0, i, seed); a, b, g = i * d + .003, (i + 1) * d - .003, max(2, round(L / .8)); s = np.linspace(0, L, g + 1); o = r.random() * 2; P = np.array([[(x0 + q, y0 + c, z - .004) if along == 'x' else (x0 + c, y0 + q, z - .004) for q in s] for c in (a, a + .006, b - .006, b)]); P[1:3, :, 2] = z; uv = np.array([[(q + o, c + o) for q in s] for c in (a, a + .006, b - .006, b)]); grid(mat, P, uv, flip=along == 'y', tint=shade(tint, r, .13), sm=60)
 
 
 def tatami(x0, x1, y0, y1, z, heri='fabric_indigo', heri_tint=.55, t=.05):
     """mats of about .9 x 1.8 in alternating directions with cloth borders"""
-    if S.lod: flat('tatami', x0, x1, y0, y1, z); return
+    if S.lod or S.mid: flat('tatami', x0, x1, y0, y1, z, tint=(1.15, 1., .88)); return
     nx, ny = max(2, round((x1 - x0) / .9)), max(2, round((y1 - y0) / .9)); a, b = (x1 - x0) / nx, (y1 - y0) / ny; done = set()
     def mat_(i, j, w, h):
         X0, Y0, X1, Y1 = x0 + i * a + .004, y0 + j * b + .004, x0 + (i + w) * a - .004, y0 + (j + h) * b - .004; lng = w >= h; e = .035; g = 4; r = rnd('ta', i, j); tn = (.95 + .1 * r.random()) * np.array((1.2, 1.04, .9)); q = lambda u0, u1, v0, v1, m, tt, zz: flat(m, u0, u1, v0, v1, zz, tint=tt, seg=.45, rot=not lng)
@@ -411,3 +417,8 @@ KANJI = {'yama': [(0, .9, 0, -.7), (-.8, .25, -.8, -.7), (-.8, -.7, .8, -.7), (.
 def kanji(name, cx, cz, y, s, w=.17, tint=.2, f=None):
     """a real character painted with flat strokes, half size s"""
     for a, b, c, d in KANJI[name]: q = (lambda u, v: A(cx + u * s, y, cz + v * s)) if f is None else f; beam(q(a, b), q(c, d), w * s * (1 if abs(a - c) < abs(b - d) else .72), .006, up=(0, -1, 0), ch=0, tint=tint, caps=(0, 0), sides='t', segs=1, var=0)
+
+
+def low_table(o, rz=0, w=1.2, d=.8, h=.34, tint=(1.35, .78, .6)):
+    with at(o, rz): a, b = w / 2, d / 2; box(-a, a, -b, b, h - .035, h, FLOOR, ch=.012, tint=tint); box(-a + .08, a - .08, -b + .08, b - .08, h - .09, h - .035, FLOOR, ch=.006, tint=np.multiply(tint, .8)); [box(x, x + .06, y, y + .06, 0, h - .05, FLOOR, ch=.01, tint=tint) for x in (-a + .08, a - .14) for y in (-b + .08, b - .14)]; cbox(-a, a, -b, b, 0, h)
+    return o[2] + h

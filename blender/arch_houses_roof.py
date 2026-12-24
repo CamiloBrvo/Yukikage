@@ -26,24 +26,32 @@ class Slope:
         sl = snowline or (lambda x: np.zeros_like(x) + dmax)
         if S.lod:
             flat_ = np.linspace(-1, 1, 7); d = np.array([d0, min(dmax, .5)]); X = flat_[None] * np.minimum(s.half(np.maximum(d, 0)), s.w)[:, None]; G = s.pts(X, d[:, None], .03); grid('tile_roof', G, np.stack([X, np.repeat(d[:, None], 7, 1)], -1), tint=TILE); lo = s.pts(X[0], d0, -SOF); grid('tile_roof', np.stack([lo, G[0]]), tint=.8); return
-        cs = 2; X = np.concatenate([-s.w + p * (i + np.arange(cs) / cs) for i in range(n)] + [[s.w]]); ph = (X + s.w) / p + (.5 if s.hip else 0.); dish = -.022 * np.sin(np.pi * (ph % 1)) ** 2; top = float(np.max(sl(X))) + .12; top = min(top, dmax); dd = np.unique(np.r_[d0, .12, np.linspace(.12, max(top, .2), max(2, round(top / .5) + 1))])
+        m_ = 6 if S.mid else m_; cs = 1 if S.mid else 2; X = np.concatenate([-s.w + p * (i + np.arange(cs) / cs) for i in range(n)] + [[s.w]]); ph = (X + s.w) / p + (.5 if s.hip else 0.); dish = -.022 * np.sin(np.pi * (ph % 1)) ** 2; top = float(np.max(sl(X))) + .12; top = min(top, dmax); dd = np.unique(np.r_[d0, .12, np.linspace(.12, max(top, .2), max(2, round(top / .5) + 1))])
         XX = np.sign(X)[None] * np.minimum(np.abs(X)[None], s.half(np.maximum(dd, 0))[:, None]); G = s.pts(XX, dd[:, None], dish[None]); grid('tile_roof', G, np.stack([XX, np.repeat(dd[:, None], len(X), 1)], -1), tint=.86, sm=30); lip = s.pts(X, d0, dish - .05); lip[:, 1] += .012; grid('tile_roof', np.stack([lip, G[0]]), tint=.95, sm=30)
-        a = np.linspace(0, math.pi, 5); r0 = .062
+        a = np.linspace(0, math.pi, 4 if S.mid else 5); r0 = .062; st = .6 if S.mid else .3
         for i, x in enumerate(xs):
             r = rnd('t', x, s.seed); m = min(dmax, float(sl(np.array([x]))[0]) + .14, (s.w - abs(x)) if s.hip and s.w - abs(x) < s.hip else dmax)
             if m < .08: continue
-            k = max(1, math.ceil((m - d0) / .3)); e = d0 + .3 * np.arange(k + 1); e[-1] = max(m, e[-2] + .03); ds, rr = [], []
+            k = max(1, math.ceil((m - d0) / st)); e = d0 + st * np.arange(k + 1); e[-1] = max(m, e[-2] + .03); ds, rr = [], []
             for u, v in zip(e, e[1:]): ds += [u, v - .001]; rr += [r0 + .009, r0 - .004]
             ds, rr = np.array(ds), np.array(rr); c = s.pts(np.full(len(ds), x), ds, .0); G = np.stack([c + np.stack([rr * math.cos(t), np.zeros(len(ds)), rr * 1.05 * math.sin(t)], 1) for t in a], 1); uv = np.stack(np.meshgrid(ds, a * r0, indexing='ij')[::-1], -1); grid('tile_roof', G, uv, tint=shade(TILE, r, .13), sm=50, flip=True)
             # round eave tile: disc with a raised rim
-            c = s.pts(x, d0, .008); R = .082; q = np.arange(m_) / m_ * 2 * math.pi; o = np.stack([np.cos(q), np.zeros(m_), np.sin(q)], 1); rings = [c + o * R + A(0, .04, 0), c + o * R + A(0, -.018, 0), c + o * R * .74 + A(0, -.014, 0)]; grid('tile_roof', rings, wrap=True, sm=50, tint=shade(1.12, r, .1), flip=False); V = rings[-1] + A(0, .012, 0); add('tile_roof', V, [(0, i, i + 1) for i in range(1, m_ - 1)], sm=0, tint=.72)
+            c = s.pts(x, d0, .008); R = .084; q = np.arange(m_) / m_ * 2 * math.pi; o = np.stack([np.cos(q), np.zeros(m_), np.sin(q)], 1); rings = [c + o * R + A(0, .04, 0), c + o * R + A(0, -.018, 0), c + o * R * .92 + A(0, -.026, 0), c + o * R * .76 + A(0, -.022, 0), c + o * R * .7 + A(0, -.008, 0)]
+            if m_ < 12: rings = [rings[0], rings[1], rings[3] + A(0, .006, 0)]
+            tn = np.multiply(TILE, 1.28 * (1 + .16 * (r.random() - .5))); grid('tile_roof', rings, wrap=True, sm=40, tint=tn); V = rings[-1] + A(0, .0 if m_ >= 12 else .012, 0); add('tile_roof', V, [(0, i, i + 1) for i in range(1, m_ - 1)], sm=0, tint=tn * (.62 if m_ >= 12 else .72))
+            if m_ >= 12:      # tomoe: three raised commas
+                for b in range(3):
+                    t = np.linspace(0, 1, 6); an = b * 2.0944 + .3 + t * 2.3; rm = R * (.3 + .24 * t); wd = R * .17 * np.sqrt(np.clip(1 - t, 0, 1)) + .0015; g_ = np.stack([c + np.stack([np.cos(an), 0 * an, np.sin(an)], 1) * (rm + u * wd)[:, None] + A(0, -.018 if u else -.022, 0) for u in (1, 0, -1)]); grid('tile_roof', g_, sm=80, tint=tn * 1.12)
 
     def snow(s, line=.12, T=.2, dmax=None, slides=(), bump=.035, top_round=False, lip=.06, seed=None, cs=3):
         """thick snow: lumps over every tile row at the lower edge, calm above. slides: [(x, width, height)] bare tile patches. returns the snow line function"""
         seed = s.seed if seed is None else seed; dmax = dmax or s.D; n = max(2, round(2 * s.w / PITCH)); p = 2 * s.w / n; off = .5 if s.hip else 0.
+        g_ = rnd('bite', s.w, s.ze, seed); bites = [(s.w * (2 * g_.random() - 1), .1 + .16 * g_.random(), .05 + .17 * g_.random() ** 2) for _ in range(int(s.w * 1.1))] if not S.lod else []      # where lumps have dropped off the edge
+        cs = min(cs, 2) if S.mid else cs
         def sl(x):
             x = np.asarray(x, float); v = line * (1 + .55 * wob(x * 1.3, seed * 1.7, seed)) + .03 * wob(x * 6, 0, seed + 3); lump = np.abs(np.sin(np.pi * ((x + s.w) / p + off + .5))); v = v - bump * (lump - .5)
             for c, wd, h in slides: v = v + h * np.exp(-(np.abs(x - c) / wd) ** 3)
+            for c, wd, h in bites: v = v + h * np.exp(-(np.abs(x - c) / wd) ** 4)
             return np.maximum(v, -.035)
         X = np.linspace(-s.w, s.w, n * cs + 1) if not S.lod else np.linspace(-s.w, s.w, max(4, round(s.w * 1.2)) + 1); rr = .2; vl, vr = s.verge
         for side, on in ((-1, vl), (1, vr)):
@@ -66,6 +74,34 @@ class Slope:
         keep = np.array(keep + [nc - 1]); F_, G_ = P[:k], P[k:][:, keep]; V = np.concatenate([F_.reshape(-1, 3), G_.reshape(-1, 3)]); a_ = lambda i, j: i * nc + j; b_ = lambda i, j: k * nc + i * len(keep) + j; T_ = [t for i in range(k - 1) for j in range(nc - 1) for t in ((a_(i, j), a_(i, j + 1), a_(i + 1, j + 1)), (a_(i, j), a_(i + 1, j + 1), a_(i + 1, j)))]
         for q, (u, v) in enumerate(zip(keep, keep[1:])): m = (u + v) // 2; T_ += [(a_(k - 1, j), a_(k - 1, j + 1), b_(0, q) if j < m else b_(0, q + 1)) for j in range(u, v)] + [(a_(k - 1, m), b_(0, q + 1), b_(0, q))]
         T_ += [t for i in range(len(G_) - 1) for j in range(len(keep) - 1) for t in ((b_(i, j), b_(i, j + 1), b_(i + 1, j + 1)), (b_(i, j), b_(i + 1, j + 1), b_(i + 1, j)))]; T_ = np.array(T_); add('snow_cap', V, T_, V[T_][..., :2], sm=80, ao=.6); return sl
+
+    def icicles(s, n, lmax=.3, skip=(), seed=0, d=-.035):
+        """clusters of ice under the lip of the eave tiles; skip: [(x0, x1)] where people walk"""
+        if S.lod or S.mid: return
+        r = rnd('ice', s.w, s.ze, seed)
+        for _ in range(n):
+            c = s.w * .96 * (2 * r.random() - 1); k = 1 + int(r.random() * 4)
+            for q in range(k):
+                x = c + (q - k / 2) * (.055 + .05 * r.random())
+                if abs(x) > s.w - .05 or any(a < x < b for a, b in skip): continue
+                L = lmax * (.22 + .78 * r.random() ** 2.2) * (1 - .25 * abs(q - k / 2)); R = .011 + .032 * L; p = s.pts(x, d, -.045); b = (r.random() - .5) * .02
+                lathe('snow_cap', [(.0008, -L), (R * .32, -L * .62), (R * .62, -L * .3), (R * .85, -L * .12), (R * 1.25, .012)], p + A(b, b, 0), n=6, sm=80, tint=(.60, .80, 1.02), ao=.25)
+
+    def gutter(s, side=1, chain=None, r=.052, y=-.085, drop=-.2):
+        """half bamboo gutter on iron hooks; the water leaves on `side` through a chain of small cups (chain = height of its foot) or a slanting pipe"""
+        if S.lod: return
+        BAM = (.62, .66, .60); L = s.w - .02; X = np.linspace(-L, L, 5 if S.mid else 13); P = np.stack([X, np.full_like(X, y), s.z(np.clip(X, -s.w + s.lr * .5, s.w - s.lr * .5), 0) + drop - .035 * side * X / L], 1); t = np.linspace(math.pi, 2 * math.pi, 4 if S.mid else 8); o = [(r * math.cos(q), r * math.sin(q)) for q in t]; i_ = [((r - .009) * math.cos(q), (r - .009) * math.sin(q)) for q in t[::-1]]
+        sweep('tatami', P, o + i_, sm=50, tint=BAM)
+        if not S.mid:
+            for x in np.linspace(-L + .25, L - .25, max(2, round(2 * L / .95))): z = float(np.interp(x, X, P[:, 2])); h = [(x, y + 1.15 * r * math.cos(q), z + 1.15 * r * math.sin(q)) for q in np.linspace(math.pi * .95, 2 * math.pi, 7)]; sweep('tile_roof', [*h, (x, y + r * 1.3, z + .06), (x, y + .16, float(s.z(x, .1)) - SOF)], [(-.009, -.003), (.009, -.003), (.009, .003), (-.009, .003)], sm=20, tint=.6)
+            for x in np.arange(-L + .42, L, .62): z = float(np.interp(x, X, P[:, 2])); sweep('tatami', [(x + e, y, z) for e in (-.011, .011)], [(a * 1.07, b * 1.07) for a, b in o] + [(a * .96, b * .96) for a, b in i_], sm=20, tint=np.multiply(BAM, .72))
+            loaf([(X[2], y, float(P[2, 2]) - .012), (X[8], y, float(P[8, 2]) - .012)], .075, .045, seed=s.seed, over=0, uneven=.5)
+        e = P[-1] if side > 0 else P[0]; e = e - A(side * .06, 0, 0)
+        if chain is not None:
+            rod(e, (e[0], e[1], chain), .006, 'tile_roof', n=4, tint=.6, caps=False)
+            if not S.mid:
+                for z in np.arange(chain + .1, e[2] - .08, .125): lathe('tile_roof', [(.012, z - .035), (.034, z + .032), (.028, z + .03), (.008, z - .02)], (e[0], e[1], 0), n=7, tint=(1.25, .95, .72))
+            box(e[0] - .17, e[0] + .17, e[1] - .17, e[1] + .17, chain - .4, chain, 'stone_block', ch=.03, tint=1.05); mound(e[0] - .15, e[0] + .15, e[1] - .15, e[1] + .15, chain, .05, 3, over=-.01)
 
     def soffit(s, dmax, d0=.0, mat='wood_dark', tint=1.5, up=-SOF):
         n = max(2, round(2 * s.w / .8)) if not S.lod else 4; d = np.linspace(d0, dmax, max(2, round((dmax - d0) / .6) + 1) if not S.lod else 2); X = np.linspace(-1, 1, n + 1)[None] * np.minimum(s.half(d), s.w)[:, None]; P = s.pts(X, d[:, None], up); grid(mat, P, np.stack([X, np.repeat(d[:, None], n + 1, 1)], -1), flip=True, tint=tint)
@@ -148,46 +184,47 @@ def hip_ridge(s, w=.17, h=.15, snow=.12, seed=0, sx=1, dtop=None, oni=.62):
 
 
 # ------------------------------------------------------------------------------------------------ complete roofs
-def gable_roof(o, rz, w, D, ze, H, over=.9, verge=.45, k=.22, lift=.14, T=.2, line=.13, slides=((), ()), seed=0, wall='plaster_white', zb=None, inn=None, open_=False, oni=1., posts=True, tint_wall=1., snow_ridge=.16, thick=.3):
+def gable_roof(o, rz, w, D, ze, H, over=.9, verge=.45, k=.22, lift=.14, T=.2, line=.13, slides=((), ()), seed=0, wall='plaster_white', zb=None, inn=None, open_=False, oni=1., posts=True, tint_wall=1., snow_ridge=.16, col_th=.3):
     """kirizuma: two slopes, ridge along the local x axis. over/verge = overhangs beyond the walls. o = centre on the ground plane"""
     with at(o, rz):
         for q in (0, 1):
             with at((0, 0, 0), rz=180 * q), at((0, -D, 0)):
-                s = Slope(w, D, ze, H, k, lift, 1.6, seed=seed + q); sl = s.snow(line, T, slides=slides[q], cs=2 if q else 3); s.tiles(D, sl, m_=8); s.soffit(D); s.rafters(over + .1); s.fascia(); s.col()
+                s = Slope(w, D, ze, H, k, lift, 1.6, seed=seed + q); sl = s.snow(line, T, slides=slides[q], cs=2 if q else 3); s.tiles(D, sl, m_=8); s.soffit(D); s.rafters(D if open_ else over + .1); s.fascia(); s.col(th=col_th); s.icicles(int(w * 1.6), .34, seed=q)
                 for side in (-1, 1): gable_board(s, w - .09, side)
                 if not q:
                     for side in (-1, 1): gable_wall(s, w - verge, side, over, zb if zb is not None else float(s.ze + s.prof(over)) - SOF - .05, wall, inn, tint_wall, posts=posts, x_out=w - .05); gegyo(side * (w - .02), D, ze + H - .32, side, .72)
         x = np.linspace(-w + .06, w - .06, 3 if S.lod else 9); z = s.ze + s.H + s.lift * np.clip(1 - (w - np.abs(x)) / s.lr, 0, 1) ** 2.2; P = np.stack([x, 0 * x, z + .03], 1); ridge(P, .3, .3, oni=oni, seed=seed, snow=snow_ridge); hz = z.max(); cslab(np.stack([P + A(0, -.15, .36), P + A(0, .15, .36)]), .6)
 
 
-def irimoya_roof(o, rz, W, D, ze, H, hd, over=1., verge=.4, k=.32, lift=.3, T=.2, line=.13, slides=((), (), (), ()), seed=0, wall='plaster_white', oni=.85, lr=2.4, raf=.27, soffit_all=False, tint_wall=1.):
+def irimoya_roof(o, rz, W, D, ze, H, hd, over=1., verge=.4, k=.32, lift=.3, T=.2, line=.13, slides=((), (), (), ()), seed=0, wall='plaster_white', oni=.85, lr=2.4, raf=.27, soffit_all=False, tint_wall=1., col_th=.3, gz=.25):
     """hip-and-gable: W, D half sizes at the eaves, hd depth of the hipped skirt"""
     with at(o, rz):
         for q in range(4):
             w, d = (W, D) if q % 2 == 0 else (D, W)
             with at((0, 0, 0), rz=90 * q), at((0, -d, 0)):
-                s = Slope(w, D, ze, H, k, lift, lr, hip=hd if q % 2 else D, verge=(0, 0), seed=seed + q); s.hip = hd; m = hd + (.0 if q % 2 else .02); sl = s.snow(line, T, dmax=m, slides=slides[q], cs=2 if q else 3); s.tiles(m, sl, m_=8); s.soffit(min(over + .15, hd) if not soffit_all else hd); s.rafters(over + .1, raf); s.fascia(); s.col(hd, nx=8, nd=3)
+                s = Slope(w, D, ze, H, k, lift, lr, hip=hd if q % 2 else D, verge=(0, 0), seed=seed + q); s.hip = hd; m = hd + (.0 if q % 2 else .02); sl = s.snow(line, T, dmax=m, slides=slides[q], cs=2 if q else 3); s.tiles(m, sl, m_=8); s.soffit(min(over + .15, hd) if not soffit_all else hd); s.rafters(over + .1, raf); s.fascia(); s.col(hd, nx=8, nd=3, th=col_th); s.icicles(int(w * 1.3), .34, seed=q)
                 if q % 2 == 0:
                     for sx in (-1, 1): hip_ridge(s, seed=seed + q * 2 + sx, sx=sx); c = s.pts(sx * np.array([w + .04, w - over * .5, w - over - .1]), np.array([-.04, over * .5, over + .1]), -SOF - .09); beam(c[0], c[1], .13, .17, tint=1.1, cap_mat='plaster_white', caps=(1, 0)); beam(c[1], c[2], .13, .17, tint=1.1, caps=(0, 0))
                     d1 = hd - .3; e = D - d1; a, b = H * (1 - k) / D + 2 * H * k * d1 / D ** 2, H * k / D ** 2; h2 = a * e + b * e * e; wt = W - hd + verge
                     with at((0, d1, 0)):
-                        u = Slope(wt, e, ze + float(s.prof(d1)) + .08, h2, b * e * e / h2, .05, 1., seed=seed + 9 + q); u.snow(-.02, T * .95, seed=seed + 5 + q, bump=0, cs=1); u.soffit(e, .3); u.col(nx=4, nd=3)
+                        u = Slope(wt, e, ze + float(s.prof(d1)) + .08, h2, b * e * e / h2, .05, 1., seed=seed + 9 + q); u.snow(-.02, T * .95, seed=seed + 5 + q, bump=0, cs=1); u.soffit(e, .3); u.col(nx=4, nd=3, th=col_th)
                         for side in (-1, 1): gable_board(u, wt - .08, side, d0=.02, h=.2)
                         if q == 0:
-                            for side in (-1, 1): gable_wall(u, wt - verge, side, .28, u.ze - .25, wall, None, tint_wall, posts=(0, .4, -.4), purlins=False); gegyo(side * (wt - .015), e, u.ze + u.H - .27, side, .58)
+                            for side in (-1, 1): gable_wall(u, wt - verge, side, .28, u.ze - gz, wall, None, tint_wall, posts=(0, .4, -.4), purlins=False); gegyo(side * (wt - .015), e, u.ze + u.H - .27, side, .58)
                         for side in (-1, 1): r = np.linspace(.0, e - .15, 3 if S.lod else 7); ridge(u.pts(side * (wt - .28), r, .04), .16, .13, ends=(1, 0), snow=.1, seed=seed + q + side, oni=.55, layers=2)
         x = np.linspace(-wt + .05, wt - .05, 3 if S.lod else 7); z = u.ze + u.H + .06 + .1 * np.clip(1 - (wt - np.abs(x)) / 1.2, 0, 1) ** 2; P = np.stack([x, 0 * x, z], 1); ridge(P, .3, .32, oni=oni, seed=seed, snow=.16); cslab(np.stack([P + A(0, -.15, .4), P + A(0, .15, .4)]), .7)
 
 
-def shed_roof(o, rz, w, D, ze, H, over, T=.18, line=.12, slides=(), seed=0, lift=.05, k=.12, verge=(1, 1), brackets=(), hafu=True, raf=.3, top=True):
+def shed_roof(o, rz, w, D, ze, H, over, T=.18, line=.12, slides=(), seed=0, lift=.05, k=.12, verge=(1, 1), brackets=(), hafu=True, raf=.3, top=True, ice=0, ice_skip=(), gutter=None, tile_n=14):
     """lower roof leaning on a wall (hisashi). o = middle of its eave line on the ground plane"""
     with at(o, rz):
-        s = Slope(w, D, ze, H, k, lift, 1.2, verge=verge, seed=seed); sl = s.snow(line, T, slides=slides); s.tiles(D, sl); s.soffit(D); s.rafters(over + .06, raf); s.fascia(); s.col(nx=6, nd=2, th=.2)
+        s = Slope(w, D, ze, H, k, lift, 1.2, verge=verge, seed=seed); sl = s.snow(line, T, slides=slides); s.tiles(D, sl, m_=tile_n); s.soffit(D); s.rafters(over + .06, raf); s.fascia(); s.col(nx=6, nd=2, th=.2); s.icicles(ice, .26, ice_skip, seed)
+        if gutter: s.gutter(*gutter)
         if hafu: [gable_board(s, w - .07, sd, h=.15, t=.035) for sd, v in ((-1, verge[0]), (1, verge[1])) if v]
         if top: P = s.pts(np.linspace(-w + .1, w - .1, 4), D - .05, .0); S.lod or sweep('tile_roof', P + A(0, 0, .02), [(-.09, -.05), (.09, -.05), (.09, .1), (-.09, .1)], tint=.9); loaf(P + A(0, -.03, .04), .22, .2, seed=seed, over=.06, uneven=.12)
         for x in brackets:      # carrying arms from the wall
-            zz = ze + float(s.prof(.32)) - SOF - .16; beam((x, over + .05, zz), (x, .16, zz), .09, .13, tint=1.1, cap_mat='plaster_white', caps=(0, 1)); beam((x, over, zz - .5), (x, .42, zz - .04), .07, .08, tint=1.)
-        if brackets: zz = ze + float(s.prof(.32)) - SOF - .085; beam((-w + .06, .34, zz), (w - .06, .34, zz), .1, .11, tint=1.1, cap_mat='plaster_white')
+            zz = ze + float(s.prof(.32)) - SOF - .16; beam((x, over + .05, zz), (x, .16, zz), .09, .13, tint=1.1, ch=0, cap_mat='plaster_white', caps=(0, 1)); beam((x, over, zz - .5), (x, .42, zz - .04), .07, .08, tint=1., ch=0)      # no soft top edge: it would catch snow as a white hairline
+        if brackets: zz = ze + float(s.prof(.32)) - SOF - .085; beam((-w + .06, .34, zz), (w - .06, .34, zz), .1, .11, tint=1.1, ch=0, sides='rbl', cap_mat='plaster_white')
         return s
 
 

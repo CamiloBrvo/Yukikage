@@ -10,22 +10,36 @@ SN = (.86, .9, .97)       # shaded snow tint for undersides
 # ------------------------------------------------------------------------------------------------ lanterns
 def lantern_stone_a():
     """kasuga lantern: hexagonal base, round shaft, platform, fire box, curved roof, jewel; everything under thick snow"""
-    k = dict(n=6, sub=1, a0=math.pi / 6 + math.pi / 6)
-    loft(MONO, [(.37, -.16), (.37, .1), (.33, .13), (.3, .13), (.27, .23), (.15, .27), (.001, .27)], **k, bev=.022, ch=.03, tint=1.3)
-    disk(.31, .115, .05, .012, .0, 3, n=20, wr=.08); lathe(MONO, [(.15, .2), (.155, .3), (.128, .36), (.122, .62), (.15, .645), (.155, .69), (.15, .735), (.122, .76), (.128, 1.0), (.16, 1.06)], n=16, sm=50, tint=1.4)
-    loft(MONO, [(.12, 1.02), (.17, 1.05), (.3, 1.15), (.3, 1.235), (.265, 1.25), (.001, 1.25)], **k, bev=.016, ch=.025, tint=1.45)
-    loft(MONO, [(.225, 1.245), (.225, 1.295), (.2, 1.3), (.001, 1.3)], **k, tint=1.3); loft(MONO, [(.001, 1.5), (.2, 1.5), (.235, 1.53), (.235, 1.6), (.001, 1.6)], **k, tint=1.3)
+    S.moss, S.tess = .40, .105; k = dict(n=6, sub=1, a0=math.pi / 6 + math.pi / 6)
+    if not S.lod:
+        t0, S.tess = S.tess, 9
+        for i in range(12):         # lotus petals: turned down on the base, turned up under the tray
+            a = i * math.pi / 6 + .1; petal(a, [(.262, .222), (.30, .175), (.318, .142), (.30, .128)], .075); petal(a, [(.15, 1.055), (.215, 1.085), (.275, 1.135), (.302, 1.185)], .082)
+        for i in range(6):          # scroll horns at the roof corners, relief on the base
+            with at((0, 0, 0), rz=60 * i): q = np.linspace(0, 1, 9); tube(MONO, np.c_[q * 0, -(.40 + .075 * np.sin(q * 2.6)), 1.70 + .10 * q + .015 * np.sin(q * 5)], [.034, .035, .034, .032, .030, .028, .027, .027, .024], n=7, tint=1.15); ball(MONO, .035, (0, -.425, 1.815), 9, 6, tint=1.2)
+            with at((0, 0, 0), rz=60 * i + 30): crest(lambda u, v: (u * .045, -.324, .02 + v * .045), tint=(.12, .13, .14)) if i % 2 else None
+        brush('ten', lambda u, v: (u * .05, -.124, .87 + v * .055), .2, tint=(.05, .055, .06)); brush('kichi', lambda u, v: (u * .05, -.124, .49 + v * .055), .2, tint=(.05, .055, .06)); S.tess = t0
+        icicles((-.33, -.33, 1.585), (.33, -.33, 1.585), 7, .12, .010, 2); icicles((-.38, .1, 1.585), (-.2, .36, 1.585), 4, .1, .009, 3)
+    loft(MONO, [(.37, -.16), (.37, .1), (.33, .13), (.3, .13), (.27, .23), (.15, .27), (.001, .27)], **k, bev=.022, ch=.03, tint=1.0)
+    lathe(MONO, [(.15, .2), (.155, .3), (.128, .36), (.122, .62), (.15, .645), (.155, .69), (.15, .735), (.122, .76), (.128, 1.0), (.16, 1.06)], n=16, sm=50, tint=1.05)
+    loft(MONO, [(.12, 1.02), (.17, 1.05), (.3, 1.15), (.3, 1.235), (.265, 1.25), (.001, 1.25)], **k, bev=.016, ch=.025, tint=1.1)
+    loft(MONO, [(.225, 1.245), (.225, 1.295), (.2, 1.3), (.001, 1.3)], **k, tint=1.05); loft(MONO, [(.001, 1.5), (.2, 1.5), (.235, 1.53), (.235, 1.6), (.001, 1.6)], **k, tint=1.05)
     for i in range(6):
-        with at((0, 0, 0), rz=60 * i): beam((0, -.236, 1.27), (0, -.236, 1.53), .062, .05, MONO, up=(0, -1, 0), ch=.012, tint=1.45, caps=(0, 0))
+        with at((0, 0, 0), rz=60 * i): beam((0, -.236, 1.27), (0, -.236, 1.53), .062, .05, MONO, up=(0, -1, 0), ch=.012, tint=1.15, caps=(0, 0))
         with at((0, 0, 0), rz=60 * i + 30):
             w = .105; grid('glow_paper', [[(-w, -.183, z), (w, -.183, z)] for z in (1.29, 1.4, 1.51)], [[(-w, z), (w, z)] for z in (0, .1, .2)], tint=np.array([[(1, .86, .62)] * 2, [(1, .95, .8)] * 2, [(.8, .66, .42)] * 2]), ao=0)
             if not S.lod: beam((0, -.19, 1.29), (0, -.19, 1.51), .016, .02, 'wood_dark', up=(0, -1, 0), ch=0, caps=(0, 0), sides='trl'); beam((-w, -.19, 1.405), (w, -.19, 1.405), .02, .016, 'wood_dark', ch=0, caps=(0, 0))
     r = dict(n=6, sub=3, a0=k['a0'], lift=.13, lp=1.7)
-    loft(MONO, [(.2, 1.585), (.395, 1.575), (.405, 1.655), (.27, 1.725), (.15, 1.79), (.085, 1.815), (.001, 1.815)], **r, bev=.014, ch=.03, tint=1.35)
+    loft(MONO, [(.2, 1.585), (.395, 1.575), (.405, 1.655), (.27, 1.725), (.15, 1.79), (.085, 1.815), (.001, 1.815)], **r, bev=.014, ch=.03, tint=1.05)
     loft('snow_cap', [(.365, 1.655), (.392, 1.652), (.41, 1.685), (.4, 1.73), (.345, 1.765), (.25, 1.815), (.15, 1.86), (.08, 1.885), (.001, 1.885)] if not S.lod else [(.4, 1.61), (.425, 1.66), (.38, 1.75), (.12, 1.88), (.001, 1.885)], **r, bev=0, ch=.035, sm=80, noise=(.03, .012, 4), ao=.55)
-    lathe(MONO, [(.07, 1.8), (.09, 1.87), (.06, 1.89), (.05, 1.905), (.085, 1.95), (.088, 1.985), (.055, 2.03), (.001, 2.05)], n=14, sm=60, tint=1.45); disk(.082, 1.985, .075, .008, .004, 8, n=14, wr=.04)
+    lathe(MONO, [(.07, 1.8), (.09, 1.87), (.06, 1.89), (.05, 1.905), (.085, 1.95), (.088, 1.985), (.055, 2.03), (.001, 2.05)], n=14, sm=60, tint=1.15); disk(.082, 1.985, .075, .008, .004, 8, n=14, wr=.04)
     hexcol([(.37, -.16), (.36, .14)], a0=k['a0']); hexcol([(.17, .14), (.15, 1.05)], n=6); hexcol([(.3, 1.08), (.29, 1.25)], a0=k['a0']); hexcol([(.25, 1.25), (.25, 1.6)], a0=k['a0']); hexcol([(.42, 1.6), (.4, 1.72), (.16, 1.88)], a0=k['a0']); hexcol([(.09, 1.85), (.08, 2.05)], n=6)
     anchor('anchor_lamp_1', (0, 0, 1.42), radius=7, power=1.)
+
+
+def petal(a, prof, w):
+    """one raised lotus petal following a radial profile (r, z), at angle a"""
+    n = len(prof); W = np.array([.55, 1., .82, .12]) * w; u = np.linspace(-1, 1, 5); c, s = math.cos(a), math.sin(a); P = [[(c * (r + .016 * (1 - q * q)) - s * q * W[i], s * (r + .016 * (1 - q * q)) + c * q * W[i], z + .006 * (1 - q * q)) for q in u] for i, (r, z) in enumerate(prof)]; grid(MONO, P, sm=60, flip=prof[0][1] > prof[-1][1], tint=np.array([.75, 1., 1., .75])[:, None, None] * np.array([.55, 1.1, 1.25, 1.1, .55])[None, :, None] * np.ones(3))
 
 
 def corbel(w=.055):
@@ -53,8 +67,9 @@ def lantern_post_a():
             add(R, [f(-1, z0), f(1, z0), f(1, zs), f(-1, zs)], [(0, 1, 2), (0, 2, 3)], sm=0, tint=1.0)
             gz = np.linspace(zs, zt, 4); grid('glow_paper', [[f(x, z, -.012) for x in (-1, -.3, .3, 1)] for z in gz], [[(x * .25, z) for x in (-1, -.3, .3, 1)] for z in gz], tint=np.array([[np.array((1, .92, .76)) * a for a in c] for c in ((.72, .95, .95, .72), (.8, 1.1, 1.1, .8), (.75, .98, .98, .75), (.6, .75, .75, .6))]), ao=0)
             if not S.lod:
-                for x in (-.72, -.36, 0, .36, .72): beam(f(x, zs, .002), f(x, zt, .002), .012, .014, 'wood_dark', up=(0, -1, 0), ch=0, caps=(0, 0), sides='trl', tint=.7)
-                for j in (1, 2, 3): z = zs + (zt - zs) * j / 4; beam(f(-.95, z, .003), f(.95, z, .003), .014, .012, 'wood_dark', ch=0, caps=(0, 0), tint=.7)
+                brush(('yuki', 'hi')[i % 2], lambda u, v: f(u * .38, zs + (zt - zs) * (.5 + v * .34), -.006), .2, tint=(.12, .06, .04)); [stud(f(s, z, .014), .0085, mat='metal_gold') for s in (-.97, .97) for z in (z0 + .022, zt + .005, z1 - .01)]
+                for x in (-.78, -.5, .5, .78): beam(f(x, zs, .002), f(x, zt, .002), .012, .014, 'wood_dark', up=(0, -1, 0), ch=0, caps=(0, 0), sides='trl', tint=.7)
+                for j in (.35, 3.65): z = zs + (zt - zs) * j / 4; beam(f(-.95, z, .003), f(.95, z, .003), .014, .012, 'wood_dark', ch=0, caps=(0, 0), tint=.7)
                 add(PLAIN, [f(-1, zt), f(1, zt), f(1, z1), f(-1, z1)], [(0, 1, 2), (0, 2, 3)], sm=0, tint=np.multiply(GREEN, .55))
                 for j in range(11): x = -.86 + 1.72 * j / 10; beam(f(x, zt + .02, .002), f(x, z1 - .02, .002), .018, .014, PLAIN, up=(0, -1, 0), ch=0, caps=(0, 0), sides='trl', tint=np.multiply(GREEN, 1.25), var=.15)
             else: add(PLAIN, [f(-1, zt), f(1, zt), f(1, z1), f(-1, z1)], [(0, 1, 2), (0, 2, 3)], sm=0, tint=GREEN)
@@ -67,17 +82,20 @@ def lantern_post_a():
     if not S.lod:
         for x in np.linspace(-.42, .42, 8):
             for m in (-1, 1): beam((x, m * (e - .02), h0 - .06), (x, m * .24, h0 + .03), .032, .036, R, ch=.004, tint=1.1, segs=1)
-    snow(-W, W, prof, .15, .05, .045, seed=5, step=.16, uneven=.28)
+    snow(-W, W, prof, .12, .045, .035, seed=5, step=.13, uneven=.42); icicles((-.46, -.5, h0 - .035), (.46, -.5, h0 - .035), 9, .15, .010, 1); icicles((-.46, .5, h0 - .035), (.46, .5, h0 - .035), 7, .13, .010, 2)
+    if not S.lod:
+        [stud((s * .098 * (k == 0), -.098 if k else 0, z), .011, d=(s * (k == 0), -k, 0)) for s in (-1, 1) for k in (0, 1) for z in (.13, .17)]; [stud((s * .20, -.352, Zp + .068), .012, mat='metal_gold') for s in (-1, 0, 1)]
+        [stud((x, m * .515, h0 - .012), .009) for x in np.linspace(-.42, .42, 5) for m in (-1, 1)]
     cbox(-.12, .12, -.12, .12, -.16, Zp); cbox(-.34, .34, -.34, .34, Zp - .05, Zp + .1); cbox(-.27, .27, -.27, .27, Zp + .1, z1 + .05); cprism([(-.53, -.53, h0 - .05), (.53, -.53, h0 - .05), (.53, .53, h0 - .05), (-.53, .53, h0 - .05)], [(-.53, -.03, h1 + .13), (.53, -.03, h1 + .13), (.53, .03, h1 + .13), (-.53, .03, h1 + .13)])
     anchor('anchor_lamp_1', (0, 0, (z0 + z1) / 2), radius=8, power=1.1)
 
 
-def chochin(H, r, h, p, tint, name, mat, ribs=11, vig=.5):
+def chochin(H, r, h, p, tint, name, mat, ribs=15, vig=.5):
     """hanging paper lantern: black caps, ribbed paper, brush mark on both faces, loop on top (z = H). p: squareness of the belly"""
     top = H - .13; bot = top - h; n = 4 if S.lod else ribs; pr, tn = [], []; R = lambda t: r * (1 - (1 - .56) * abs(2 * t - 1) ** p)
     for i in range(n + 1):
         t = i / n; g = 1 - vig * abs(2 * t - .9) ** 2; pr.append((R(t), bot + .035 + (h - .07) * t)); tn.append(np.multiply(tint, g))
-        if i < n and not S.lod: tm = (i + .5) / n; pr.append((R(tm) - .007, bot + .035 + (h - .07) * tm)); tn.append(np.multiply(tint, g * .74))
+        if i < n and not S.lod: tm = (i + .5) / n; pr.append((R(tm) - .010, bot + .035 + (h - .07) * tm)); tn.append(np.multiply(tint, g * .62))
     lathe(mat, pr, n=22, sm=75, tint=np.array(tn), ao=0); c = r * .6
     for a, b in ((bot, bot + .045), (top - .045, top)): lathe('wood_dark', [(.001, a), (c, a), (c + .008, a + .01), (c + .008, b - .01), (c, b), (.001, b)], n=18, sm=50, tint=.42)
     disk(c - .01, top, .035, .004, .0, 3, n=14)
@@ -142,6 +160,9 @@ def wall_corner():
     cbox(-.4, .4, -.4, .4, -.6, .42); cbox(-.31, .31, -.31, .31, .42, 2.0); f = lambda a, z: [(-a, -a, z), (a, -a, z), (a, a, z), (-a, a, z)]; cprism(f(.48, 2.0), f(.46, 2.14)); cprism(f(.46, 2.14), f(.13, 2.36)); cbox(-.09, .09, -.09, .09, 2.3, 2.52)
 
 
+def lathe_ball(x, z): ball('metal_gold', .034, (x, -.092, z), 8, 5, sq=(1, .5, 1))
+
+
 def wall_gate():
     """roofed garden gate: two main posts, plank leaves folded back, tiled gable. Clear opening 2.1 x 2.3"""
     W = 'wood_dark'; [wall_run(a, b, (), tile=True, seed=q) for a, b, q in ((-2, -1.3, 3), (1.3, 2, 4))]
@@ -169,7 +190,10 @@ def wall_gate():
     if not S.lod:
         for x in np.linspace(-X + .12, X - .12, 17):
             for m in (-1, 1): beam((x, m * (E - .05), z0 - .05), (x, m * .1, z1 - .16), .05, .06, W, ch=0, segs=1, tint=1.45)
-    P = [(y, z + .04) for y, z in prof]; P[len(P) // 2] = (0, z1 + .1); snow(-X, X, P, .16, .04, .04, seed=9, step=.22, uneven=.25)
+    P = [(y, z + .04) for y, z in prof]; P[len(P) // 2] = (0, z1 + .1); snow(-X, X, P, .16, .04, .04, seed=9, step=.22, uneven=.25); icicles((-1.66, -1.02, z0 + .0), (1.66, -1.02, z0 + .0), 19, .2, .012, 4)
+    if not S.lod:       # crest board on the beam, nail covers
+        with at((0, -.095, 2.41)): box(-.15, .15, -.02, .01, -.14, .14, W, ch=.008, tint=1.9); crest(lambda u, v: (u * .105, -.022, v * .105), tint=(1.0, .62, .14))
+        [(lathe_ball(s * q, 2.41)) for s in (-1, 1) for q in (1.2, .62)]
     f = lambda a, z: [(-X - .03, -a, z), (X + .03, -a, z), (X + .03, a, z), (-X - .03, a, z)]; cprism(f(1.03, z0 - .06), f(1.0, z0 + .16)); cprism(f(1.0, z0 + .16), f(.5, z0 + .37)); cprism(f(.5, z0 + .37), f(.06, z1 + .24))
     box(-1.05, 1.05, -.12, .12, -.3, .05, STONE, ch=.02, tint=.9); cbox(-1.05, 1.05, -.12, .12, -.3, .05)
 
@@ -177,6 +201,7 @@ def wall_gate():
 # ------------------------------------------------------------------------------------------------ ground
 def steps_a():
     """five worn steps between low side stones: rises 1.0 over 2.4 m, lowest at the front (-y)"""
+    S.tess = .42      # 53 of these stand in the level
     for i in range(5):
         z, y = .2 * (i + 1), -1.2 + .48 * i; r = rnd('step', i); cuts = [-1.46, *sorted((-.5 - (i % 2) * .22 + (r.random() - .5) * .25, .62 - (i % 2) * .3 + (r.random() - .5) * .2)), 1.46] if not S.lod else [-1.46, 1.46]
         for a, b in zip(cuts, cuts[1:]): k = r.random(); box(a + .004, b - .004, y - .018 - .012 * k, y + .56, z - (.42 if i == 0 else .3), z - .006 * k, MONO, ch=.026, tint=1.3 + .35 * r.random(), segs=max(1, round((b - a) / .5)))

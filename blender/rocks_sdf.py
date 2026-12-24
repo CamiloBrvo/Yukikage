@@ -274,7 +274,7 @@ def to_mesh(vol):
     low = np.full(len(p), 9e9)
     np.minimum.at(low, lab, p[:, 2])
     big = tl == vv.argmax()
-    ok = big | ((vv[tl] > max(vv.max() * 0.002, 1e-6)) & (low[tl] < p[:, 2].min() + 0.12))      # nothing may float
+    ok = big | ((vv[tl] > max(min(vv.max() * 0.002, 0.004), 1e-6)) & (low[tl] < max(p[:, 2].min() + 0.12, -0.02)))      # nothing may float
     T = T[ok]
     used = np.unique(T)
     re = np.full(len(p), -1)
@@ -388,8 +388,8 @@ def _dirs():
 UVD = _dirs()
 
 
-def region_uv(P, T, tile, lam=0.9, seed=0):
-    """planar projection per region: 18 directions, borders pushed onto creases, no stretch above 1.3"""
+def region_uv(P, T, tile, lam=0.9, seed=0, full=False, least=0.0):
+    """planar projection per region: 18 directions, borders pushed onto creases, no stretch above 1.3. full: also the chart of every triangle and its axes (for the atlas)"""
     fn, area = fnormals(P, T)
     e = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), axis=1)
     f = np.tile(np.arange(len(T)), 3)
@@ -415,6 +415,32 @@ def region_uv(P, T, tile, lam=0.9, seed=0):
         if (new == lab).all():
             break
         lab = new
+    for _ in range(14 if least else 0):               # charts smaller than `least` m2 join the neighbour they share most with
+        same = lab[A] == lab[B]
+        ch = np.arange(len(T))
+        for _ in range(800):
+            m = np.minimum(ch[A[same]], ch[B[same]])
+            new = ch.copy()
+            np.minimum.at(new, A[same], m)
+            np.minimum.at(new, B[same], m)
+            new = new[new]
+            if (new == ch).all():
+                break
+            ch = new
+        ca = np.bincount(ch, area, len(T))
+        vote = np.zeros((len(T), len(UVD)))
+        d = ~same
+        np.add.at(vote, (ch[A[d]], lab[B[d]]), elen[d])
+        np.add.at(vote, (ch[B[d]], lab[A[d]]), elen[d])
+        worst = np.full((len(T), len(UVD)), 9.0)
+        np.minimum.at(worst, ch, fn @ UVD.T)
+        vote[worst < 0.30] = 0
+        big = np.zeros(len(T), bool)                  # of two small neighbours only one moves
+        np.logical_or.at(big, ch, hash01(ch, 91 + _) < 0.35)
+        go = (ca[ch] < least) & (vote.max(1)[ch] > 0) & ~big[ch]
+        if not ((ca[ch] < least) & (vote.max(1)[ch] > 0)).any():
+            break
+        lab = np.where(go, vote.argmax(1)[ch], lab)
     N = UVD[lab]
     flat = np.abs(N[:, 2]) > 0.9
     U = np.stack([-N[:, 1], N[:, 0], np.zeros(len(T))], 1)
@@ -427,6 +453,19 @@ def region_uv(P, T, tile, lam=0.9, seed=0):
     u += (hash01(lab, seed + 31) * 0.999)[:, None]
     side = np.abs(N[:, 2]) < 0.3                      # keep bedding lines level across vertical regions
     v += np.where(side, hash01(np.zeros(1, int), seed + 33)[0], hash01(lab, seed + 32))[:, None]
+    if full:
+        same = lab[A] == lab[B]
+        ch = np.arange(len(T))
+        for _ in range(800):                          # connected pieces of one direction
+            m = np.minimum(ch[A[same]], ch[B[same]])
+            new = ch.copy()
+            np.minimum.at(new, A[same], m)
+            np.minimum.at(new, B[same], m)
+            new = new[new]
+            if (new == ch).all():
+                break
+            ch = new
+        return np.stack([u, v], 2).astype(F4), np.unique(ch, return_inverse=True)[1].ravel(), N, U, V
     return np.stack([u, v], 2).astype(F4)
 
 

@@ -7,7 +7,7 @@ for m in bpy.data.materials:
     nt = m.node_tree; b = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
     if not b: continue
     vc = nt.nodes.new('ShaderNodeVertexColor'); vc.layer_name = 'Color'; mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs[0].default_value = 1; nt.links.new(vc.outputs[0], mx.inputs[7]); s = b.inputs['Base Color']; f = os.path.join(C.TEX, m.name + '_col.webp')
-    tx = next((n for n in nt.nodes if n.type == 'TEX_IMAGE'), None)
+    tx = next((n for n in nt.nodes if n.type == 'TEX_IMAGE' and any(l.to_socket.name == 'Base Color' or l.to_node.type == 'MIX' for l in n.outputs[0].links)), None)
     if tx: nt.links.new(tx.outputs[0], mx.inputs[6])
     elif os.path.exists(f): t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(f); nt.links.new(t.outputs[0], mx.inputs[6])
     else: mx.inputs[6].default_value = (*C.lin(C.SHARED.get(m.name, ('888888',))[0]), 1)

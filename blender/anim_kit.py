@@ -7,6 +7,7 @@ Channels of a pose (see STAND):
   cl cr clavicle (raise, forward)
   al ar arm by angles relative to the chest = (swing forward, abduction, humerus twist inwards, elbow flexion, pronation, wrist flexion, wrist deviation)
   lp lq le lw / rp rq re rw hand by IK: palm position, orientation (quaternion made by grip()), elbow pole in chest space, weight 0..1
+  ls rs 0..1 the hand holds a round handle: the grip may lie across the palm (up to SLACK degrees) so that the wrist stays straight; for the right hand the bone weapon_R carries the difference
   two 0..1 left hand on the katana grip | gl gr finger curl 0..1 | by body yaw applied on top of everything but the feet (rarely used)"""
 import math, os, pickle, hashlib, tempfile
 import numpy as np
@@ -48,7 +49,7 @@ def frame(y, z): y = unit(y); z = unit(A(z) - y * (y @ A(z))); return np.stack([
 # ------------------------------------------------------------------ the rig as numbers
 B = rig.bones(); ORDER = list(B); HEAD = {n: A(b[0], float) for n, b in B.items()}; TAIL = {n: A(b[1], float) for n, b in B.items()}; PAR = {n: b[2] for n, b in B.items()}
 REST = {n: frame(TAIL[n] - HEAD[n], A(b[3], float)) for n, b in B.items()}             # bone axes at rest
-SIDES = (('L', 1.), ('R', -1.)); KEYED = [n for n in ORDER if n not in rig.SECONDARY and n not in ('root', 'saya', 'weapon_R')]
+SIDES = (('L', 1.), ('R', -1.)); KEYED = [n for n in ORDER if n not in rig.SECONDARY and n not in ('root', 'saya')]
 PALM = {'R': HEAD['weapon_R'], 'L': HEAD['weapon_R'] * [-1, 1, 1]}
 GRIP_REST = {'R': frame((0, -1, 0), (-rig.S, 0, -rig.S)), 'L': frame((0, -1, 0), (rig.S, 0, -rig.S))}      # thumb side = +Y, fingers = +Z
 def hinge(a, b, c): return unit(np.cross(HEAD[b] - HEAD[a], HEAD[c] - HEAD[b]))
@@ -63,17 +64,17 @@ def grip(side, thumb, fingers):
     return tuple(m2q(frame(F(thumb), F(fingers)) @ GRIP_REST[side].T))
 def sword(pos, blade, edge):
     """channels of the right hand holding the katana: grip centre, blade direction, edge direction"""
-    return dict(rp=tuple(pos), rq=grip('R', blade, edge), rw=1.)
+    return dict(rp=tuple(pos), rq=grip('R', blade, edge), rw=1., rs=1.)
 def sheathed(pull=0., hp=(0, 0, 0), hr=(0, 0, 0), roll=0.):
     """right hand on the grip of the katana inside the scabbard, drawn by `pull` metres along the scabbard and turned by `roll` degrees (edge from up to outwards, as iaido does with the scabbard), for a given pose of the hips"""
-    H = eul(*hr); P = HEAD['hips'] + F(hp); o = P + H @ (SAYA_P - HEAD['hips'] + SAYA_R[:, 1] * (GRIP_IN_SAYA - pull)); return dict(rp=tuple(F(o)), rq=tuple(m2q(H @ axis(SAYA_R[:, 1], roll) @ SAYA_R @ GRIP_REST['R'].T)), rw=1.)
+    H = eul(*hr); P = HEAD['hips'] + F(hp); o = P + H @ (SAYA_P - HEAD['hips'] + SAYA_R[:, 1] * (GRIP_IN_SAYA - pull)); return dict(rp=tuple(F(o)), rq=tuple(m2q(H @ axis(SAYA_R[:, 1], roll) @ SAYA_R @ GRIP_REST['R'].T)), rw=1., rs=1.)
 def on_saya(hp=(0, 0, 0), hr=(0, 0, 0), back=.06):
     """left hand around the mouth of the scabbard"""
-    H = eul(*hr); P = HEAD['hips'] + F(hp); o = P + H @ (SAYA_P - HEAD['hips'] + SAYA_R[:, 1] * back + A([.02, 0, -.0])); t = H @ -SAYA_R[:, 1]; f = H @ unit(A([-.55, .0, -.8])); return dict(lp=tuple(F(o)), lq=tuple(m2q(frame(t, f) @ GRIP_REST['L'].T)), lw=1., le=(.7, -.75, .1))
+    H = eul(*hr); P = HEAD['hips'] + F(hp); o = P + H @ (SAYA_P - HEAD['hips'] + SAYA_R[:, 1] * back + A([.02, 0, -.0])); t = H @ -SAYA_R[:, 1]; f = H @ unit(A([-.55, .0, -.8])); return dict(lp=tuple(F(o)), lq=tuple(m2q(frame(t, f) @ GRIP_REST['L'].T)), lw=1., ls=1., le=(.7, -.75, .1))
 
 
 STAND = dict(hp=(0, 0, -.012), hr=(0, 0, 0), sp=(0, 0, 0), hd=(0, 0, 0), fl=(.112, .02, 0, 10, 0, 0, 0), fr=(-.112, -.02, 0, -12, 0, 0, 0), kl=(0,), kr=(0,), cl=(0, 0), cr=(0, 0),
-             al=(4, 13, 8, 16, 8, 8, 0), ar=(4, 13, 8, 16, 8, 8, 0), lp=(.3, .1, .9), lq=(1, 0, 0, 0), le=(.45, -.5, -.75), lw=(0,), rp=(-.3, .1, .9), rq=(1, 0, 0, 0), re=(-.45, -.5, -.75), rw=(0,), two=(0,), gl=(.3,), gr=(.3,))
+             al=(4, 13, 8, 16, 8, 8, 0), ar=(4, 13, 8, 16, 8, 8, 0), lp=(.3, .1, .9), lq=(1, 0, 0, 0), le=(.45, -.5, -.75), lw=(0,), rp=(-.3, .1, .9), rq=(1, 0, 0, 0), re=(-.45, -.5, -.75), rw=(0,), two=(0,), ls=(0,), rs=(0,), gl=(.3,), gr=(.3,))
 QUATS = ('lq', 'rq')
 def carry(p, base):
     """moves the hands with the hips: for poses written by displacing `base`"""
@@ -93,7 +94,7 @@ def mirror(p):
     for k, v in p.items():
         s = {'l': 'r', 'r': 'l'}; k2 = k
         if k in ('fl', 'fr', 'kl', 'kr', 'cl', 'cr', 'al', 'ar', 'gl', 'gr'): k2 = k[0] + s[k[1]]
-        elif k in ('lp', 'lq', 'le', 'lw', 'rp', 'rq', 're', 'rw'): k2 = s[k[0]] + k[1]
+        elif k in ('lp', 'lq', 'le', 'lw', 'ls', 'rp', 'rq', 're', 'rw', 'rs'): k2 = s[k[0]] + k[1]
         if k in ('hp', 'lp', 'rp', 'le', 're'): v = (-v[0], v[1], v[2])
         elif k in ('hr', 'sp', 'hd'): v = (v[0], -v[1], -v[2])
         elif k in ('fl', 'fr'): v = (-v[0], v[1], v[2], -v[3], v[4], v[5], -v[6])
@@ -142,11 +143,13 @@ class Keys:
             self.C[c] = v
     def __call__(self, t):
         p = {c: tuple(spline(self.T, v, t - self.lag.get(c, 0.), self.loop)) for c, v in self.C.items()}
-        if not self.loop:                                                  # a foot that changes place between two keys written on the ground takes a small step instead of sliding
+        if not self.loop:                                                  # a foot leaves the ground before it travels and stops before it lands: it never slides between two keys
             i = max(0, min(len(self.T) - 2, sum(x <= t for x in self.T) - 1)); s = (t - self.T[i]) / (self.T[i + 1] - self.T[i])
             for c in ('fl', 'fr'):
-                a, b = self.C[c][i], self.C[c][i + 1]; d = math.hypot(a[0] - b[0], a[1] - b[1])
-                if 0 < s < 1 and d > .02 and max(a[2], b[2]) < .015 and max(a[4], b[4]) < 90: f = p[c]; k = (4 * s * (1 - s)) ** .6; p[c] = (f[0], f[1], f[2] + k * (.012 + .22 * min(d, .25)), f[3], f[4] + k * min(16, 60 * d) * (f[4] < 30), *f[5:])
+                a, b = self.C[c][i], self.C[c][i + 1]; d = math.hypot(a[0] - b[0], a[1] - b[1]); dy = abs(a[3] - b[3]); ga, gb = a[2] < .008, b[2] < .008
+                if not 0 < s < 1 or (d < .012 and dy < 6) or not (ga or gb) or max(a[4], b[4]) > 90: continue
+                g = sm5(.16, .86, s) if ga and gb else max(0., (s - .16) / .84) ** 1.7 if ga else 1 - max(0., (.86 - s) / .86) ** 1.7; f = p[c]; h = .014 + .20 * min(d, .25) + .0004 * dy; up = min(1., s / .16) if ga else 1.; dn = min(1., (1 - s) / .14) if gb else 1.; w = up * dn * (3 - 2 * up * dn) * up * dn; k = (4 * s * (1 - s)) ** .7 * h * (1. if ga and gb else .35)
+                p[c] = (a[0] + (b[0] - a[0]) * g, a[1] + (b[1] - a[1]) * g, max(f[2], a[2] + (b[2] - a[2]) * s) + max(k, .010 * w), a[3] + (b[3] - a[3]) * g, f[4] + (min(16, 60 * d) * 4 * s * (1 - s) if ga and gb and f[4] < 30 else 0), *f[5:])
         return p
 
 
@@ -169,7 +172,31 @@ def arm_ik(s, S0, wr, tq, pole):
     """upper arm and forearm rotations for a wrist target; twist and bend left to the wrist"""
     ua, fa, ha = 'upperarm_' + s, 'forearm_' + s, 'hand_' + s; fd = unit(HEAD[ha] - HEAD[fa]); e, w2, miss = two_bone(S0, wr, np.linalg.norm(HEAD[fa] - HEAD[ua]), np.linalg.norm(HEAD[ha] - HEAD[fa]), pole)
     n = unit(np.cross(e - S0, w2 - e)); Iu = frame(e - S0, n) @ frame(HEAD[fa] - HEAD[ua], NARM[s]).T; If = frame(w2 - e, n) @ frame(HEAD[ha] - HEAD[fa], NARM[s]).T
-    D = If.T @ tq; q = m2q(D); tws = 2 * math.degrees(math.atan2(q[1:] @ fd, q[0])); tws = (tws + 180) % 360 - 180; return Iu, If, miss, tws, angle(axis(fd, tws).T @ D), e       # pronation is shared by the forearm, the rest is the wrist
+    D = If.T @ tq; q = m2q(D); tws = 2 * math.degrees(math.atan2(q[1:] @ fd, q[0])); tws = (tws + 180) % 360 - 180; sw = axis(fd, tws).T @ D; return Iu, If, miss, tws, angle(sw), e, sw       # pronation is shared by the forearm, the rest is the wrist
+
+
+SLACK = {'n': (30., 24.), 'h': 30.}                                         # how far a handle may lie across the palm / roll inside the fist
+def rotvec(M):
+    q = m2q(M); q = -q if q[0] < 0 else q; n = np.linalg.norm(q[1:]); return q[1:] / max(n, 1e-9) * math.degrees(2 * math.atan2(n, q[0]))
+def slack(s, sw):
+    """part of a wrist bend that a hand closed on a handle does not need"""
+    G = GRIP_REST[s]; v = rotvec(sw); a, b = float(v @ G[:, 0]), float(v @ G[:, 1]); m = SLACK['n'][0 if a * (1 if s == 'R' else -1) > 0 else 1]; w = G[:, 0] * m * math.tanh(a / m) + G[:, 1] * SLACK['h'] * math.tanh(b / SLACK['h']); n = np.linalg.norm(w); return axis(w, n) if n > 1e-6 else np.eye(3)
+WRIST = (50., 66.); PLAY = 16.                                             # soft limit of a wrist; how much more a handle turns inside the fist when the wrist is at its limit, so that the blade keeps its line
+def soft_wrist(a): lo, hi = WRIST; return a if a < lo else lo + (hi - lo) * (1 - math.exp(-(a - lo) / (hi - lo)))
+def turn(M, most=None, k=1.):
+    """rotation M reduced to k of its angle, at most `most` degrees"""
+    v = rotvec(M); n = np.linalg.norm(v); return np.eye(3) if n < 1e-6 else axis(v, min(n * k, 999. if most is None else most))
+def held(s, S0, tp, tq, pole, k):
+    """arm for a palm at tp holding something of orientation tq; k: how much of a handle it holds. Returns the arm (its wrist bend before the limit), the hand, the rotation of the handle inside the hand and what is left over (deg).
+    The palm stays at tp whatever the wrist can do"""
+    S = np.eye(3); ha = 'hand_' + s; fd = unit(HEAD[ha] - HEAD['forearm_' + s]); wr = tp - tq @ (PALM[s] - HEAD[ha])
+    for i in range(6):
+        r = arm_ik(s, S0, wr, tq @ S.T, pole)
+        if k > 0 and i < 5: S = turn(turn(slack(s, r[6] @ S), None, k) @ S.T, None, .75) @ S; r = arm_ik(s, S0, wr, tq @ S.T, pole)
+        M = turn(r[6], soft_wrist(r[4])); th = r[1] @ axis(fd, r[3]) @ M; w2 = tp - th @ (PALM[s] - HEAD[ha])
+        if np.linalg.norm(w2 - wr) < 2e-4 and i > 1: break
+        wr = wr + (w2 - wr) * .8
+    E = M.T @ r[6]; off = r[4] - soft_wrist(r[4]); return r, th, turn(E, PLAY * min(1, k)) @ S, max(0., off - PLAY * min(1, k))
 
 
 _DIRS = [unit((math.cos(a) * math.cos(b), math.sin(a) * math.cos(b), math.sin(b))) for b in (-1.35, -.95, -.55, -.15, .25, .6) for a in np.linspace(0, 2 * PI, 14, endpoint=False)]
@@ -190,10 +217,11 @@ def arm_costs(p, sol, s, want, free=1.):
     """discomfort of every candidate elbow direction for one arm"""
     k = s.lower(); m = 1 if s == 'L' else -1; C, cp = sol['chest']; S0 = sol['upperarm_' + s][1]; hR, hP = sol['hand_' + s]; out = np.full(len(_DIRS), 1e4)
     if s == 'L' and p['two'][0] > .5: W = sol['hand_R'][0] @ GRIP_REST['R']; hR = W @ GRIP_REST['L'].T; hP = sol['hand_R'][1] + sol['hand_R'][0] @ (PALM['R'] - HEAD['hand_R']) + W[:, 1] * LEFT_GRIP - hR @ (PALM['L'] - HEAD['hand_L'])
+    loose = p[k + 's'][0] > .5 or (s == 'L' and p['two'][0] > .5)
     for i, d in enumerate(_DIRS):
-        Iu, If, miss, tw, sw, e = arm_ik(s, S0, hP, hR, C @ F(d)); c = max(0, sw - 42) ** 1.5 + max(0, abs(tw) - 60) ** 1.5 + 26 * free * (1 - d @ want)
+        Iu, If, miss, tw, sw, e, M = arm_ik(s, S0, hP, hR, C @ F(d)); sw = angle(M @ slack(s, M).T) if loose else sw; c = max(0, sw - 42) ** 1.5 + max(0, abs(tw) - 60) ** 1.5 + 26 * free * (1 - d @ want)
         for x in (e, (e + hP) / 2, hP): l = C.T @ (x - cp); r = math.hypot(l[0] / .165, l[1] / .145); c += 500 * max(0, 1 - r) if l[2] < .16 else 0
-        l = C.T @ (e - S0); out[i] = c + 60 * max(0, -m * l[0] - .05) + 420 * max(0, l[2] + .04)                    # neither across the chest nor above the shoulder
+        l = C.T @ (e - S0); out[i] = c + 380 * max(0, -m * l[0] - .04) + 420 * max(0, l[2] + .04)                    # neither across the chest nor above the shoulder
     return out
 def _sides(p): return [s for s in 'RL' if p[s.lower() + 'w'][0] > .5 or (s == 'L' and p['two'][0] > .5)]
 def _fit(p, prev=None, roll=0., free=1.):
@@ -206,17 +234,29 @@ def _fit(p, prev=None, roll=0., free=1.):
         for s in _sides(p): k = s.lower() + 'e'; c = arm_costs(q, sol, s, unit(p[k]), free); c = c + (14 * (1 - np.array(_DIRS) @ unit(prev[k])) if prev else 0); i = int(c.argmin()); tot += c[i]; got[k] = tuple(_DIRS[i])
         if best is None or tot < best[0]: best = (tot, q, got)
     return {**best[1], **best[2]}
+def _swivel(p, sol, s, want, free, N=36):
+    """the N possible positions of an elbow around the line shoulder-hand: directions (author space of the chest), discomfort, rotations of the upper arm and of the forearm in the chest"""
+    k = s.lower(); m = 1 if s == 'L' else -1; C, cp = sol['chest']; S0 = sol['upperarm_' + s][1]; two = s == 'L' and p['two'][0] > .5; w = max(p[k + 'w'][0], p['two'][0] if s == 'L' else 0.); sl = max(p[k + 's'][0], p['two'][0] if s == 'L' else 0.)
+    if two: W = sol['weapon_R'][0] @ GRIP_REST['R']; tq = W @ GRIP_REST['L'].T; tp = sol['weapon_R'][1] + W[:, 1] * LEFT_GRIP
+    else: tq, tp = q2m(p[k + 'q']), F(p[k + 'p'])
+    u = C.T @ unit(tp - tq @ (PALM[s] - HEAD['hand_' + s]) - S0); e1 = unit(np.cross(u, (0, 0, 1.) if abs(u[2]) < .8 else (1., 0, 0))); e2 = np.cross(u, e1); fd = unit(HEAD['hand_' + s] - HEAD['forearm_' + s]); wn = F(want); D, c, QU, QF, QS = [], [], [], [], []
+    for a in np.linspace(0, 2 * PI, N, endpoint=False):
+        d = e1 * math.cos(a) + e2 * math.sin(a); (Iu, If, miss, tw, sw, e, M), th, S, _ = held(s, S0, tp, tq, C @ d, sl); hP = e + If @ (HEAD['hand_' + s] - HEAD['forearm_' + s]); x = 1.2 * max(0, sw - 42) ** 1.5 + max(0, abs(tw) - 60) ** 1.5 + 14 * max(0, abs(tw) - 100) + 26 * free * (1 - d @ wn)
+        for q in (e, (e + hP) / 2, hP): l = C.T @ (q - cp); r = math.hypot(l[0] / .165, l[1] / .145); x += 500 * max(0, 1 - r) if l[2] < .16 else 0
+        l = C.T @ (e - S0); x += 380 * max(0, -m * l[0] - .04) + 420 * max(0, l[2] + .04); D.append(F(d)); c.append(x * w); QU.append(m2q(C.T @ Iu)); QF.append(m2q(C.T @ If @ axis(fd, max(-100, min(100, tw)) * .6))); QS.append(m2q(S))
+    return np.array(D), np.array(c), np.array(QU), np.array(QF), w, np.array(QS)
 def autopoles(name, lo=4.):
-    """elbow directions of a whole clip: cheapest path through the candidates (dynamic programming), then smoothed. The elbows follow the sword and never pop"""
+    """elbow directions of a whole clip: the cheapest path through the swivel angles, comfort against the real rotation of the arm from one frame to the next, so that an elbow never flips. The left arm is planned after the right one, which carries the sword"""
     c = CLIPS[name]; n = c['n']; P_ = [pose_at(name, i / 30) for i in range(n + 1)]; P_ = P_[:-1] * 3 + P_[:1] if c['loop'] else P_; key = hashlib.md5(repr((_SRC, name, [[tuple(round(float(x), 6) for x in v) for v in p.values()] for p in P_])).encode()).hexdigest()
     if key not in _MEMO:
-        _MEMO['new'] = 1; sols = [solve(p, '_fit') for p in P_]; D = np.array(_DIRS); J = 420 * (1 - D @ D.T); res = {}
+        _MEMO['new'] = 1; res = {}; ang = lambda a, b: np.degrees(2 * np.arccos(np.clip(np.abs(a @ b.T), 0, 1)))
         for s in 'RL':
-            k = s.lower() + 'e'; want = np.array([unit(p[k]) for p in P_]); C = np.array([arm_costs(p, q, s, w, .6) if s in _sides(p) else 60 * (1 - D @ w) for p, q, w in zip(P_, sols, want)]); T = C[0]; B_ = []
-            for r in C[1:]: X = T[:, None] + J; j = X.argmin(0); B_.append(j); T = X[j, range(len(D))] + r
+            k = s.lower() + 'e'; G = [_swivel(p, solve(p, '_fit'), s, unit(p[k]), .6) for p in P_]; T = G[0][1]; B_ = []
+            for a, b in zip(G, G[1:]): X = T[:, None] + (.07 * ang(a[2], b[2]) ** 2 + .03 * ang(a[3], b[3]) ** 2 + .06 * ang(a[5], b[5]) ** 2) * max(.15, min(a[4], b[4])); j = X.argmin(0); B_.append(j); T = X[j, range(len(j))] + b[1]
             i = int(T.argmin()); path = [i]
             for j in reversed(B_): i = int(j[i]); path.append(i)
-            Y = D[path[::-1]]; w = np.exp(-.5 * (np.arange(-4, 5) / 1.5) ** 2); w /= w.sum(); Y = np.array([(w[:, None] * Y[np.clip(np.arange(i - 4, i + 5), 0, len(Y) - 1)]).sum(0) for i in range(len(Y))]); Y = Y[n:2 * n + 1] if c['loop'] else Y; Y = np.concatenate([Y[:-1], Y[:1]]) if c['loop'] else Y; res[k] = Y / np.linalg.norm(Y, axis=1, keepdims=True)
+            Y = np.array([g[0][i] for g, i in zip(G, path[::-1])]); w = np.exp(-.5 * (np.arange(-4, 5) / 1.3) ** 2); w /= w.sum(); Y = np.array([(w[:, None] * Y[np.clip(np.arange(i - 4, i + 5), 0, len(Y) - 1)]).sum(0) for i in range(len(Y))]); Y = Y[n:2 * n + 1] if c['loop'] else Y; Y = np.concatenate([Y[:-1], Y[:1]]) if c['loop'] else Y; res[k] = Y / np.linalg.norm(Y, axis=1, keepdims=True)
+            P_ = [P(p, **{k: tuple(res[k][i % n if c['loop'] else i])}) for i, p in enumerate(P_)]
         _MEMO[key] = res
     c['poles'] = _MEMO[key]
 def fitted(keys, roll=0., free=1.):
@@ -249,19 +289,17 @@ def solve(p, clip='', t=0.):
         if miss > .004: REP.note(clip, 'leg reach ' + s, miss, t)
         n = unit(np.cross(kn - S0, an2 - kn)) if np.linalg.norm(np.cross(unit(kn - S0), unit(an2 - kn))) > 1e-3 else R['hips'] @ NLEG[s]
         fk('thigh_' + s, frame(kn - S0, n) @ frame(HEAD['shin_' + s] - HEAD['thigh_' + s], NLEG[s]).T); fk('shin_' + s, frame(an2 - kn, n) @ frame(HEAD['foot_' + s] - HEAD['shin_' + s], NLEG[s]).T)
-        air = max(sm(.06, .17, f[2]), sm(60, 80, f[4])) if f[4] > 0 else 1.; fk('foot_' + s, FR)
-        def toes(a): fk('toe_' + s, slerp(Y @ eul(0, 0, f[6]), FR, a) @ eul(-f[5])); return (H['toe_' + s] + R['toe_' + s] @ (A([HEAD['toe_' + s][0], -.185, 0]) - HEAD['toe_' + s]))[2]
-        if toes(air) < -.004 and 4 < f[4] < 110 and toes(0.) > -.004:      # never through the ground: the toes bend just enough
-            lo, hi = 0., air
-            for _ in range(10): md = (lo + hi) / 2; lo, hi = (md, hi) if toes(md) > -.004 else (lo, md)
-            toes(lo)
-        elif 4 < f[4] < 110 and H['toe_' + s][2] < .2: toes(air)   # planted: the toes stay flat under a lifted heel
+        fk('foot_' + s, FR); bz = H['foot_' + s][2] + (FR @ (HEAD['toe_' + s] - HEAD['foot_' + s]))[2]; free = f[4] - f[5]; most = math.degrees(math.asin(max(0., min(1., (bz - .019) / .14))))      # the toes stay flat under a lifted heel and straighten as the ball leaves the ground
+        if free > 100: tp_ = max(free, 180 - most) if free > 130 else most + (max(free, 180 - most) - most) * sm(100, 130, free)
+        elif most >= 89.9: tp_ = free
+        else: x = (most - free) / 2; tp_ = most - 2 * math.log1p(math.exp(min(40., x))) if x < 40 else free; tp_ = max(tp_, free - 75)
+        fk('toe_' + s, FR if clip == '_fit' else Y @ eul(tp_, 0, f[6]))
         REP.note(clip, 'knee ' + s, math.degrees(math.acos(max(-1, min(1, unit(kn - S0) @ unit(an2 - kn))))), t)
     two = p['two'][0]
     for s, m in (('R', -1.), ('L', 1.)):
-        l = s.lower(); up, fw = p['c' + l]; ua, fa, ha = 'upperarm_' + s, 'forearm_' + s, 'hand_' + s; w = p[l + 'w'][0]; tq, tp = q2m(p[l + 'q']), F(p[l + 'p']); pole = C @ F(p[l + 'e'])
+        l = s.lower(); up, fw = p['c' + l]; ua, fa, ha = 'upperarm_' + s, 'forearm_' + s, 'hand_' + s; w = p[l + 'w'][0]; sl = p[l + 's'][0]; tq, tp = q2m(p[l + 'q']), F(p[l + 'p']); pole = C @ F(p[l + 'e'])
         if s == 'L' and two > 0:                                          # second hand on the grip, slightly behind the right one
-            W = R['hand_R'] @ GRIP_REST['R']; o = H['hand_R'] + R['hand_R'] @ (PALM['R'] - HEAD['hand_R']) + W[:, 1] * LEFT_GRIP; tp = tp + (o - tp) * (two if w > .5 else 1.); g = W @ GRIP_REST['L'].T; tq = slerp(tq, g, two if w > .5 else 1.); w = max(w, two)
+            W = R['weapon_R'] @ GRIP_REST['R']; o = H['weapon_R'] + W[:, 1] * LEFT_GRIP; tp = tp + (o - tp) * (two if w > .5 else 1.); g = W @ GRIP_REST['L'].T; tq = slerp(tq, g, two if w > .5 else 1.); w = max(w, two); sl = max(sl, two)
         base = C @ axis((0, 1, 0), -up * m) @ axis((0, 0, 1), -fw * m); fk('clavicle_' + s, base); wr = tp - tq @ (PALM[s] - HEAD[ha])
         if w > 0:                                                         # the shoulder follows a far reach
             c0 = H['clavicle_' + s]; d0 = unit(C @ (HEAD[ua] - HEAD['clavicle_' + s])); d1 = unit(wr - c0); ax = np.cross(d0, d1); sa = np.linalg.norm(ax); an = math.degrees(math.atan2(sa, d0 @ d1)); far = sm(.36, .60, np.linalg.norm(wr - H[ua] if ua in H else wr - (c0 + base @ (HEAD[ua] - HEAD['clavicle_' + s]))))
@@ -271,11 +309,13 @@ def solve(p, clip='', t=0.):
         Ru = C @ Rx(-sw) @ Ry(-m * ab) @ axis(dn, m * math.degrees(tw)) @ hang; Rf = Ru @ axis(NARM[s], math.degrees(el) - BEND0[s]); fd = unit(HEAD[ha] - HEAD[fa]); hinge_y = A([0, 1., 0])
         Rh = Rf @ axis(fd, m * math.degrees(pr)) @ axis(hinge_y, m * math.degrees(wf)) @ axis(A([m * rig.S, 0, rig.S]), m * math.degrees(wd)); Rf = Rf @ axis(fd, m * math.degrees(pr) * .55)
         if w > 0:
-            Iu, If, miss, tws, swg, e = arm_ik(s, S0, wr, tq, pole)
+            (Iu, If, miss, tws, swg, e, M), tq, S, off = held(s, S0, tp, tq, pole, sl); swg = soft_wrist(swg)
+            if w > .95: REP.note(clip, 'hand off target ' + s, off, t)
             if miss > .006 and w > .95: REP.note(clip, 'arm reach ' + s, miss, t)
             if w > .95: REP.note(clip, 'wrist twist ' + s, abs(tws), t); REP.note(clip, 'wrist bend ' + s, swg, t)
-            If = If @ axis(fd, max(-100, min(100, tws)) * .6); Ru, Rf, Rh = slerp(Ru, Iu, w), slerp(Rf, If, w), slerp(Rh, tq, w)
-        fk(ua, Ru); fk(fa, Rf); fk(ha, Rh); c = p['g' + l][0]; ay = A([0, m, 0]); fk('fingers1_' + s, Rh @ axis(ay, 8 + 74 * c)); fk('fingers2_' + s, R['fingers1_' + s] @ axis(ay, 10 + 88 * c)); fk('thumb_' + s, Rh @ axis(ay, 42 * c) @ axis(A([m * rig.S, 0, -rig.S]), m * 38 * c))
+            If = If @ axis(fd, max(-100, min(100, tws)) * .6); lf, lh = slerp(Ru.T @ Rf, Iu.T @ If, w), slerp(Rf.T @ Rh, If.T @ tq, w); Ru = slerp(Ru, Iu, w); Rf = Ru @ lf; Rh = Rf @ lh      # joint by joint: a half-weighted hand never turns the wrong way round
+        fk(ua, Ru); fk(fa, Rf); fk(ha, Rh); c = p['g' + l][0]; ay = A([0, m, 0]); fk('fingers1_' + s, Rh @ axis(ay, 8 + 80 * c)); fk('fingers2_' + s, R['fingers1_' + s] @ axis(ay, 10 + 102 * c)); fk('thumb_' + s, Rh @ axis(ay, 46 * c) @ axis(A([m * rig.S, 0, -rig.S]), m * 44 * c))
+        if s == 'R': fk('weapon_R', Rh @ (slerp(np.eye(3), S, w) if w > 0 and sl > 0 else np.eye(3)))
     for n in ORDER:
         if n not in R: fk(n, R[PAR[n]])
     return {n: (R[n], H[n]) for n in ORDER}

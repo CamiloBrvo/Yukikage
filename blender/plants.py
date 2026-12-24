@@ -45,8 +45,7 @@ def clump(sn, p, rx, ry, rz, rng, wd, hi=False, yaw=0.):
     V, F = (SV2, SF2) if hi else (SV, SF); k = rng.uniform(0, 9, 2); d = 1 + .14 * np.sin(V @ A([2.6, 1.4, 1.9]) + k[0]) + .10 * np.sin(V @ A([-2.2, 3.7, 2.8]) + k[1]); W = V * d[:, None] * A([rx, ry, rz]); W[:, 2] = np.where(W[:, 2] < 0, W[:, 2] * .45, W[:, 2]); c, s = math.cos(yaw), math.sin(yaw); R = A([[c, -s, 0], [s, c, 0], [0, 0, 1.]]); W = W @ R.T; N = unit((V / A([rx, ry, rz])) @ R.T); W = W + p; sn.add(W, F, W[:, :2] / 4 + W[:, 2:] * .1, N, K.SNOWC(N), wd)
 def mound(sn, r, h, rng, n=9, c=(0, 0)):
     """low drift the plant grows out of"""
-    for q, z in ((1., -.03),): pass
-    th = np.arange(n) / n * TAU; k = 1 + .16 * np.cos(2 * th + rng.uniform(0, 6)) + .08 * np.cos(3 * th + rng.uniform(0, 6)); R = [(1., -.05), (.72, h * .55), (.34, h * .95)]; V = np.vstack([np.stack([np.cos(th) * r * a * k, np.sin(th) * r * a * k, np.full(n, z)], -1) for a, z in R] + [[[0, 0, h]]]) + A([*c, 0])
+    n = max(n, 7) * 2 if n > 8 else n; h = h * .8; th = np.arange(n) / n * TAU; k = 1 + .16 * np.cos(2 * th + rng.uniform(0, 6)) + .12 * np.cos(3 * th + rng.uniform(0, 6)) + .08 * np.cos(5 * th + r * 40); R = [(1., -.06), (.74, h * .22), (.36, h * .62)]; V = np.vstack([np.stack([np.cos(th) * r * a * k, np.sin(th) * r * a * k, np.full(n, z)], -1) for a, z in R] + [[[0, 0, h * .7]]]) + A([*c, 0])
     F = [f for i in range(2) for j in range(n) for f in ((i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n), (i * n + j, (i + 1) * n + (j + 1) % n, (i + 1) * n + j))] + [(2 * n + j, 2 * n + (j + 1) % n, 3 * n) for j in range(n)]; N = K.vnormals(V, A(F)); sn.add(V, F, V[:, :2] / 4, unit(N + UP * .4), np.tile(SN, (len(V), 1)), 0.)
 def card(b, cell, c, d, L, W, out, rows=2, bend=.25, tint=SN, w0=.2, w1=.6, ymax=.45, flip=False, both=False, v0=0., v1=1., ymin=.05, dark=.72):
     """picture standing on c, growing along d; front side towards `out`"""
@@ -146,7 +145,7 @@ DRY = ['b59a68', 'a08a60', 'c4ac7a', '8f7c5a', 'b8a684', '9a8468', 'a7a08e']
 def grass_a(lod, seed=31):
     rng = np.random.default_rng(seed); g, sn = K.Buf(), K.Buf()
     if lod == 2: far(g, 'grass_a', 3); return {'leaf_plants': g}
-    for k in range(150 if lod == 0 else 70):
+    for k in range(200 if lod == 0 else 84):
         a = rng.uniform(0, TAU); o = .15 * math.sqrt(rng.random()); L = rng.uniform(.30, .64); e0 = rng.uniform(1.05, 1.5); e1 = rng.uniform(-.9, .75) if k % 3 else rng.uniform(.7, 1.3); P = arc(pol(a) * o - UP * .04, a + rng.uniform(-.7, .7), e0, e1, L, 4 if lod == 0 else 2, 1.5); c = mix(DRY, rng); ribbon(g, P, .0050 if lod == 0 else .0085, [c * .42, c * .9, c * 1.15], lambda t: t ** 1.5 * L * 1.4, twist=rng.uniform(-.8, .8))
     mound(sn, .30, .075, rng, 12 if lod == 0 else 8)
     for k in range(5 if lod == 0 else 2): a = k * GA; r = rng.uniform(.030, .055); clump(sn, pol(a) * rng.uniform(.10, .24) + UP * rng.uniform(.09, .20), r * 1.3, r, r * .7, rng, .15)
@@ -183,7 +182,7 @@ def reeds(lod, seed=51):
     return {'leaf_plants': g, 'snow_cap': sn}
 
 # ---------------------------------------------------------------- flowers
-VIO = ['7d5fe0', '9a68ea', '6a5ad8', 'b266e2', '8a58d8', '5a68e6', 'c274dc']
+VIO = ['7a66c8', '9a78d4', '6a62bc', 'b080cc', '8a68c4', '6674c8', 'be8ccc']
 def cosmos(g, p, face, r, col, rng, w, lod):
     """eight broad notched petals around a golden heart"""
     f = unit(face); s = unit(np.cross(f, UP)); u = np.cross(s, f); m = 8 if lod == 0 else 5; a0 = rng.uniform(0, TAU); NB = unit(f * A([1, 1, 0]) + 1e-6) * .93 + UP * .30
@@ -197,7 +196,7 @@ STEM = [hx('2f3a2c'), hx('4c5a3c'), hx('66704a')]
 def violet(lod, seed=61):
     rng = np.random.default_rng(seed); g, sn = K.Buf(), K.Buf()
     if lod == 2: far(g, 'flower_violet_a', 3); return {'leaf_plants': g}
-    n = 24 if lod == 0 else 18
+    n = 32 if lod == 0 else 21
     for k in range(n):
         a = k * GA; o = .30 * math.sqrt((k + .5) / n); H = rng.uniform(.34, .66) * (1.05 - .25 * o / .3); P = arc(pol(a) * o - UP * .04, a, 1.5, rng.uniform(1.0, 1.35), H, 4); w = lambda t: (t * H / .7) ** 1.6 * .8; stick(g, P if lod == 0 else P[::2], .0034, .0020, STEM, w)
         small = k % 5 == 3; col = hx(('e2503a', 'd63c5c')[k % 2]) if small else hx(VIO[k % 7]); f = unit(pol(a + rng.uniform(-.9, .9), 0) + UP * rng.uniform(.15, .75)); cosmos(g, P[-1], f, rng.uniform(.026, .032) if small else rng.uniform(.046, .068), col, rng, w(1.), lod)
@@ -230,9 +229,9 @@ FERN = ['3c5a3a', '4a6a40', '5f7646', '34503a', '74703f']
 def fern(lod, seed=81):
     rng = np.random.default_rng(seed); g, sn = K.Buf(), K.Buf()
     if lod == 2: far(g, 'fern_a', 3); return {'leaf_plants': g}
-    n = 11 if lod == 0 else 9
+    n = 15 if lod == 0 else 11
     for k in range(n):
-        a = k * GA + rng.uniform(-.2, .2); inner = k >= n - 3; L = rng.uniform(.40, .50) if inner else rng.uniform(.62, .80); e0 = rng.uniform(1.35, 1.5) if inner else rng.uniform(1.02, 1.32); P = arc(pol(a) * .03 - UP * .03, a, e0, -.05 if inner else rng.uniform(-.85, -.45), L, 12, 1.5, rng.uniform(-.3, .3)); c0 = mix(FERN, rng); w = lambda t: t ** 1.6 * .55; stick(g, P[::2] if lod == 0 else P[::4], .0052, .0018, [hx('4a3426'), hx('6b5a3a'), c0 * .8], w)
+        a = k * GA + rng.uniform(-.2, .2); inner = k >= n - 4; L = rng.uniform(.40, .50) if inner else rng.uniform(.62, .80); e0 = rng.uniform(1.35, 1.5) if inner else rng.uniform(1.02, 1.32); P = arc(pol(a) * .03 - UP * .03, a, e0, -.05 if inner else rng.uniform(-.85, -.45), L, 12, 1.5, rng.uniform(-.3, .3)); c0 = mix(FERN, rng); w = lambda t: t ** 1.6 * .55; stick(g, P[::2] if lod == 0 else P[::4], .0052, .0018, [hx('4a3426'), hx('6b5a3a'), c0 * .8], w)
         m = 13 if lod == 0 else 5; HW = .125 * L / .65
         for i in range(m):
             t = lerp(.16, .97, i / (m - 1)); q, d = K.at(P, t); s = unit(np.cross(d, UP)); nn = unit(np.cross(s, d)); l = HW * math.sin(math.pi * min(1, .16 + .92 * (t - .1)) ** .72) * 1.0 + .014; 
@@ -240,7 +239,7 @@ def fern(lod, seed=81):
                 lance(g, q, s * sg + d * .42 + nn * rng.uniform(.0, .22), nn, l * rng.uniform(.92, 1.08), l * (.155 if lod == 0 else .30) + .003, c0 * lerp(.62, 1.15, t) * rng.uniform(.88, 1.12), w(t) + .06, droop=rng.uniform(.3, .8), mid=1.12, quick=k % 2 or lod > 0)
         if not inner or k % 2:                                                          # snow lying on the arch of the frond
             r0 = int(12 * rng.uniform(.28, .40)); r1 = int(12 * rng.uniform(.72, .92)); Q = P[r0:r1 + 1] + UP * .010; wd = lambda V: np.clip(np.linalg.norm(V[:, :2], axis=1) / .7, 0, 1) ** 1.6 * .55
-            br = K.Branch(Q, .034, .022, 0); br.R = (.032 * np.sin(np.linspace(.35, 2.9, len(Q))) + .006) * rng.uniform(.8, 1.15) * (1 + .3 * np.sin(np.arange(len(Q)) * 1.9 + k)); br.pr = 0
+            br = K.Branch(Q, .034, .022, 0); br.R = (.021 * np.sin(np.linspace(.35, 2.9, len(Q))) + .004) * rng.uniform(.8, 1.15) * (1 + .55 * np.sin(np.arange(len(Q)) * 1.7 + k)); br.pr = 0
             flat_ridge(sn, Q, br.R, wd, 5 if lod == 0 else 3, 1 if lod == 0 else 2)
     mound(sn, .20, .06, rng, 10 if lod == 0 else 7); return {'leaf_plants': g, 'snow_cap': sn}
 def flat_ridge(sn, P, R, wind, prof, st):
@@ -253,22 +252,41 @@ MODELS = dict(
     bush_round_a=lambda l: bush([(0, 0, .84, .82, 1.22)], l, 3), bush_round_b=lambda l: bush([(-.38, .06, .82, .80, 1.46), (.62, -.12, .64, .66, 1.08), (.12, .52, .60, .56, 1.0)], l, 5), shrub_bare_a=shrub, berries_a=berries,
     grass_a=grass_a, grass_b=grass_b, reeds_a=reeds, flower_violet_a=violet, flower_red_a=redspike, fern_a=fern)
 CARDS = [n for n in MODELS if n in X.CELLS]; VIEWS, SIZE = {}, {}
+SNOW1, STRAW1 = A([.90, .945, 1.]), hx('b89a5e') * 1.05
+def merge(parts, l, white):
+    """far LODs: everything in one material (one draw call), snow and straw as plain colours"""
+    main = next(m for m in parts if m.startswith('leaf_')); b = K.Buf()
+    for m, q in parts.items():
+        if not q.n: continue
+        if m.startswith('leaf_') and m != main: return parts
+        p, f, uv, N, c, w = q.get(); k = m.startswith('leaf_'); K.Buf.add(b, p, f, uv if k else np.tile(white[main], (len(p), 1)), N, c * (1. if k else SNOW1 if m == 'snow_cap' else STRAW1), w)
+    return {main: b}
 def main():
-    av = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; opt = dict(a.split('=') for a in av if '=' in a); near = {n: MODELS[n](0) for n in MODELS}; soups = {}
-    for n in CARDS:
+    """also: only=<a,b> (a few models, for tests), leaves (repaints the leaves of the garden atlas)"""
+    import plants_garden as GD, plants_garden_tex as GX
+    av = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; opt = dict(a.split('=') for a in av if '=' in a); only = opt['only'].split(',') if 'only' in opt else None; use = lambda d: {n: f for n, f in d.items() if not only or n in only}
+    A1, A2 = use(MODELS) if not only else {}, use(GD.MODELS); GD.LOD[0] = 0; near = {n: f(0) for n, f in {**A1, **A2}.items()}; soups, views = {}, {}; white = {'leaf_plants': WHITE, 'leaf_garden': GD.W0}
+    for n in ([] if only else CARDS):
         P, F, C, k = [], [], [], 0
         for m, b in near[n].items():
             if not b.n: continue
             p, f, _, N, c, _ = b.get(); P.append(p); F.append(f + k); k += len(p); C.append(np.clip(c, 0, 1) * (T.SNOW if m == 'snow_cap' else 1.))
-        P = np.concatenate(P); hw = np.abs(P[:, 0]).max() + .01; h = P[:, 2].max() + .01; VIEWS[n] = hw, h; SIZE[n] = max(2 * hw, h) * .5 / (.5 - .016); P = P[:]; F = np.concatenate(F); keep = (P[F][:, :, 2] > -.005).all(1); soups[n] = (P, F[keep], np.concatenate(C), hw, h)
-    if 'tex' in av or not os.path.exists(os.path.join(X.OUT, 'leaf_plants.png')): X.build(soups)
-    nodes = []
-    for n in MODELS:
-        for l in range(3):
-            parts = near[n] if l == 0 else MODELS[n](l); d = {}; tot = 0
+        P = np.concatenate(P); hw = np.abs(P[:, 0]).max() + .01; h = P[:, 2].max() + .01; VIEWS[n] = hw, h; SIZE[n] = max(2 * hw, h) * .5 / (.5 - .016); F = np.concatenate(F); keep = (P[F][:, :, 2] > -.005).all(1); soups[n] = (P, F[keep], np.concatenate(C), hw, h)
+    if soups and ('tex' in av or not os.path.exists(os.path.join(X.OUT, 'leaf_plants.png'))): X.build(soups)
+    for n in GD.CARDS:
+        if n not in near: continue
+        p, f, uv, N, c, w = merge(near[n], 1, white)['leaf_garden'].get(); hw = np.abs(p[:, 0]).max() + .01; h = p[:, 2].max() + .01; GD.VIEWS[n] = hw, h; ny = np.clip(.80 + .28 * N[:, 2] - .10 * N[:, 1], .6, 1.08)[:, None]; keep = (p[f][:, :, 2] > -.004).all(1); views[n] = (p, f[keep], uv, np.clip(c * ny * GD.GAIN.get(n, 1.05), 0, 1), hw, h)
+    if views: GX.build(views, 'leaves' in av)
+    nodes, sizes = [], []
+    for n, fn in {**A1, **A2}.items():
+        for l in range(2 if n in GD.TWO else 3):
+            GD.LOD[0] = l; parts = near[n] if l == 0 else merge(fn(l), l, white); d = {}; tot = 0
             for m, b in parts.items():
                 if not b.n: continue
                 P, F, UV, N, C, W = b.get(); ok = np.linalg.norm(np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]), axis=1) > 2e-8; F = F[ok]; d[m] = (P, F, UV, unit(N), np.clip(C, 0, 1), np.clip(W, 0, 1)); tot += len(F)
-            nodes.append((n + ('' if l == 0 else f'_lod{l}'), d)); print(f'{nodes[-1][0]:22s} {tot} tris')
-    K.write_glb(opt.get('out', os.path.join(os.path.dirname(HERE), 'public', 'models', 'plants.glb')), nodes, {'leaf_plants': X.webp()})
-main()
+            nodes.append((n + ('' if l == 0 else f'_lod{l}'), d)); lo, hi = [np.concatenate([f(q[0], 0)[None] for q in d.values()]) for f in (np.min, np.max)]; e = hi.max(0) - lo.min(0); sizes.append(f'{nodes[-1][0]} {tot} {e[0]:.2f} {e[2]:.2f} {e[1]:.2f}'); print(f'{nodes[-1][0]:26s} {tot:5d} tris  {e[0]:.2f} x {e[2]:.2f} x {e[1]:.2f}')
+        if n in GD.COL: V, F = GD.boxcol(*GD.COL[n]); z = np.zeros((len(V), 3)); nodes.append((n + '_col', {'col': (V, F, z[:, :2], z, z, z[:, 0])}))
+    open(os.path.join(HERE, 'plants_tex', 'sizes.txt'), 'w').write('\n'.join(sizes)); imgs = {'leaf_garden': GX.webp()}
+    if not only: imgs['leaf_plants'] = X.webp()
+    K.write_glb(opt.get('out', os.path.join(os.path.dirname(HERE), 'public', 'models', 'plants.glb')), nodes, imgs)
+if __name__ == '__main__': main()

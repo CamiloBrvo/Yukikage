@@ -13,6 +13,7 @@ SHARED = {
     'wood_dark': ('3b2c24', 2), 'wood_red': ('b02a1e', 2), 'wood_light': ('93734f', 2), 'wood_floor': ('6b4c35', 2), 'plaster_white': ('d9d4c8', 3), 'plaster_ochre': ('b08a5c', 3),
     'tile_roof': ('2e3743', 2), 'thatch': ('7c6748', 2), 'shoji': ('efe4c8', 1), 'tatami': ('b5a56e', 2), 'stone_block': ('7d838b', 2), 'stone_paving': ('6f757e', 3), 'rock_a': ('5d636c', 4),
     'metal_dark': ('2b2d31', 1), 'metal_gold': ('c79a3e', 1), 'fabric_red': ('a3231d', 1), 'fabric_indigo': ('26334f', 1), 'fabric_kotatsu': ('8c2226', 1), 'straw': ('b89a5e', 1), 'snow_cap': ('e6edf5', 4), 'bark_a': ('4a3d35', 2),
+    'stone_dressed': ('828990', 2), 'cloth_canvas': ('bfb298', 1), 'paper_washi': ('efe7d6', 1), 'ceramic_glaze': ('cbd0c5', 1), 'bamboo_culm': ('7d7f52', 1), 'moss': ('4b5433', 1), 'ice': ('c4dcec', 1),
 }
 GLOW = {'glow_paper': 'ffbb66', 'glow_red': 'ff5a2a', 'glow_fire': 'ff9a3c'}      # emissive, plain colour * COLOR_0
 

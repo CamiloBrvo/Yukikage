@@ -31,11 +31,11 @@ def field_mesh(f, lo, hi, h):
     P, T = H.surface_nets(f, *[H.axis(a, b, h) for a, b in zip(lo, hi)], band=h * 6); return P, T
 
 
-def simulate(G, pin, colliders, closed=False, frames=40, grow=0., mass=.25, tension=12., bend=.35, damp=6., air=2., selfc=False, gap=.004, gravity=9.8, quality=6, extra=None, shear=4.):
-    """G: rows x cols x 3 start shape (also the rest shape, enlarged by `grow`). pin: rows x cols, 0..1. colliders: [(P, T)]. Returns the settled grid. extra: (faces) quads added to the topology"""
-    key = hashlib.md5(b''.join(np.ascontiguousarray(np.round(np.asarray(x, float), 5)).tobytes() for x in [G, pin] + [q for c in colliders for q in c]) + repr((closed, frames, grow, mass, tension, bend, damp, air, selfc, gap, gravity, quality, shear)).encode()).hexdigest()[:16]; cf = os.path.join(CACHE, key + '.npy')
+def simulate(G, pin, colliders, closed=False, frames=40, grow=0., mass=.25, tension=12., bend=.35, damp=6., air=2., selfc=False, gap=.004, gravity=9.8, quality=6, extra=None, shear=4., cut=None):
+    """G: rows x cols x 3 start shape (also the rest shape, enlarged by `grow`). pin: rows x cols, 0..1. colliders: [(P, T)]. Returns the settled grid. extra: (faces) quads added to the topology. cut: (rows - 1) x (cols - 1), True where the cloth is slit"""
+    key = hashlib.md5(b''.join(np.ascontiguousarray(np.round(np.asarray(x, float), 5)).tobytes() for x in [G, pin] + [q for c in colliders for q in c]) + repr((closed, frames, grow, mass, tension, bend, damp, air, selfc, gap, gravity, quality, shear) + (() if cut is None else (np.flatnonzero(cut).tolist(),))).encode()).hexdigest()[:16]; cf = os.path.join(CACHE, key + '.npy')
     if os.path.exists(cf): return np.load(cf)
-    t0 = time.time(); sc = bpy.context.scene; R, K = G.shape[:2]; f = quads(R, K, closed); f = f if extra is None else np.vstack([f, extra]); o = _ob('_cloth', G.reshape(-1, 3), f); g = o.vertex_groups.new(name='pin'); pin = np.asarray(pin, float).ravel()
+    t0 = time.time(); sc = bpy.context.scene; R, K = G.shape[:2]; f = quads(R, K, closed); f = f if cut is None else f[~np.asarray(cut).ravel()]; f = f if extra is None else np.vstack([f, extra]); o = _ob('_cloth', G.reshape(-1, 3), f); g = o.vertex_groups.new(name='pin'); pin = np.asarray(pin, float).ravel()
     for lv in np.unique(np.round(pin, 2)):
         if lv > 0: g.add(np.flatnonzero(np.abs(np.round(pin, 2) - lv) < 1e-6).tolist(), float(lv), 'REPLACE')
     cols = []
@@ -59,14 +59,20 @@ def pick(n, k, ends=True):
     return np.unique(np.round(np.linspace(0, n - 1, k)).astype(int)) if ends else np.unique(np.round(np.arange(k) * n / k).astype(int))
 
 
-def grid(G, mat, paint, rows, cols, closed=False, low=None, cav=1., cavw=2, **kw):
-    """G dense grid -> Part with rows x cols vertices (counts or index arrays), its smooth normals and fold cavity are sampled by the painter / the normal map. low: other positions for the light mesh"""
+def grid(G, mat, paint, rows, cols, closed=False, low=None, cav=1., cavw=2, soft=0., **kw):
+    """G dense grid -> Part with rows x cols vertices (counts or index arrays), its smooth normals and fold cavity are sampled by the painter / the normal map. low: other positions for the light mesh. soft: 0..1, the shading of the large folds is turned towards the calm surface, against stripes of rim light"""
     R, K = G.shape[:2]; ri = pick(R, rows) if np.isscalar(rows) else np.asarray(rows); ci = pick(K, cols, not closed) if np.isscalar(cols) else np.asarray(cols); L = (G if low is None else low)[ri][:, ci]; p = H.sheet(L, mat, paint, closed=closed, **kw)
     us = kw.get('uvscale', 1.); W = np.concatenate([L, L[:, :1]], 1) if closed else L; u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(W, axis=1), axis=2).mean(0))] * us; v = np.r_[0, np.cumsum(np.linalg.norm(np.diff(W, axis=0), axis=2).mean(1))] * us; N = H._grid_normals(G, closed)
     X = p.P[p.T[~p.skip]]; fn = np.cross(X[:, 1] - X[:, 0], X[:, 2] - X[:, 0]); ct = X.mean(1); n0 = N[ri][:, ci].reshape(-1, 3); k = np.argmin(((ct[::7, None] - L.reshape(1, -1, 3)) ** 2).sum(-1), 1); N = N if (n0[k] * fn[::7]).sum() > 0 else -N
     A, B = G, G                                                                                              # cavity: how far the surface sits above / below its own smoothed version
     for _ in range(cavw): B = H.smooth_grid(B, 5, closed)
-    cv = np.clip(((A - B) * N).sum(-1) / .0035 * cav, -1, 1); p.hi = (u, v, np.asarray(ri, float), np.r_[ci, K].astype(float) if closed else np.asarray(ci, float), N, cv, closed, R, K); return p
+    cv = np.clip(((A - B) * N).sum(-1) / .0035 * cav, -1, 1); N = _calm(G, N, soft, closed) if soft else N; p.hi = (u, v, np.asarray(ri, float), np.r_[ci, K].astype(float) if closed else np.asarray(ci, float), N, cv, closed, R, K); return p
+
+
+def _calm(G, N, k, closed):
+    B = G
+    for _ in range(12): B = H.smooth_grid(B, 6, closed)
+    M = H._grid_normals(B, closed); M = M * np.where((M * N).sum(-1, keepdims=True) < 0, -1, 1); return unit(N * (1 - k) + M * k)
 
 
 def _sample(A, r, c, closed):
@@ -101,9 +107,30 @@ def _raster(p, uv, size):
     I, B, T = np.concatenate(Is), np.concatenate(Bs), np.concatenate(Fs); o = np.argsort(np.minimum(B.min(1), 0), kind='stable')[::-1]; I, B, T = I[o], B[o], T[o]; u, k = np.unique(I, return_index=True); return u, B[k].astype(F), T[k]
 
 
+def pack(parts, size, pad=4):
+    """skyline packing, one rectangle per island, tallest first: fills far more of the sheet than shelves, so every part gets more texels. Same result as human_lib.pack"""
+    I = {}
+    for p in parts:
+        if p.shared or not H.own(p.mat): continue
+        s = p.ST.reshape(-1, 2); lo, hi = s.min(0), s.max(0); q = I.get(p.isl); I[p.isl] = (np.minimum(lo, q[0]), np.maximum(hi, q[1]), p.dens) if q else (lo, hi, p.dens)
+    def fit(k, key):
+        sky = np.zeros(size, int); o = {}
+        for n, lo, (w, h), sc in sorted(((n, lo, np.ceil((hi - lo) * d * k).astype(int) + 2 * pad, d * k) for n, (lo, hi, d) in I.items()), key=key):
+            if w > size or h > size: return None
+            xs = np.unique(np.r_[0, np.flatnonzero(np.diff(sky)) + 1, np.clip(np.flatnonzero(np.diff(sky)) + 1 - w, 0, None)]); xs = xs[xs + w <= size]; tops = np.array([sky[x:x + w].max() for x in xs]); waste = np.array([(t - sky[x:x + w]).sum() / w for x, t in zip(xs, tops)]); i = np.argmin(tops + .6 * waste); x, y = int(xs[i]), int(tops[i])
+            if y + h > size: return None
+            sky[x:x + w] = y + h; o[n] = (x + pad, y + pad, sc, lo, w, h)
+        return o
+    best = (0, None)
+    for key in (lambda r: -r[2][1], lambda r: -r[2][0] * r[2][1], lambda r: -max(r[2]), lambda r: -r[2][0]):
+        a, b = 100., 6000.
+        for _ in range(18): m = (a + b) / 2; o = fit(m, key); a, b, best = (m, b, max(best, (m, o), key=lambda q: q[0])) if o else (a, m, best)
+    print(f'[atlas] {len(I)} islands {best[0]:.0f} px/m'); return best[1]
+
+
 def atlas(parts, size, name):
     """paints the parts into one atlas; returns images {col (RGBA), nrm, orm}"""
-    size = int(size * DRAFT); O = H.pack(parts, size); n = size * size; col = np.zeros((n, 4), F); nt = np.zeros((n, 2), F); hh = np.zeros(n, F); orm = np.tile(np.array([1, .85, 0], F), (n, 1)); done = np.zeros(n, np.int32); scl = np.zeros(n, F)
+    size = int(size * DRAFT); O = pack(parts, size); n = size * size; col = np.zeros((n, 4), F); nt = np.zeros((n, 2), F); hh = np.zeros(n, F); orm = np.tile(np.array([1, .85, 0], F), (n, 1)); done = np.zeros(n, np.int32); scl = np.zeros(n, F)
     for ip_, p in enumerate(parts):
         x, y, sc, lo, *_ = O[p.isl]; uv = (p.ST - lo) * sc + V(x, y); p.UV = uv / size
         if p.shared: continue
@@ -145,7 +172,7 @@ def export(path, objs):
     for o in objs:
         o.select_set(True)
         for c in o.children_recursive: c.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_apply=False, export_animations=False, export_skins=True, export_attributes=True, export_extras=True, export_lights=False, export_cameras=False, export_vertex_color='NAME', export_vertex_color_name='Color', export_image_format='WEBP', export_image_quality=86, export_tangents=True, export_influence_nb=4); print(f'[export] {path} {os.path.getsize(path) / 1e6:.2f} MB')
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_apply=False, export_animations=False, export_skins=True, export_attributes=True, export_extras=True, export_lights=False, export_cameras=False, export_vertex_color='NAME', export_vertex_color_name='Color', export_image_format='WEBP', export_image_quality=82, export_tangents=True, export_influence_nb=4); print(f'[export] {path} {os.path.getsize(path) / 1e6:.2f} MB')
 
 
 def preview_materials():

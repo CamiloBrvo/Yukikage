@@ -3,7 +3,7 @@ build writes public/models/samurai.glb and a working .blend in $TMPDIR; views (s
 import bpy, math, os, sys, time
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import common as C, rig as RIG, human_lib as H, hero_kit as K, hero_face as FA, hero_hair as HR, hero_cloth as HC, hero_gear as HG, hero_hand as HH
+import common as C, rig as RIG, human_lib as H, hero_kit as K, hero_face as FA, hero_hair as HR, hero_cloth as HC, hero_gear as HG, hero_hand as HH, hero_shoulder as SH, hero_scarf as SC, hero_coat as CO
 from human_lib import V, ss, mix, bump, rgb, unit, TAU, sheet, tube, curve, spline, project, fbm, noise
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['build']
 BLEND = os.path.join(os.environ.get('TMPDIR', '/tmp'), 'yk_samurai.blend')
@@ -32,12 +32,24 @@ def wraps(pitch, slant=.12, base=BEIGE, dark=BEIGE_D):
 
 # ---------------------------------------------------------------- body and head
 FACE = FA.HeroFace()
-BODY = H.Body(chest=1.0, shoulder=.98, arm=.95, waist=.97)
-NECKED = H.Body(neck=.80)
+class Torso(H.Body):
+    """a man's chest: the pectorals are one broad flat shelf that is fullest just under the collarbone, not two points at half height"""
+    def __call__(s, P, arms=True):
+        P = np.array(P, H.F); P[:, 0] = np.abs(P[:, 0]); x, y, z = P.T; r = s.prof(z); rx, ry, cy = r.T; q = np.stack([x, y - cy], 1); k0 = np.sqrt((q[:, 0] / rx) ** 2 + (q[:, 1] / ry) ** 2); k1 = np.sqrt((q[:, 0] / rx ** 2) ** 2 + (q[:, 1] / ry ** 2) ** 2)
+        d = np.maximum(np.where(k1 < 1e-4, -np.minimum(rx, ry), k0 * (k0 - 1) / np.maximum(k1, 1e-6)), np.maximum(z - 1.53, .80 - z)); d = H.smin(d, H.rcone(P, (0, .030, 1.42), (0, .008, 1.575), .058 * s.n, .054 * s.n), .05); d = H.smin(d, H.rcone(P, (.035, .030, 1.505), (.155 * s.sh, .016, 1.452), .030, .040), .05)
+        d = H.smin(d, H.ell(P, (.070, -.048, 1.392), (.086, .043, .046), H.rotm(-12, 10, 0)), .05)
+        if arms: d = H.smin(d, H.chain(P, s.arm), .045); d = H.smin(d, H.ell(P, H.SH + V(.008, 0, -.006), (.056 * s.a, .058 * s.a, .060 * s.a)), .03)
+        return d
+
+
+BODY = Torso(chest=.935, shoulder=.98, arm=.95, waist=.885)
+NECKED = Torso(neck=.80, chest=.91, waist=.86)
+# lean: the ribs draw in under the armpit, so that light passes between the arm and the side (z, half width, half depth, centre y)
+for _b, _k in ((BODY, 1.), (NECKED, .965)): _b.prof = curve([(z, w * _k, d * _k, c) for z, w, d, c in ((.80, .150, .105, .015), (.90, .160, .112, .016), (.98, .136, .095, .010), (1.07, .119, .085, .003), (1.16, .121, .089, .004), (1.27, .134, .102, .008), (1.36, .155, .1065, .012), (1.43, .142, .086, .018), (1.49, .085, .066, .022), (1.55, .055, .055, .020))])
 KNOT = []
 
 
-def head(): return [FA.bust(FACE, NECKED)] + FA.eyes(FACE) + FA.brows(FACE)
+def head(): return [FA.bust(FACE, NECKED)] + FA.eyes(FACE)
 
 
 def hair(): o, s = HR.build(FACE); KNOT[:] = HR.topknot(s); return o
@@ -52,19 +64,20 @@ def half(inner, outer, rows, cols, off, ease=1.):
 def kimono():
     """dark under-kimono: bodice, crossed collar, short sleeves"""
     p = cloth(NAVY, NAVY_D, extra=lambda P, N, st, c: mix(c, np.clip(NAVY * 1.55, 0, 1)[None], .35 * ss(.86, .93, np.sin(P[:, 0] * TAU * 0 + fbm(P, 14, 9) * 9)) * .3)); I = [(0, -.105, .99), (0, -.105, 1.12), (.006, -.11, 1.235), (.040, -.09, 1.36), (.066, -.02, 1.475), (.045, .07, 1.495), (0, .09, 1.49), (0, .12, 1.35), (0, .10, 1.15), (0, .10, .99)]; O = [(.15, .0, .99), (.145, .0, 1.12), (.168, .005, 1.29)], [(.166, -.060, 1.36), (.176, .010, 1.465), (.168, .065, 1.41), (.166, .072, 1.35)]
-    b = sheet(half(I, O, 24, 7, lambda t, u: .007 + 0 * t * u), CL, p, w=H.w_arm, out=V(0, .01, 1.3), isl='kimono', dens=.8); X = b.P[b.T].mean(1); b.cull(~((X[:, 1] > .03) & (X[:, 0] < .13)) & ~(X[:, 0] > .112)); out = [b, b.mirror()]
-    def band(path, off, wd, col, isl, lift=0., n=22):
-        c = project(BODY, spline(path, n), off); N = unit(H.grad(BODY, c.astype(np.float32))); T = unit(np.gradient(c, axis=0)); B = unit(np.cross(T, N)); k = np.linspace(-1, 1, 5); prof = np.array([-.006, .0015, .003, .0015, -.006]); P = project(BODY, c[:, None] + B[:, None] * (wd * k)[None, :, None], off, 3) + N[:, None] * prof[None, :, None]; return sheet(P, CL, col, w=lambda X: H.w_arm(X), out=V(0, .01, 1.36), isl=isl, crease=70)
+    b = sheet(half(I, O, 24, 7, lambda t, u: .007 + 0 * t * u), CL, p, w=SH.w_sh, out=V(0, .01, 1.3), isl='kimono', dens=.8); X = b.P[b.T].mean(1); b.cull(~((X[:, 1] > .03) & (X[:, 0] < .13)) & ~(X[:, 0] > .112)); out = [b, b.mirror()] + SH.shell(BODY, CL, p)
+    def band(path, off, wd, col, isl, lift=0., n=22, dip=.006):
+        c = spline(path, n); hid = ss(-.055, -.005, c[:, 1])[:, None]; o_ = off * (1 - .62 * hid[:, 0]); c = project(BODY, c + hid * V(0, 0, .004), o_); N = unit(H.grad(BODY, c.astype(np.float32))); T = unit(np.gradient(c, axis=0)); B = unit(np.cross(T, N)); k = np.linspace(-1, 1, 5); prof = np.array([-dip, .0015, .003, .0015, -dip]); P = project(BODY, c[:, None] + B[:, None] * (wd * k)[None, :, None] * (1 - .45 * hid)[:, None], np.repeat(o_[:, None], 5, 1), 3) + N[:, None] * prof[None, :, None]; return sheet(P, CL, col, w=SH.w_sh, out=V(0, .01, 1.36), isl=isl, crease=70)
     path = [(0, .085, 1.488), (.050, .062, 1.490), (.068, .010, 1.478), (.064, -.045, 1.440), (.038, -.092, 1.345), (.002, -.11, 1.245), (-.045, -.11, 1.12), (-.070, -.10, 1.00)]; mir = lambda q: [(-x, y, z) for x, y, z in q]
-    dk = cloth(NAVY_D * 1.15, NAVY_D * .7, edge=lambda P, st: ss(.004, .001, np.minimum(st[:, 0], st[:, 0].max() - st[:, 0]))); wh = cloth(rgb('b9b2a2'), rgb('8b8374')); up = lambda q, d: [(x * (1 - d * 4), y, z + d * .9) for x, y, z in q]
-    out += [band(mir(up(path, .011)), .010, .013, wh, 'juban'), band(mir(path), .013, .019, dk, 'eri', n=20), band(up(path, .011), .0135, .013, wh, 'juban2'), band(path, .018, .019, dk, 'eri2')]
-    return out + [HG.sleeve('R', [(-.03, .040), (-.005, .050), (.03, .0545), (.07, .0555), (.11, .0555), (.15, .0560), (.18, .0555), (.205, .0580), (.222, .0600), (.236, .0590)]), HG.sleeve('L', [(-.02, .042), (.0, .050), (.03, .054), (.07, .055), (.12, .0550), (.17, .055), (.205, .055), (.235, .052)])]
+    dk = cloth(NAVY_D * 1.15, NAVY_D * .7, edge=lambda P, st: ss(.004, .001, np.minimum(st[:, 0], st[:, 0].max() - st[:, 0]))); wh = cloth(rgb('a69d8a'), rgb('6f6655'), weave=.10, blotch=.16, edge=lambda P, st: ss(.003, .0, np.minimum(st[:, 0], st[:, 0].max() - st[:, 0]))); cut = lambda q: q[:5] + [(.012, -.106, 1.268)]; up = lambda q, d: [(x + (.90 * d if x > 0 else .90 * d * ss(-.03, .0, np.array(x)) ) * -1, y, z + d * .62) for x, y, z in q]
+    # off-white under-collar: the same 7 to 10 mm on both sides, doubled cloth that stands on the skin
+    out += [band(mir(up(cut(path), .0070)), .0088, .0190, wh, 'juban', dip=.0030), band(mir(path), .0148, .019, dk, 'eri', n=20), band(up(cut(path), .0070), .0112, .0190, wh, 'juban2', dip=.0030), band(path, .0190, .019, dk, 'eri2')]
+    return out + [HG.sleeve('R', [(-.051, .010), (-.046, .024), (-.034, .039), (-.016, .0485), (.004, .0520), (.03, .0545), (.07, .0555), (.11, .0555), (.15, .0560), (.18, .0555), (.205, .0555), (.222, .0570), (.236, .0590)]), HG.sleeve('L', [(-.051, .010), (-.046, .024), (-.034, .039), (-.016, .0480), (.004, .0510), (.03, .054), (.07, .055), (.12, .0550), (.17, .055), (.205, .055), (.235, .052)])]
 
 
-PANTS = []
+PANTS, SKIRT = [], []
 def haori():
     if not PANTS: hakama()
-    return HC.coat(BODY, clear_saya, [(p.P, p.T) for p in PANTS])
+    out = CO.coat(BODY, clear_saya, [(p.P, p.T) for p in PANTS]); SKIRT[:] = [p for p in out if p.isl == 'skirt']; return out
 
 
 def clear_saya(P, gap):
@@ -85,6 +98,10 @@ def obi(): return HG.obi(ring)
 # ---------------------------------------------------------------- legs
 def hakama():
     if not PANTS: PANTS[:] = HC.hakama(BODY, clear_saya)[0]
+    if SKIRT and not os.environ.get('NOCULL'):                                    # after the coat: what it always covers is left out
+        import hero_pose as HP
+        for p, k in zip(PANTS, CO.hidden(PANTS, SKIRT[0], HP.clips(), HP.skin, HP.top4)): p.cull(~k)
+        SKIRT.clear()
     return list(PANTS)
 
 
@@ -111,7 +128,7 @@ def feet():
     return out + [q.mirror() for q in out]
 
 
-def scarf(): return HC.scarf(BODY, FACE)
+def scarf(): return SC.scarf(BODY, FACE)
 
 
 def mixw(A, B, k): return A * (1 - k)[:, None] + B * k[:, None]
@@ -119,12 +136,12 @@ def mixw(A, B, k): return A * (1 - k)[:, None] + B * k[:, None]
 
 # ---------------------------------------------------------------- arms
 def arms():
-    out = [H.hand('R', HH.paint(), tris=1900, mat=SK, start=-.015)]
+    out = [HH.hand('R', HH.paint(), tris=2150, mat=SK, h=.0015, start=-.015)]
     el = H.arm_tube([(.20, .043), (.24, .042), (.275, .0425), (.31, .0445), (.34, .046)], 12, SK, HH.paint(), 'R', isl='elbow', dens=.6); out.append(el)
     out.append(HG.forearm()); wl = lambda X: H.w_arm(X, True); q = H.WR * V(-1, 1, 1); out.append(HG.loose_end([q + V(.020, -.014, .022), q + V(.012, -.031, .006), q + V(.010, -.034, -.020), q + V(.012, -.030, -.045)], .009, wl, 'bend'))
     # turns of bandage across the palm
     pr = H.hand_field(); _, inv = H._hand_xf('R')
-    def around(s0, s1, wd, off, isl): f = lambda q: pr(q)[0]; n = 20; a = np.arange(n) / n * TAU; g = []; [g.append(project(f, np.stack([s0 + (s1 - s0) * (.5 + .5 * np.cos(a)) + k * wd, .045 * np.cos(a), .009 + .020 * np.sin(a)], 1), o)) for k, o in ((-1, .0005), (-.8, off), (0, off + .0006), (.8, off), (1, .0005))]; g = np.array(g); return sheet(inv(g), CL, HG.wrap_paint(.05, 5, .04), closed=True, w=lambda X: H.w_hand(X, np.zeros(len(X))), isl=isl)
+    def around(s0, s1, wd, off, isl): f = lambda q: pr(q)[0]; n = 20; a = np.arange(n) / n * TAU; g = []; [g.append(project(f, np.stack([s0 + (s1 - s0) * (.5 + .5 * np.cos(a)) + k * wd, .045 * np.cos(a), .009 + .020 * np.sin(a)], 1), o)) for k, o in ((-1, .0005), (-.8, off), (0, off + .0006), (.8, off), (1, .0005))]; g = np.array(g); return sheet(inv(g), CL, HG.wrap_paint(.05, 5, .04), closed=True, w=lambda X: HH.weights(X, thumb=np.zeros(len(X))), isl=isl)
     out += [around(.012, .020, .012, .0032, 'palm0'), around(.050, .030, .011, .0034, 'palm1'), around(.034, .056, .011, .0026, 'palm2')]
     return out
 
@@ -134,11 +151,11 @@ def sode(): return HG.sode()
 
 ST = 'metal_steel'
 def gauntlet():
-    out = []; lin = cloth(BEIGE * .95, BEIGE_D, weave=.09); out.append(H.arm_tube([(.215, .0500), (.235, .0520), (.262, .0515), (.29, .0505), (.32, .0500), (.335, .0480)], 14, CL, lin, 'L', fn=lambda s, a: .0028 * np.sin(s * 330 + np.sin(a) * 2), isl='elbowcloth', dens=.7))
-    pr = curve([(.31, .0500), (.36, .0500), (.42, .0445), (.48, .0375), (.54, .0325)]); under = H.arm_tube([(s, pr(s)[0] - .004) for s in np.linspace(.32, .545, 7)], 12, 'metal_dark', (1, 1, 1), 'L', tint=.55); out.append(under)
+    out = [HG.elbow()]
+    pr = curve([(.31, .0475), (.36, .0470), (.42, .0415), (.48, .0355), (.54, .0315)]); under = H.arm_tube([(s, pr(s)[0] - .004) for s in np.linspace(.32, .545, 7)], 12, 'metal_dark', (1, 1, 1), 'L', tint=.55); out.append(under)
     for i in range(6):                                                         # articulated lames, each slides under the one above
         s0 = .322 + i * .0365; s1 = s0 + .0430; g = []
-        for t, d in ((0, -.001), (.06, .0042), (.5, .0052), (.90, .0050), (.97, .0062), (1., .0035)): g.append((s0 + (s1 - s0) * t, pr(s0 + (s1 - s0) * t)[0] + d + .0010 * (i == 0)))
+        for t, d in ((0, .0010), (.5, .0052), (.90, .0050), (.97, .0062), (1., .0035)): g.append((s0 + (s1 - s0) * t, pr(s0 + (s1 - s0) * t)[0] + d + .0010 * (i == 0)))
         l = H.arm_tube(g, 20, CL, HG.iron(seed=i), 'L', fn=lambda s, a: .0016 * np.maximum(np.cos(a), 0) ** 8, crease=32, isl=f'lame{i}'); out.append(l)
     # two ridged splints on the back of the forearm + gold rivets
     w = lambda X: H.w_arm(X, True); sp = lambda ang, s, R: H._arm_c(s) + (H.OUT * math.cos(ang) + H.FRONT * math.sin(ang)) * R
@@ -146,15 +163,15 @@ def gauntlet():
         q = np.array([np.r_[sp(ang, s, pr(s)[0] + .0075), .0068 - .0022 * (s - .33) / .2, .0034] for s in np.linspace(.336, .525, 8)]); q[[0, -1], 3:] *= .45; O = unit(H.OUT * math.cos(ang) + H.FRONT * math.sin(ang)); t = tube(q, 6, ST, up=O, w=w, caps=(True, True), crease=30, tint=.24); out.append(t)
         for s in (.345, .418, .512): c = sp(ang, s, pr(s)[0] + .0100); T = H.D; B = np.cross(T, O); a = np.arange(6) / 6 * TAU; out.append(sheet(np.array([c + O * h + (T[None] * np.cos(a)[:, None] + B[None] * np.sin(a)[:, None]) * r for h, r in ((-.002, .0040), (.0014, .0034))]), 'metal_gold', closed=True, caps=(False, True), out=c - O * .01, w=w))
     # hand: dark mail glove with steel plates over the back and every phalanx
-    out.append(H.hand('L', HG.mail, tris=1300, mat=CL, grow=.0012, iron=True, start=-.012)); _, inv = H._hand_xf('L'); field = H.hand_field(iron=True); f0 = lambda q: H.smin(*field(q), .010)
+    out.append(HH.hand('L', HG.mail, tris=950, mat=CL, grow=.0012, iron=True, start=-.012)); _, inv = H._hand_xf('L'); field = H.hand_field(iron=True); f0 = lambda q: H.smin(*field(q), .010)
     def plate(cs, cf, ls, lf, off, lift=.0025, rows=5, cols=6, th=.0018, tint=.20):
         """curved plate over the back of the hand centred on (cs, cf)"""
-        u, v = np.meshgrid(np.linspace(-1, 1, cols), np.linspace(-1, 1, rows)); q = np.stack([cs + ls * v * (1 - .10 * u * u), cf + lf * u * (1 - .08 * v * v), np.full(u.shape, .035)], -1); q = H._drop(f0, q.reshape(-1, 3), V(0, 0, 1), off).reshape(q.shape); q[..., 2] = np.maximum(q[..., 2], q[..., 2].max() - lf * .75); q[..., 2] += lift * (1 - u * u) - .0012 * (v > .9) ; P = inv(q); zero = lambda X: H.w_hand(X, np.zeros(len(X))); thumb = lambda X: H.w_hand(X, np.ones(len(X))); return sheet(P, CL, HG.iron(.0022, 2., int(cs * 1e4) % 97, '5a636c'), th=th, hem=1, w=thumb if cf > .040 else zero, out=lambda X: X - H.OUT * .05, crease=45, dens=1.3)
+        u, v = np.meshgrid(np.linspace(-1, 1, cols), np.linspace(-1, 1, rows)); q = np.stack([cs + ls * v * (1 - .10 * u * u), cf + lf * u * (1 - .08 * v * v), np.full(u.shape, .035)], -1); q = H._drop(f0, q.reshape(-1, 3), V(0, 0, 1), off).reshape(q.shape); q[..., 2] = np.maximum(q[..., 2], q[..., 2].max(1, keepdims=True) - lf * .75); q[..., 2] += lift * (1 - u * u) - .0012 * (v > .9) ; P = inv(q); return sheet(P, CL, HG.iron(.0022, 2., int(cs * 1e4) % 97, '5a636c'), th=th, hem=1, w=lambda X: HH.weights(X, 'L', np.full(len(X), float(cf > .034))), out=lambda X: X - H.OUT * .05, crease=45, dens=1.3)
     out.append(plate(.012, 0, .013, .026, .002)); out.append(plate(.040, .001, .021, .033, .003, .004)); 
     for i in range(4):
         B, r_ = HH.bones(i, .009); out.append(plate(B[1][0] - .003, B[1][1], .0095, .0084, .0024, .0014, 4, 5))
         for j, (k, w_) in enumerate(((.47, 1.02), (.46, .96), (.44, .86))): m = (B[j + 1] + B[j + 2]) / 2; l = np.linalg.norm(B[j + 2] - B[j + 1]); out.append(plate(m[0] + .001, m[1], l * k, r_ * w_, .0014, .0012, 4, 5))
-    out.append(plate(.052, .043, .013, .0085, .0016, .001, 4, 5)); out.append(plate(.076, .053, .010, .0075, .0014, .001, 4, 5))
+    tp = [V(*q[:3]) for q in HH.THUMB]; m1, m2 = tp[1] * .45 + tp[2] * .55, tp[2] * .4 + tp[3] * .6; out.append(plate(m1[0], m1[1], .0125, .0088, .0016, .001, 4, 5)); out.append(plate(m2[0], m2[1], .0105, .0076, .0014, .001, 4, 5))
     return out
 
 
@@ -174,11 +191,11 @@ def katana():
     b = loft(rows, ST, crease=9, caps=(False, True), tint=1.); b.tint = np.r_[tint, .8][:len(b.P)] if len(b.P) == len(tint) + 1 else .8; out.append(b)
     # habaki, guard, collars, pommel
     out.append(loft([(y, [(x * k, z * k) for x, z in ((0, .0155), (.0036, .008), (.0043, -.007), (.0032, -.0150), (-.0032, -.0150), (-.0043, -.007), (-.0036, .008))]) for y, k in ((.112, 1.03), (.132, .98), (.1325, .85))], 'metal_gold', caps=(False, True), crease=30))
-    N = 20; wav = lambda r: [(x * (1 + .05 * math.cos(4 * i / N * TAU)), z * (1 + .05 * math.cos(4 * i / N * TAU))) for i, (x, z) in enumerate(oval(r, r * 1.05, N))]; out.append(loft([(.1045, wav(.012)), (.1045, wav(.031)), (.1035, wav(.033)), (.1040, wav(.0375)), (.1055, wav(.0390)), (.1085, wav(.0390)), (.1100, wav(.0375)), (.1105, wav(.033)), (.1105, wav(.031)), (.1105, wav(.012))], 'metal_dark', crease=40, tint=.95))
-    out.append(loft([(.1108, oval(.0085, .0190, 12)), (.1128, oval(.0085, .0190, 12)), (.1128, oval(.004, .012, 12))], 'metal_gold', crease=35)); out.append(loft([(.084, oval(.0135, .0180, 12)), (.0855, oval(.0145, .0190, 12)), (.1020, oval(.0145, .0190, 12)), (.1035, oval(.0130, .0175, 12))], 'metal_gold', crease=40)); out.append(loft([(-.152, oval(.006, .010, 12)), (-.1500, oval(.0125, .0170, 12)), (-.142, oval(.0145, .0190, 12)), (-.133, oval(.0142, .0186, 12)), (-.132, oval(.012, .016, 12))], 'metal_gold', caps=(True, False), crease=40))
+    N = 28; wav = lambda r: oval(r, r * 1.05, N); out.append(loft([(.1045, wav(.012)), (.1045, wav(.031)), (.1035, wav(.033)), (.1040, wav(.0375)), (.1055, wav(.0390)), (.1085, wav(.0390)), (.1100, wav(.0375)), (.1105, wav(.033)), (.1105, wav(.031)), (.1105, wav(.012))], 'metal_dark', crease=40, tint=.95))
+    out.append(loft([(.1108, oval(.0085, .0190, 12)), (.1128, oval(.0085, .0190, 12)), (.1128, oval(.004, .012, 12))], 'metal_gold', crease=35)); out.append(loft([(.084, oval(.0135, .0180, 12)), (.0855, oval(.0145, .0190, 12)), (.1020, oval(.0145, .0190, 12)), (.1035, oval(.0130, .0175, 12))], 'metal_gold', crease=40)); out.append(loft([(-.178, oval(.006, .010, 12)), (-.1760, oval(.0125, .0170, 12)), (-.168, oval(.0145, .0190, 12)), (-.159, oval(.0142, .0186, 12)), (-.158, oval(.012, .016, 12))], 'metal_gold', caps=(True, False), crease=40))
     def grip(P, N, st):
         y = P[:, 2]; a = np.arctan2(P[:, 0], -P[:, 1]); s = np.abs((y * 1.0 / .026) % 1 - .5) * 2; c = np.abs(np.abs(a) / (math.pi / 2) - 1); d = np.abs(c - s) ; hole = ss(.30, .38, 1 - np.maximum(s + c, 0) * 1.) if False else ss(.62, .50, s + c); w = INK[None] * (1.35 + .5 * np.sin((s - c) * 26))[:, None]; q = mix(w, rgb('cfc4ae')[None] * (1 + .15 * noise(P, 900, 3))[:, None], hole); return np.clip(mix(q, INK[None] * .6, bump(s + c, .60, .06) * .8), 0, 1)
-    ys = np.linspace(-.134, .086, 18); out.append(loft([(y, oval(.0122 + .0008 * math.cos(y / .026 * TAU) - .0010 * bump(y, -.02, .06), .0168 + .0008 * math.cos(y / .026 * TAU) - .0014 * bump(y, -.02, .06), 12)) for y in ys], CL, grip, crease=80, isl='grip', dens=2.2)); return out
+    ys = np.linspace(-.160, .086, 20); out.append(loft([(y, oval(.0122 + .0008 * math.cos(y / .026 * TAU) - .0010 * bump(y, -.02, .06), .0168 + .0008 * math.cos(y / .026 * TAU) - .0014 * bump(y, -.02, .06), 12)) for y in ys], CL, grip, crease=80, isl='grip', dens=2.2)); return out
 
 
 def saya(arm):

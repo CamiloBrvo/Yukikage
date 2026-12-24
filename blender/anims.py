@@ -11,10 +11,10 @@ import anim_clips_move, anim_clips_climb, anim_clips_combat, anim_clips_social  
 from anim_kit import CLIPS, HEAD, REST, KEYED, PAR, ORDER, A
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 opt = lambda n, d=None: argv[argv.index(n) + 1] if n in argv else d
-WANT = 'idle idle_look walk jog sprint walk_back strafe_l strafe_r turn_l turn_r jump fall land land_hard roll slide_snow climb_idle climb_up climb_down climb_l climb_r hang_idle hang_l hang_r mantle vault climb_jump drop swim_idle swim draw sheathe c_idle c_walk c_run c_back c_left c_right attack1 attack2 attack3 heavy block parry block_hit dodge_b hit_f hit_b death stagger e_attack1 e_attack2 finisher sit_down sit stand_up interact push_door pet pray ring drink talk talk2 sweep warm_hands sit_bench hat_tip'.split()
+WANT = 'idle idle_look walk jog sprint walk_back strafe_l strafe_r turn_l turn_r jump fall land land_hard roll slide_snow climb_idle climb_up climb_down climb_l climb_r hang_idle hang_l hang_r mantle vault climb_jump drop swim_idle swim draw sheathe c_idle c_walk c_run c_back c_left c_right attack1 attack2 attack3 heavy block parry block_hit dodge_b hit_f hit_b death stagger e_attack1 e_attack2 finisher sit_down sit stand_up interact push_door pet pray ring drink talk talk2 sweep warm_hands sit_bench hat_tip idle_hero idle_cold idle_snow idle_stretch idle_adjust stop skid pivot limp carry bench_down bench_up bow talk3 noto c_pivot taunt death_b death_f'.split()
 
 
-AUTO = 'draw sheathe attack1 attack2 attack3 heavy e_attack1 e_attack2 finisher parry block_hit dodge_b hit_f hit_b stagger sweep pet ring hat_tip pray interact push_door'.split()
+AUTO = 'draw sheathe attack1 attack2 attack3 heavy e_attack1 e_attack2 finisher parry block_hit dodge_b hit_f hit_b stagger sweep pet ring hat_tip pray interact push_door idle_cold idle_snow idle_adjust noto taunt'.split()
 def bake(name):
     c = CLIPS[name]; sols = []
     if name in AUTO: K.autopoles(name)
@@ -23,7 +23,10 @@ def bake(name):
     for s in sols:
         q, h = K.local(s); T.append(h)
         for b in KEYED: v = q[b]; Q[b].append(-v if Q[b] and v @ Q[b][-1] < 0 else v)
-    return sols, {b: np.array(v) for b, v in Q.items()}, np.array(T)
+    Q = {b: np.array(v) for b, v in Q.items()}
+    for b in ('toe_L', 'toe_R'):                                           # the front of the foot is soft: it takes three frames to straighten when the ground lets it go
+        q = Q[b]; e = np.concatenate([q[-2:-1], q, q[1:2]] if c['loop'] else [q[:1], q, q[-1:]]); e = np.array([v * (1 if v @ q[0] >= 0 else -1) for v in e]); q = .25 * e[:-2] + .5 * e[1:-1] + .25 * e[2:]; Q[b] = q / np.linalg.norm(q, axis=1, keepdims=True)
+    return sols, Q, np.array(T)
 
 
 # ------------------------------------------------------------------ checks
@@ -50,14 +53,14 @@ def check(name, sols, Q, T):
         if worst > .12: out.append(f'planted sole slides up to {worst:.2f} m/s [' + ' '.join(where) + ']')
     if c['loop']:
         gap = max(2 * math.degrees(math.acos(min(1, abs(Q[b][0] @ Q[b][-1])))) for b in KEYED)
-        st = lambda i, j: {b: K.unit(Q[b][i]) * np.sign(Q[b][i] @ Q[b][j]) - Q[b][j] for b in KEYED}; v0, v1 = st(1, 0), st(n, n - 1); kink = max(np.linalg.norm(v0[b] - v1[b]) * 2 * 57.3 for b in KEYED)
+        st = lambda i, j: {b: K.unit(Q[b][i]) * np.sign(Q[b][i] @ Q[b][j]) - Q[b][j] for b in KEYED}; v0, v1 = st(1, 0), st(n, n - 1); kink, kb = max((np.linalg.norm(v0[b] - v1[b]) * 2 * 57.3, b) for b in KEYED)
         if gap > .1 or np.linalg.norm(T[0] - T[-1]) > .001: out.append(f'loop gap {gap:.2f} deg')
-        if kink > 6: out.append(f'loop kink {kink:.1f} deg/frame')
+        if kink > 6: out.append(f'loop kink {kink:.1f} deg/frame {kb}')
     worstj = (0, '', 0)                                                    # acceleration spikes: pops
     for b in KEYED:
         q = Q[b]; ac = np.linalg.norm(q[2:] - 2 * q[1:-1] + q[:-2], axis=1) * 2 * 57.3 if len(q) > 2 else np.zeros(1); i = int(ac.argmax())
         if ac[i] > worstj[0]: worstj = (float(ac[i]), b, i + 1)
-    out.append(f'jerk {worstj[0]:.0f} {worstj[1]}@{worstj[2]}'); lim = {'leg reach L': .004, 'leg reach R': .004, 'arm reach L': .01, 'arm reach R': .01, 'wrist twist L': 95, 'wrist twist R': 95, 'wrist bend L': 68, 'wrist bend R': 68, 'knee L': 158, 'knee R': 158, 'head/chest': 82}
+    out.append(f'jerk {worstj[0]:.0f} {worstj[1]}@{worstj[2]}'); lim = {'leg reach L': .004, 'leg reach R': .004, 'arm reach L': .01, 'arm reach R': .01, 'wrist twist L': 95, 'wrist twist R': 95, 'wrist bend L': 68, 'wrist bend R': 68, 'hand off target L': 14, 'hand off target R': 14, 'knee L': 158, 'knee R': 158, 'head/chest': 82}
     for (cn, w), (val, t) in K.REP.items():
         if cn == name and val > lim[w]: out.append(f'{w} {val:.3g} @{t:.2f}')
     return out
@@ -123,10 +126,11 @@ def proxy_parts():
     y = REST['saya'][:, 1]; ad('dark', 'saya', tube(HEAD['saya'], HEAD['saya'] + y * .76, .021, .014)); return P
 def katana():
     v1, f1 = tube((0, -.15, 0), (0, .10, 0), .015, .016); v2, f2 = tube((0, .108, 0), (0, .112, 0), .042, .042); bl = A([(0, .115, .014), (.004, .115, -.012), (-.004, .115, -.012), (0, .80, .006), (.003, .80, -.014), (-.003, .80, -.014), (0, .835, -.012)]); return [('red', v1, f1), ('gold', v2, f2), ('steel', bl, [(0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5), (3, 4, 6), (4, 5, 6), (5, 3, 6), (0, 2, 1)])]
-ARMED = ('c_', 'attack', 'heavy', 'block', 'parry', 'dodge', 'hit', 'death', 'stagger', 'e_', 'finisher')
+ARMED = ('c_', 'attack', 'heavy', 'block', 'parry', 'dodge', 'hit', 'death', 'stagger', 'e_', 'finisher', 'taunt')
 def in_hand(name, t):
     if name == 'draw': return t >= .28
     if name == 'sheathe': return t < 1.06
+    if name == 'noto': return t < 2.85
     return name.startswith(ARMED)
 COL = dict(robe='a3231d', skin='d9a57c', skin2='c08458', dark='1d1a20', navy='3b5487', navy2='223052', red='6b1a1a', gold='c79a3e', steel='dfe8f0', floor='9fb0c4', wall='8a7a68')
 
@@ -163,7 +167,7 @@ def sheet(names, nf, body, el):
         me.polygons.foreach_set('material_index', [slots.index(m) for m in M]); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); return o
     if bodies: C.textured_preview()
     for name in names:
-        c = CLIPS[name]; name in AUTO and K.autopoles(name); made = []; tall = name.startswith(('climb', 'hang', 'mantle', 'drop')); dx = float(opt('--dx', 1.9 if name.startswith(('attack', 'heavy', 'e_', 'finisher', 'swim', 'death', 'dodge', 'draw', 'sheathe', 'c_', 'stagger', 'roll', 'vault', 'mantle')) else 1.35)); zoom = opt('--range'); t0, t1 = (float(x) for x in zoom.split('-')) if zoom else (0., c['dur']); H = 2.75 if tall else 2.45
+        c = CLIPS[name]; name in AUTO and K.autopoles(name); made = []; tall = name.startswith(('climb', 'hang', 'mantle', 'drop')); dx = float(opt('--dx', 1.9 if name.startswith(('attack', 'heavy', 'e_', 'finisher', 'swim', 'death', 'dodge', 'draw', 'sheathe', 'c_', 'stagger', 'taunt', 'noto', 'roll', 'vault', 'mantle')) else 1.35)); zoom = opt('--range'); t0, t1 = (float(x) for x in zoom.split('-')) if zoom else (0., c['dur']); H = 2.75 if tall else 2.45
         if name.startswith(('attack', 'heavy', 'e_', 'hang', 'climb_j', 'drop')): H = 2.75
         close = float(opt('--close', 0)); az0 = 215 if tall else 38
         if close: dx = .95
@@ -193,7 +197,7 @@ def sheet(names, nf, body, el):
         sc = bpy.context.scene; W = nf * dx; HH = H * 2; px = min(1500, int(190 * nf)); cam = bpy.data.objects.get('_cam') or bpy.data.objects.new('_cam', bpy.data.cameras.new('_cam'))
         if cam.name not in sc.collection.objects: sc.collection.objects.link(cam)
         cam.data.type = 'ORTHO'; cam.data.ortho_scale = max(W, HH); e = math.radians(el); cz = -H / 2 + (1.0 if not tall else 1.1) + (.12 if H > 2.6 else 0); cam.location = (0, -20 * math.cos(e), cz + 20 * math.sin(e)); cam.rotation_euler = (math.pi / 2 - e, 0, 0); sc.camera = cam
-        if close: W = 2 * nf * dx; HH = .95; px = 1500; cam.data.ortho_scale = W; cam.location = (0, -20 * math.cos(e), close + 20 * math.sin(e))
+        if close: W = 2 * nf * dx; HH = .95; px = int(opt('--px', 1500)); cam.data.ortho_scale = W; cam.location = (0, -20 * math.cos(e), close + 20 * math.sin(e))
         s = bpy.data.objects.get('_sun') or bpy.data.objects.new('_sun', bpy.data.lights.new('_sun', 'SUN'))
         if s.name not in sc.collection.objects: sc.collection.objects.link(s)
         s.data.energy = 3.4; s.rotation_euler = (math.radians(42), 0, math.radians(-28)); s.data.angle = .1; sc.world = sc.world or bpy.data.worlds.new('w'); sc.world.use_nodes = True; bg = next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs[0].default_value = (*C.lin('9fb8d4'), 1); bg.inputs[1].default_value = .8
@@ -212,4 +216,7 @@ if __name__ == '__main__':
     for n in only or list(CLIPS):
         sols, Q, T = bake(n); r = check(n, sols, Q, T); print(f'[clip] {n:12s} {CLIPS[n]["dur"]:.3f}s', ' | '.join(r)); baked[n] = (Q, T)
     K.save_memo()
-    if only is None: write(baked)
+    if only is None:                                                       # built aside; --out DIR leaves it there, else both files are moved in place
+        import tempfile, shutil; live = C.MODELS; C.MODELS = opt('--out') or tempfile.mkdtemp(); write(baked)
+        if not opt('--out'):
+            for x in ('glb', 'json'): shutil.copy(os.path.join(C.MODELS, f'anims.{x}'), os.path.join(live, f'.anims.{x}.new')); os.replace(os.path.join(live, f'.anims.{x}.new'), os.path.join(live, f'anims.{x}'))

@@ -1,14 +1,16 @@
-"""Shared tileable materials -> public/textures/<name>_{col,nrm,orm}.webp      pure numpy, seeded, periodic by construction
+"""Hand made tileable materials (see SCANNED at the end: twenty-one of them are now built by blender/scans.py) -> public/textures/<name>_{col,nrm,orm}.webp      pure numpy, seeded, periodic by construction
 Run: Blender -b --factory-startup -P blender/surfaces.py [-- only=wood_dark,tatami] [fast]
      (also works with Blender's own python binary directly, bpy is not used)
-col sRGB albedo without light | nrm OpenGL (+Y = +V) | orm R occlusion, G roughness, B metalness
+col sRGB albedo without light | nrm OpenGL (+Y = +V) | orm R occlusion, G roughness, B metalness for metal_*, for everything else B = relief 0 (joints, hollows) .. 1 (crests), used to settle snow, water and frost
+detail.webp: strip of 8 fine layers for the close range, R G = normal, B = tone (.5 neutral), order DETAIL below, 512 px each
 U = right, V = up in the image (Blender UV). Orientation of the oriented ones:
   wood_*: grain along U | straw: stalks along U | tile_roof, thatch: V+ = up the slope (exposed lower edge of a tile = V- side), 7 columns x 8 courses per tile
+  stone_dressed (2 m), cloth_canvas paper_washi ceramic_glaze moss (1 m): no direction | bamboo_culm (1 m): culm along V, nodes at V = .25 and .75
   bark_a: fissures along V (V up the trunk) | tatami: ribs along U | stone_block: 4 courses of .5 m, joints at V multiples of .25 | wood_floor: 10 boards of .2 m, joints at V multiples of .1"""
 import os, sys, zlib, struct, subprocess, tempfile, time
 import numpy as np
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); TEX = os.path.join(ROOT, 'public', 'textures'); os.makedirs(TEX, exist_ok=True)
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); TEX = os.environ.get('TEX_OUT') or os.path.join(ROOT, 'public', 'textures'); os.makedirs(TEX, exist_ok=True)
 F = np.float32
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
 FAST = 'fast' in ARGS; ONLY = next((a[5:].split(',') for a in ARGS if a.startswith('only=')), None)
@@ -81,6 +83,11 @@ def tone(t, I, k, lo=-1, hi=1):
     a = t.r.uniform(lo, hi, k + 1).astype(F); a[-1] = 0; return a[I]
 
 
+def spots(t, nx, r, share, wob=.22):
+    """round colonies (lichen, drops of moss, dents): 0..1, own tone"""
+    w = t.fbm(r * 2., None, 3, .35) * r * wob; w2 = t.fbm(r * 2., None, 3, .35) * r * wob; bd, I, A = t.cells(nx, nx, .9, du=w, dv=w2); k = nx * nx; R = r * tone(t, I, k, .35, 1.) * (tone(t, I, k, 0, 1) < share); d = np.hypot(A[..., 0], A[..., 1]); return (1 - ss(.72, 1., d / np.maximum(R, 1e-5))) * (R > 0), tone(t, I, k), d / np.maximum(R, 1e-5)
+
+
 def png(path, a):
     a = (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)[::-1]; h, w, c = a.shape; raw = np.concatenate([np.zeros((h, 1), np.uint8), a.reshape(h, -1)], 1).tobytes(); ch = lambda k, d: struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d))
     open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + ch(b'IDAT', zlib.compress(raw, 1)) + ch(b'IEND', b''))
@@ -97,6 +104,7 @@ def save(name, t, col, h, rough, metal=0., ao=1., ns=1., mean=None, radii=(.006,
         if r > t.px * .7: occ += np.clip((t.blur(h, r) - h) / r, 0, 1)
     occ = np.clip(1 - ao * 1.5 * occ / len(radii) ** .5, .15, 1)
     if mean: g = rgb(mean) / np.clip(col.reshape(-1, 3).mean(0), .01, 1); col = col * g
+    if not np.any(metal): lo, hi = np.percentile(h[::4, ::4], (2, 98)); metal = np.clip((h - lo) / (hi - lo + 1e-9), 0, 1)
     orm = np.stack([occ, np.clip(np.broadcast_to(rough, h.shape), .04, 1), np.broadcast_to(np.float32(metal), h.shape)], -1)
     if t.n > 1024: orm = half(orm)
     with tempfile.TemporaryDirectory() as d:
@@ -124,41 +132,49 @@ def checks(t, n, lo, hi, w):
     return out
 
 
+def pores(t, thr=1.75): return np.clip((t.noise(.030, .0019) - thr) * 1.5, 0, 1)      # short dark vessels along the grain
+
+
 def wood_dark(n):
-    t = Tile(n, 2, 11); ph, late, fib, kn = grain(t, 34, 2.1, 5); big = t.fbm(.5, .10, 3); ck = checks(t, 15, .5, 1.9, .0022); wear = ss(.3, 1.6, t.fbm(.5, .09, 3))
-    x = .46 + .055 * big - .20 * late + .06 * fib; col = ramp(x, [(0, '1d1512'), (.3, '30231d'), (.5, '42322a'), (.72, '594539'), (1, '77604f')]); col = mix(col, rgb('6e6a68') * (.8 + .25 * x[..., None]), .16 * wear)      # silvered by the weather
-    col = mix(col, rgb('1b120f'), .75 * kn); col *= (1 - .72 * ck)[..., None]
-    save('wood_dark', t, col, .0011 * late + .00035 * fib - .004 * ck + .0012 * kn + .0012 * big, .80 - .10 * late + .06 * wear + .1 * ck, ns=1.0, mean='44352c')
+    t = Tile(n, 2, 11); ph, late, fib, kn = grain(t, 34, 2.1, 5); big = t.fbm(.5, .10, 3); ck = checks(t, 15, .5, 1.9, .0022); fine = checks(t, 60, .10, .5, .0011); wear = ss(.3, 1.6, t.fbm(.5, .09, 3)); po = pores(t); ridge = t.noise(.35, .0045)
+    x = .46 + .055 * big - .21 * late + .055 * fib + .030 * ridge; col = ramp(x, [(0, '1d1512'), (.3, '30231d'), (.5, '42322a'), (.72, '594539'), (1, '77604f')]); col = mix(col, rgb('77726e') * (.8 + .25 * x[..., None]), .22 * wear * (1 - .6 * late))      # silvered by the weather, on the soft early wood
+    col = mix(col, rgb('1b120f'), .75 * kn); col *= (1 - .72 * np.maximum(ck, .6 * fine))[..., None] * (1 - .28 * po)[..., None]
+    save('wood_dark', t, col, .0013 * late + .00035 * fib + .00025 * ridge - .004 * ck - .0016 * fine - .0004 * po + .0012 * kn + .0012 * big, .80 - .12 * late + .07 * wear + .1 * ck, ns=1.05, mean='423730')
 
 
 def wood_red(n):
-    t = Tile(n, 2, 12); ph, late, fib, kn = grain(t, 22, 1.6, 3); big = t.fbm(.8, .3, 4); ck = checks(t, 7, .3, 1.2, .0016)
-    worn = .75 * ss(2.15, 2.7, t.fbm(.22, .018, 4, .6) + .35 * late + .2 * big)                               # lacquer flaked along the grain
-    thin = ss(.2, 1.6, big + .5 * t.noise(.4, .03)); col = ramp(.5 + .07 * big + .05 * fib - .10 * late, [(0, '7c170f'), (.35, 'a4231a'), (.6, 'b92e20'), (1, 'd04a33')]); col = mix(col, rgb('8d2219'), .14 * thin); col = mix(col, ramp(.5 - .3 * late + .1 * fib, [(0, '241612'), (1, '5d4335')]), worn); col *= (1 - .65 * ck)[..., None]
-    save('wood_red', t, col, .00055 * late + .00016 * fib - .0009 * worn - .003 * ck + .0008 * big, .50 + .07 * big + .30 * worn + .05 * late, ns=1., mean='ab2b1f')
+    t = Tile(n, 2, 12); ph, late, fib, kn = grain(t, 22, 1.6, 3); big = t.fbm(.8, .3, 4); ck = checks(t, 7, .3, 1.2, .0016); brush = t.noise(.5, .0036)
+    worn = .85 * ss(2.35, 2.62, t.fbm(.22, .018, 5, .62) + .35 * late + .2 * big)                               # lacquer flaked along the grain
+    thin = ss(.2, 1.6, big + .5 * t.noise(.4, .03)); col = ramp(.5 + .07 * big + .05 * fib - .10 * late, [(0, '7c170f'), (.35, 'a4231a'), (.6, 'b92e20'), (1, 'd04a33')]); col = mix(col, rgb('8d2219'), .20 * thin); col = mix(col, rgb('d4705a'), .10 * ss(.4, 1.8, t.fbm(.7, .5, 3))); lipw = np.clip(4 * worn * (.85 - worn) / .72, 0, 1); col = mix(col, ramp(.5 - .3 * late + .1 * fib, [(0, '241612'), (1, '6b4d3c')]), worn); col = mix(col, rgb('6a130c'), .5 * lipw)      # chalky bloom, brush marks, chipped lips; col *= (1 - .65 * ck)[..., None]
+    save('wood_red', t, col, .00055 * late + .00016 * fib + .00016 * brush - .0011 * worn - .003 * ck + .0008 * big, .50 + .07 * big + .30 * worn + .05 * late, ns=1., mean='ab2b1f')
 
 
 def wood_light(n):
     t = Tile(n, 2, 13); ph, late, fib, kn = grain(t, 30, 2.6, 3, .9, .12, .035); big = t.fbm(.9, .2, 3); ck = checks(t, 4, .3, .9, .0011)
-    x = .56 + .05 * big - .25 * late + .05 * fib; col = ramp(x, [(0, '63452b'), (.35, '86663f'), (.55, 'a07e55'), (.8, 'b8966b'), (1, 'cbad82')]); col = mix(col, rgb('5a3a22'), .8 * kn); col *= (1 - .6 * ck)[..., None]
+    po = pores(t); x = .56 + .05 * big - .25 * late + .05 * fib - .10 * po + .02 * t.noise(.35, .0045); col = ramp(x, [(0, '63452b'), (.35, '86663f'), (.55, 'a07e55'), (.8, 'b8966b'), (1, 'cbad82')]); col = mix(col, rgb('5a3a22'), .8 * kn); col *= (1 - .6 * ck)[..., None]
     save('wood_light', t, col, .0006 * late + .00022 * fib - .002 * ck, .66 - .08 * late + .04 * big, mean='977650')
 
 
 def wood_floor(n):
     t = Tile(n, 2, 14); rows = 10; cuts = [[(q * .7 + t.r.uniform(-.15, .15)) % 2] for q in range(rows)]; dh, dw, I, k = t.bricks(rows, cuts); off = t.r.uniform(-1, 1, (2, rows)).astype(F); row = np.minimum((t.v / .2).astype(int), rows - 1)[:, 0]
-    ph, late, fib, kn = grain(t, 26, 2.2, 4, .8, .1, .03); sh = [np.broadcast_to(o[row][:, None], (n, n)) for o in off]; late, fib, kn = (t.warp(a, sh[0], sh[1]) for a in (late, fib, kn)); tn = tone(t, I, k)
-    d = np.minimum(dh, dw); gap = 1 - ss(.0012, .0034, d); edge = ss(.0025, .010, d); big = t.fbm(.5, .4, 3); x = .5 + .14 * tn + .03 * big - .17 * late + .045 * fib
-    col = ramp(x, [(0, '38251a'), (.35, '583c29'), (.55, '704f37'), (.8, '8c6647'), (1, 'a67d59')]); col = mix(col, rgb('3b2416'), .7 * kn); col *= (1 - .80 * gap)[..., None] * (.90 + .10 * edge)[..., None]
-    save('wood_floor', t, col, .0004 * late + .0001 * fib + .0022 * edge - .004 * gap + .0006 * tn, .46 + .06 * big - .06 * late + .35 * gap + .05 * tn, mean='6e4f38')
+    ph, late, fib, kn = grain(t, 26, 2.2, 4, .8, .1, .03); po = pores(t); sh = [np.broadcast_to(o[row][:, None], (n, n)) for o in off]; late, fib, kn, po = (t.warp(a, sh[0], sh[1]) for a in (late, fib, kn, po)); tn, hue = tone(t, I, k), tone(t, I, k)
+    d = np.minimum(dh, dw); gap = 1 - ss(.0010, .0030, d); edge = ss(.0025, .012, d); end = (1 - ss(.0, .05, dw)) * (.6 + .4 * np.clip(fib, -1, 1)); big = t.fbm(.5, .4, 3); feet = ss(-.4, 1.3, t.fbm(.7, .35, 3)) * edge; scr = checks(t, 26, .06, .3, .0007)      # end grain drinks and darkens; steps polish the middle
+    x = .5 + .15 * tn + .03 * big - .17 * late + .045 * fib - .09 * po + .05 * feet; col = ramp(x, [(0, '38251a'), (.35, '583c29'), (.55, '704f37'), (.8, '8c6647'), (1, 'a67d59')]); col = mix(col, col * np.array([1.07, .99, .90], F), hue * .5 + .5); col = mix(col, rgb('3b2416'), .7 * kn); col *= (1 - .28 * end)[..., None]
+    nail = np.zeros((n, n), F)
+    for q in range(rows):
+        for du in (-.035, .035):
+            for dv in (.05, .15): u, v = (t.u - cuts[q][0] - du + 1) % 2 - 1, (t.v - q * .2 - dv + 1) % 2 - 1; nail = np.maximum(nail, 1 - ss(.0032, .0046, np.hypot(u, v)))
+    col = mix(col, rgb('1f1a18'), .85 * nail); col *= (1 - .82 * gap)[..., None] * (.88 + .12 * edge)[..., None]
+    save('wood_floor', t, col, .0004 * late + .0001 * fib + .0022 * edge - .004 * gap + .0006 * tn - .0003 * po - .0006 * nail - .0005 * scr, .50 + .06 * big - .06 * late + .35 * gap + .05 * tn - .16 * feet + .10 * end, mean='6b5443')
 
 
 # ------------------------------------------------------------------ walls, roofs
 def plaster(name, n, seed, stops, mean, straw):
-    t = Tile(n, 3, seed); a, b = t.fbm(.8, .6, 4), t.fbm(.3, .3, 4); tr = t.warp(t.noise(.30, .012), t.noise(.5) * .05, t.noise(.6) * .16) * ss(-.3, 1.2, t.noise(.45)); fine = t.noise(.006)      # trowel sweeps, sand
-    bd, I, A = t.cells(5, 5, .95, du=t.fbm(.25, None, 4) * .05, dv=t.fbm(.25, None, 4) * .05); cr = (1 - ss(.0004, .0022, bd)) * ss(.75, 1.25, t.noise(.55))
-    x = .55 + .055 * a + .06 * b + .035 * tr; col = ramp(x, stops); col *= (1 + .012 * fine)[..., None]; col *= (1 - .45 * cr)[..., None]; h = .0012 * a + .0010 * b + .00055 * tr + .00012 * fine - .0016 * cr
-    if straw: H, S, X = t.strands(1500, .045, .0032, 0, 1.6, .15); m = (S >= 0) * ss(-.4, .9, t.noise(.35)); col = mix(col, ramp(.5 + .5 * tone(t, S, 1500), [(0, '8a6a3e'), (1, 'd0ad72')]), .60 * m); h = h + .4 * H * m
-    save(name, t, col, h, .90 - .03 * tr, mean=mean, ns=1.1)
+    t = Tile(n, 3, seed); a, b = t.fbm(.9, .7, 4), t.fbm(.28, .28, 4); fine = t.noise(.006); H, I, X = t.strands(420, .75, .15, .1, .55, .35, .8); tn = tone(t, I, 420); lip = ss(.80, 1., np.abs(X)) * ss(-.2, .8, t.noise(.10)); drag = t.warp(t.noise(.28, .008), t.noise(.5) * .05, t.noise(.6) * .10)      # overlapping passes of the trowel, each with its own tilt, its lip and its fine drag lines
+    on = ss(-.7, .6, t.noise(.6)); facet = t.blur((tn * X).astype(F), .004) * on; lip = t.blur(lip.astype(F), .003) * on; hair = checks(t, 3, .25, .7, .0011) * ss(-.2, .6, t.noise(.2)); pit = np.clip(t.noise(.011) - 2.5, 0, 1); damp = ss(.4, 1.9, a)
+    x = .55 + .050 * a + .045 * b + .030 * facet + .035 * lip + .018 * drag * on; col = ramp(x, stops); col = mix(col, col * np.array([.96, .955, .93], F), damp); col *= (1 + .010 * fine)[..., None]; col *= (1 - .34 * hair - .25 * pit)[..., None]; h = .0014 * a + .0010 * b + .0013 * facet + .0007 * lip + .00022 * drag * on + .00010 * fine - .0013 * hair - .001 * pit
+    if straw: H, S, X = t.strands(1700, .045, .0030, 0, 1.6, .15); m = (S >= 0) * ss(-.4, .9, t.noise(.35)); col = mix(col, ramp(.5 + .5 * tone(t, S, 1700), [(0, '8a6a3e'), (1, 'd0ad72')]), .60 * m); h = h + .4 * H * m
+    save(name, t, col, h, .90 - .04 * facet - .05 * lip, mean=mean, ns=1.1)
 
 
 def plaster_white(n): plaster('plaster_white', n, 21, [(0, 'b9b4a8'), (.35, 'd0cbc0'), (.6, 'ddd9cf'), (1, 'ebe8e0')], 'd9d5ca', False)
@@ -174,8 +190,9 @@ def tile_roof(n):
     h = np.where(isc, hc, hp).astype(F); I = np.where(isc, ic * C + cu, R * C + ip * C + pu); tn = tone(t, I, 2 * R * C); hue = tone(t, I, 2 * R * C); a, b = t.fbm(.4, .6, 4), t.fbm(.05, .08, 3)
     joint = np.where(isc, 1 - ss(0, .035, fc), 1 - ss(0, .035, fp)); under = np.where(isc, ss(.93, 1., fc), ss(.90, 1., fp)); side = (~isc) * (1 - ss(0, .022, np.abs(X) - rc))
     xx = .5 + .15 * tn + .03 * a + .05 * b + .34 * np.where(isc, cover - .62, -.34) + .22 * joint; col = ramp(xx, [(0, '171d25'), (.3, '252d38'), (.5, '323c49'), (.75, '475361'), (1, '677482')]); col = mix(col, col * np.array([1.08, 1.0, .93], F), (hue * .5 + .5) * .8)
-    lich = ss(1.0, 2.6, t.fbm(.09, .12, 5, .65) + .5 * side); col = mix(col, rgb('5b6668'), .30 * lich); col *= (1 - .60 * np.maximum(under, side * .75))[..., None]
-    save('tile_roof', t, col, h + .0006 * b + .0009 * tn, .52 + .09 * tn + .05 * b + .18 * lich + .12 * under, mean='2f3945', ao=1.15, radii=(.008, .03, .07))
+    fire = ss(.2, 1.8, t.fbm(.16, .22, 4)); col = mix(col, col * np.array([1.30, 1.22, 1.12], F), .55 * fire); rub = np.where(isc, ss(.80, .99, cover), 0) * ss(-.2, 1.2, a); col = mix(col, rgb('6d7986'), .30 * rub)      # silver bloom of the kiln, polished crowns
+    sp, st, sr = spots(t, 26, .017, .20); lich = np.maximum(.5 * ss(1.0, 2.6, t.fbm(.09, .12, 5, .65) + .5 * side), sp * ss(-.2, .8, t.fbm(.35, None, 3) + .5 * side)); col = mix(col, mix(np.broadcast_to(rgb('707c78'), col.shape), rgb('858566'), (st > .35).astype(F)) * (.82 + .25 * np.clip(sr, 0, 1))[..., None], .50 * lich); chip = ss(2.4, 2.8, t.fbm(.03, None, 2, .35) + 1.3 * joint); col = mix(col, rgb('77808a'), .5 * chip); col *= (1 - .60 * np.maximum(under, side * .75))[..., None]
+    save('tile_roof', t, col, h + .0006 * b + .0009 * tn + .0011 * lich - .0016 * chip, .47 + .08 * tn + .05 * b + .34 * lich + .12 * under - .07 * rub + .10 * fire, mean='2f3945', ao=1.15, radii=(.008, .03, .07))
 
 
 def thatch(n):
@@ -190,10 +207,10 @@ def shoji(n):
 
 
 def tatami(n):
-    t = Tile(n, 2, 26); P = 128; v = t.v / 2 * P; r = np.floor(v).astype(int) % P; f = v % 1; rib = np.sqrt(np.clip(1 - (2 * f - 1) ** 2, 0, 1)); warp = 40; k = t.u / 2 * warp; c = np.floor(k).astype(int); pin = np.exp(-(((k + .5 * (r % 2)) % 1 - .5) / .085) ** 2)      # rush ribs pinched by the warp threads, every other row
+    t = Tile(n, 2, 26); P = 192; v = t.v / 2 * P; r = np.floor(v).astype(int) % P; f = v % 1; half_ = .06 * (np.floor(v * 2) % 2); rib = np.sqrt(np.clip(1 - (2 * f - 1) ** 2, 0, 1)); warp = 40; k = t.u / 2 * warp; c = np.floor(k).astype(int); pin = np.exp(-(((k + .5 * (r % 2)) % 1 - .5) / .085) ** 2)      # rush ribs pinched by the warp threads, every other row
     seg = np.floor(k + .5 * (r % 2)).astype(int) % warp; q = t.r.normal(0, 1, (P, warp)).astype(F); tn = q[np.broadcast_to(r, (n, n)), np.broadcast_to(seg, (n, n))]; row = t.r.normal(0, 1, P).astype(F)[r]; long = t.noise(.25, .010); big = t.fbm(.8, .8, 3); fib = t.noise(.05, .0022)
-    x = .52 + .045 * tn + .07 * row + .06 * long + .05 * big + .03 * fib + .16 * (rib - .75) - .12 * pin; col = ramp(x, [(0, '6f6236'), (.3, '95864e'), (.55, 'b4a468'), (.8, 'c9ba80'), (1, 'd9cd9a')]); col = mix(col, rgb('9aa066'), .13 * ss(0, 1.5, t.fbm(.9, .05, 2)))
-    save('tatami', t, col.astype(F), (.0022 * rib * (1 - .45 * pin) + .0002 * fib).astype(F), .70 - .06 * rib, mean='b5a068', ns=.8)
+    x = .52 + .045 * tn + .07 * row + .06 * long + .05 * big + .03 * fib + .16 * (rib - .75) - .13 * pin + half_ + .05 * ss(.2, 1.6, t.fbm(.5, .3, 3)); col = ramp(x, [(0, '6f6236'), (.3, '95864e'), (.55, 'b4a468'), (.8, 'c9ba80'), (1, 'd9cd9a')]); col = mix(col, rgb('9aa066'), .13 * ss(0, 1.5, t.fbm(.9, .05, 2)))
+    save('tatami', t, col.astype(F), (.0017 * rib * (1 - .50 * pin) + .0002 * fib).astype(F), .70 - .06 * rib, mean='b5a068', ns=.8)
 
 
 # ------------------------------------------------------------------ stone
@@ -202,11 +219,23 @@ def granite(t):
     return .5 * t.noise(.007) + .35 * t.noise(.016) + .4 * np.maximum(t.noise(.010) - 1.4, 0) - .5 * np.maximum(t.noise(.009) - 1.5, 0)
 
 
+def chisel(t, L=.055, W=.011, count=5200):
+    """short parallel strokes of the pointed chisel, their direction changing from patch to patch"""
+    H, I, X = t.strands(count, L, W, .9, .10, .02, .5); H2, I2, X2 = t.strands(count, L, W, -.75, .10, .02, .5); m = ss(-.25, .25, t.noise(.45)); a = t.blur(H, .0016) * m + t.blur(H2, .0016) * (1 - m); a -= a.mean(); return (a / (a.std() + 1e-9)).clip(-2, 2)
+
+
+def stone_dressed(n):
+    t = Tile(n, 2, 34); ch = chisel(t); g = granite(t); a, b = t.fbm(.5, None, 5, .55), t.fbm(.13, None, 4); rub = ss(-.3, 1.2, t.fbm(.5, None, 3)); pit = np.clip(t.noise(.012) - 1.9, 0, 1); sp, st, sr = spots(t, 18, .045, .20); drip = ss(.4, 2.2, t.fbm(.05, .6, 4)); ch = ch * (1 - .75 * rub)
+    x = .54 + .06 * a + .045 * b + .04 * g + .045 * ch; col = ramp(x, [(0, '474d55'), (.3, '69707a'), (.55, '858c94'), (.8, 'a0a7ac'), (1, 'bcc2c4')]); col = mix(col, col * np.array([1.05, 1, .93], F), ss(-.5, 1.3, t.fbm(.6, None, 3))); col *= (1 - .14 * drip - .35 * pit)[..., None]; col = mix(col, rgb('a5aba0') * (.82 + .22 * np.clip(sr, 0, 1))[..., None], .45 * sp)
+    save('stone_dressed', t, col, .0022 * a + .0012 * b + .0007 * ch + .0004 * g - .002 * pit + .0008 * sp, .84 - .10 * rub + .05 * sp, mean='828990', ns=1.)
+
+
 def stone_block(n):
     t = Tile(n, 2, 31); wa, wb = t.fbm(.35, None, 4, .55) * .006, t.fbm(.35, None, 4, .55) * .006; cuts = [[.30, .98, 1.62], [.02, .68, 1.30], [.40, 1.12, 1.78], [.10, .84, 1.52]]; dh, dw, I, k = t.bricks(4, cuts, wa, wb); rr = .022; d = rr - np.hypot(np.maximum(rr - dh, 0), np.maximum(rr - dw, 0)); d = np.minimum(d, np.minimum(dh, dw)); tn = tone(t, I, k); hue = tone(t, I, k)
     face = ss(.003, .020, d); g = granite(t); a = t.fbm(.35, None, 5, .55); tool = t.warp(t.noise(.010, .05), t.noise(.3) * .03, 0); chip = ss(1.2, 2.6, t.fbm(.09, None, 3) + 1.5 * (1 - ss(.0, .035, d))) * face
     x = .54 + .13 * tn + .07 * a + .035 * g + .05 * (d < .014) * face; col = ramp(x, [(0, '454b53'), (.3, '666d75'), (.55, '7f868e'), (.8, '9aa1a7'), (1, 'b4babd')]); col = mix(col, col * np.array([1.06, 1, .92], F), hue * .5 + .5); drip = ss(.3, 2.4, t.fbm(.07, .7, 4)); col *= (1 - .13 * drip)[..., None]; col = mix(col, rgb('5e6a5c'), .28 * ss(.9, 1.7, t.fbm(.2, None, 4) + .6 * (1 - face)))
-    col *= (.38 + .62 * ss(.0005, .009, d))[..., None]; save('stone_block', t, col, .016 * face + .0022 * a * face + .0004 * g + .0005 * tool + .003 * tn * face - .004 * chip, .84 + .04 * a, mean='7b8189', ns=.9)
+    ch = chisel(t); sp, st, sr = spots(t, 22, .035, .22); sp *= face; col *= (1 + .045 * ch * face)[..., None]; col = mix(col, rgb('9ba19a') * (.85 + .2 * np.clip(sr, 0, 1))[..., None], .42 * sp)      # pale lichen rosettes
+    col *= (.38 + .62 * ss(.0005, .009, d))[..., None]; save('stone_block', t, col, .016 * face + .0006 * ch * face + .0008 * sp + .0022 * a * face + .0004 * g + .0005 * tool + .003 * tn * face - .004 * chip, .84 + .04 * a, mean='7b8189', ns=.9)
 
 
 def stone_paving(n):
@@ -216,8 +245,8 @@ def stone_paving(n):
     rr = .055; bd = np.minimum(rr - np.hypot(np.maximum(rr - dh, 0), np.maximum(rr - dw, 0)), np.minimum(dh, dw)) + .0015 * t.fbm(.05, None, 3); tn, hue = tone(t, I, k), tone(t, I, k); tx, ty = tone(t, I, k), tone(t, I, k); A = np.stack([t.blur(ss(0, .3, dw), .05), t.blur(ss(0, .25, dh), .05)], -1) * .2
     edge = 1 - np.exp(-np.maximum(bd - .008, 0) / .020); stone = ss(.006, .012, bd); g = granite(t); a, b = t.fbm(.4, None, 5, .55), t.fbm(.11, None, 4)
     x = .52 + .12 * tn + .05 * a + .045 * b + .03 * g + .10 * (edge * (1 - ss(.012, .05, bd))); col = ramp(x, [(0, '3c434c'), (.3, '58606a'), (.55, '717983'), (.8, '8d959d'), (1, 'aab1b6')]); col = mix(col, col * np.array([1.07, 1, .92], F), hue * .5 + .5)
-    fill = ramp(.5 + .22 * t.fbm(.05, None, 3), [(0, '2c2b2b'), (1, '55534f')]); snow = ss(.35, .95, t.fbm(.5, None, 4)); fill = mix(fill, rgb('9fabb9'), .7 * snow); col = mix(fill, col, stone); col *= (1 - .30 * stone * (1 - ss(.012, .024, bd)))[..., None]
-    wet = ss(.1, 1.3, t.fbm(.7, None, 3)); h = stone * (.018 * edge + .0025 * a + .0014 * b + .05 * (tx * A[..., 0] + ty * A[..., 1]) * .5) + .0004 * g + (1 - stone) * (.006 * snow + .002 * t.noise(.03)); col = mix(col, col * .80, .5 * wet * stone)
+    fill = ramp(.5 + .22 * t.fbm(.05, None, 3), [(0, '272829'), (1, '4b4a48')]); snow = 0 * a; tool = chisel(t, .06, .013, 8000) * (1 - ss(-.5, .9, t.fbm(.4, None, 3))); pit = np.clip(t.noise(.016) - 2., 0, 1) * stone; chip = ss(1.9, 2.3, t.fbm(.05, None, 2, .4) + 1.7 * (1 - ss(.012, .035, bd))) * stone; vein = checks(t, 5, .4, 1.1, .0018) * stone; col *= (1 + .035 * tool - .22 * pit - .30 * vein)[..., None]; col = mix(col, rgb('8f979e'), .25 * chip); col = mix(fill, col, stone); col *= (1 - .30 * stone * (1 - ss(.012, .024, bd)))[..., None]
+    wet = ss(.1, 1.3, t.fbm(.7, None, 3)); h = stone * (.018 * edge + .0025 * a + .0014 * b + .05 * (tx * A[..., 0] + ty * A[..., 1]) * .5) + .0004 * g + (1 - stone) * .002 * t.noise(.03) + stone * .00045 * tool - .0025 * pit - .004 * chip - .003 * vein; col = mix(col, col * .80, .5 * wet * stone)
     save('stone_paving', t, col, h, mix(np.stack([.84 + 0 * wet] * 3, -1), np.stack([.62 - .20 * wet + .05 * b] * 3, -1), stone)[..., 0], mean='6c737c', ns=.9)
 
 
@@ -249,9 +278,39 @@ def weave(t, N=256):
 
 
 def fabric(name, n, seed, stops, mean, extra=None):
-    t = Tile(n, 1, seed); q, sl = weave(t); a = t.fbm(.35, None, 4); fold = t.noise(.5, .14); fz = t.noise(.004); col = ramp(.52 + .035 * a + .045 * sl + .13 * (q - .6) + .02 * fz, stops); h = .00055 * q + .00012 * sl + .0016 * fold
+    t = Tile(n, 1, seed); q, sl = weave(t); a = t.fbm(.35, None, 4); fold = t.noise(.5, .14); fz = t.noise(.004); slub = np.clip(t.noise(.08, .0022) - 1.4, 0, 1) + np.clip(t.noise(.0022, .08) - 1.4, 0, 1); fade = ss(.2, 1.7, fold + .4 * a); col = ramp(.52 + .040 * a + .045 * sl + .11 * (q - .6) + .02 * fz + .10 * slub + .06 * fade, stops); h = .00055 * q + .00012 * sl + .0022 * fold + .0003 * slub
     if extra: col, h = extra(t, col, h, q)
     save(name, t, col, h, .93 - .04 * q, mean=mean, ns=.8)
+
+
+def cloth_canvas(n):
+    t = Tile(n, 1, 55); N = 200; x, y = t.u * N, t.v * N; i, j = np.floor(x).astype(int), np.floor(y).astype(int); over = (i + j) % 2 == 0; r1, r2 = t.r.normal(0, 1, N).astype(F)[i % N], t.r.normal(0, 1, N).astype(F)[j % N]; q = np.where(over, np.sin(np.pi * (x % 1)) ** .7, np.sin(np.pi * (y % 1)) ** .7).astype(F); sl = np.where(over, r1, r2)      # plain weave of hand spun hemp
+    slub = np.clip(t.noise(.10, .003) - 1.3, 0, 1) + np.clip(t.noise(.003, .10) - 1.3, 0, 1); a, fold = t.fbm(.4, None, 4), t.noise(.4, .10) * .6 + t.noise(.12, .3) * .5; stain = ss(.8, 1.9, t.fbm(.3, None, 4)); col = ramp(.55 + .04 * a + .045 * sl + .14 * (q - .7) + .10 * slub + .03 * fold, [(0, '7b6e58'), (.35, 'a89a7e'), (.6, 'c6b99c'), (1, 'e2d8c0')]); col = mix(col, rgb('8d7a5c'), .22 * stain)
+    save('cloth_canvas', t, col, (.0006 * q + .0004 * slub + .0024 * fold).astype(F), .94, mean='bfb298', ns=.8)
+
+
+def paper_washi(n):
+    t = Tile(n, 1, 56); H, I, X = t.strands(2200, .07, .0011, 0, 1.6, .5); f = t.blur((I >= 0).astype(F), .0006); H2, I2, X2 = t.strands(170, .17, .0022, 0, 1.6, .7); g = t.blur((I2 >= 0).astype(F), .0008); cl, cr = t.fbm(.12, None, 4), t.fbm(.05, None, 3); lay = np.sin(2 * np.pi * t.v * 60) * np.ones_like(cl)      # long kozo fibres, clouds of pulp, faint laid lines of the bamboo mould
+    col = ramp(.58 + .10 * cl + .07 * f - .12 * g + .014 * lay + .02 * cr, [(0, 'd8cbae'), (.4, 'e8dec8'), (.65, 'f2ebdb'), (1, 'faf6ea')]); save('paper_washi', t, col, .0004 * cl + .0002 * f + .0004 * g + .00005 * lay + .0004 * cr, .90, mean='efe7d6')
+
+
+def ceramic_glaze(n):
+    t = Tile(n, 1, 57); a, b = t.fbm(.35, None, 4), t.fbm(.08, .16, 4); bd, I, A = t.cells(38, 38, .9, du=t.noise(.03) * .003, dv=t.noise(.03) * .003); cr = (1 - ss(.0002, .0011, bd)) * ss(-.2, .8, t.noise(.2)); iron = np.clip(t.noise(.005) - 2.3, 0, 1); run = ss(.3, 1.8, t.fbm(.05, .45, 4)); pin = np.clip(t.noise(.007) - 2.7, 0, 1)      # fine crackle, iron specks, runs of thicker glaze. Light neutral: tint it with COLOR_0
+    col = ramp(.56 + .05 * a + .05 * b - .13 * run, [(0, '8a968f'), (.35, 'b5beb4'), (.6, 'd2d6cb'), (1, 'ece9dc')]); col = mix(col, rgb('6d6355'), .30 * cr); col = mix(col, rgb('4d3626'), np.clip(.8 * iron, 0, 1)); save('ceramic_glaze', t, col, .0012 * a + .0006 * run - .00012 * cr - .0006 * pin, .17 + .04 * b + .25 * cr + .3 * pin, mean='cbd0c5', ns=.8)
+
+
+def bamboo_culm(n):
+    t = Tile(n, 1, 58); f = np.abs((t.v * 2) % 1 - .5) / 2 + 0 * t.u; d = f + .0; s = (t.v * 2) % 1 - .5; ring = np.exp(-((s * .5) / .0040) ** 2) + .7 * np.exp(-((s * .5 - .011) / .0035) ** 2); seg = np.floor(t.v * 2).astype(int); dust = np.exp(-np.clip(-(s * .5) - .004, 0, 9) / .022) * (s < 0); tn = t.r.uniform(-1, 1, 2).astype(F)[seg % 2]      # a double ring, white bloom under it
+    fib, a, sun = t.noise(.0022, .30), t.fbm(.16, .5, 3), ss(-.2, 1.4, t.fbm(.3, .8, 3)); blot = ss(1.9, 2.8, t.fbm(.04, .07, 4)); x = .52 + .05 * a + .035 * fib + .05 * tn; col = ramp(x, [(0, '4c5a2c'), (.35, '6b7a3d'), (.6, '86914c'), (1, 'a9ad68')]); col = mix(col, rgb('b3a45c') * (.85 + .3 * x[..., None]), .55 * sun); col = mix(col, rgb('c5cbb0'), np.clip(.5 * dust, 0, 1)); col = mix(col, rgb('5a4c2c'), .4 * blot); col = mix(col, rgb('4d4526'), np.clip(.55 * np.exp(-((s * .5 - .0055) / .0022) ** 2), 0, 1) + 0 * a)
+    save('bamboo_culm', t, col.astype(F), (.0042 * ring + .00012 * fib + .0005 * a).astype(F), .40 + .05 * a + .3 * np.clip(dust, 0, 1) + .2 * blot, mean='7d7f52')
+
+
+def moss(n):
+    t = Tile(n, 1, 59); h = np.zeros((n, n), F); tn = np.zeros((n, n), F)
+    for c, w in ((7, 1.), (13, .8), (27, .5)):
+        for q in range(2): bd, I, A = t.cells(c, c, .95, du=t.noise(.05) * .10 / c, dv=t.noise(.05) * .10 / c); r = .62 / c * tone(t, I, c * c, .6, 1.15); d = np.hypot(A[..., 0], A[..., 1]) / r; b = w / c * .55 * np.sqrt(np.clip(1 - d * d, 0, 1)); tn = np.where(b > h, tone(t, I, c * c), tn); h = np.maximum(h, b)      # round cushions grown into each other
+    h = t.blur(h, .003); H, S, X = t.strands(15000, .009, .0020, 0, 1.6, .8, 2.2); st = tone(t, S, 15000); a = t.fbm(.35, None, 4); dry = ss(.7, 2., t.fbm(.18, None, 4)); hn = (h - h.mean()) / (h.std() + 1e-9); fz = t.noise(.0035); x = .45 + .10 * np.clip(hn, -2.2, 1.6) + .05 * tn + .10 * st + .04 * a + .03 * fz; col = ramp(x, [(0, '1a2213'), (.3, '32421f'), (.55, '53652d'), (.8, '78873e'), (1, 'a3a95c')]); col = mix(col, rgb('8a7a42'), .28 * dry)
+    save('moss', t, col, .8 * h.astype(F) + 1.0 * H + .0004 * fz, .96, mean='4b5433', ns=.6, radii=(.004, .015, .05))
 
 
 def fabric_red(n): fabric('fabric_red', n, 51, [(0, '5e120e'), (.4, '8e1e18'), (.65, 'aa271f'), (1, 'c8412f')], '9f251d')
@@ -299,8 +358,8 @@ def snow_cap(n):
 
 
 def ground_snow(n):
-    t = Tile(n, 6, 62); a, b, c = t.fbm(1.8, None, 3), t.fbm(.5, None, 3), t.noise(.022); w = t.fbm(1.6, .9, 3, .4); ph = (t.v * 3 + t.u) * 24 / 6 / 1 * .5 + 1.05 * w; f = ph % 1; rip = np.where(f < .7, ss(0, .7, f), 1 - ss(.7, 1, f)); amp = ss(-.5, 1.3, t.noise(1.3)); rip = t.blur(rip.astype(F), .02); sp = sparkle(t, .0022)      # soft lee side, short wind side
-    col = ramp(.54 + .12 * a + .06 * b + .09 * (rip - .5) * amp + .02 * c, [(0, 'd0dcea'), (.4, 'dfe8f1'), (.7, 'eaf0f7'), (1, 'f5f8fb')]); save('ground_snow', t, col, .020 * a + .007 * b + .012 * rip * amp + .0005 * c, .82 + .03 * b - .55 * sp, mean='e4ebf3', ns=.9, radii=(.03, .1, .25))
+    t = Tile(n, 6, 62); a, b, c = t.fbm(1.8, None, 3), t.fbm(.5, None, 3), t.noise(.022); w = t.fbm(1.6, .9, 3, .4); ph = (t.v * 3 + t.u) * 24 / 6 / 1 * .5 + 1.05 * w; f = ph % 1; rip = np.where(f < .7, ss(0, .7, f), 1 - ss(.7, 1, f)); amp = ss(-.5, 1.3, t.noise(1.3)); rip = t.blur(rip.astype(F), .02); ph2 = (t.v * 5 + t.u * 1) * 6 / 6 * 2 + .8 * t.fbm(.7, .5, 3, .4); f2 = ph2 % 1; r2 = t.blur(np.where(f2 < .72, ss(0, .72, f2), 1 - ss(.72, 1, f2)).astype(F), .012) * ss(-.2, 1.2, t.noise(.9)); crust = t.fbm(.12, None, 3) * ss(.2, 1.4, t.noise(.8)); sp = sparkle(t, .0022)      # soft lee side, short wind side
+    col = ramp(.54 + .12 * a + .06 * b + .09 * (rip - .5) * amp + .02 * c, [(0, 'd0dcea'), (.4, 'dfe8f1'), (.7, 'eaf0f7'), (1, 'f5f8fb')]); save('ground_snow', t, col, .020 * a + .007 * b + .016 * rip * amp + .006 * r2 + .0022 * crust + .0005 * c, .82 + .03 * b - .55 * sp, mean='e4ebf3', ns=.9, radii=(.03, .1, .25))
 
 
 def stones(t, count, lo, hi):
@@ -317,10 +376,9 @@ def earth(t, stops): a, b, c = t.fbm(.7, None, 5, .6), t.fbm(.09, None, 4, .6), 
 
 
 def ground_path(n):
-    t = Tile(n, 4, 63); col, h = earth(t, [(0, '2a2320'), (.4, '40362f'), (.65, '544840'), (1, '70635a')]); H, I = stones(t, 1500, .010, .055); tn = tone(t, I, 1500); g = t.noise(.008); st = I >= 0; col = mix(col, ramp(.5 + .3 * tn + .05 * g, [(0, '474b51'), (.5, '6b7077'), (1, '96999b')]), st.astype(F)); h = h + .75 * H
-    lv = t.fbm(.55, None, 5, .66); bd, J, A = t.cells(13, 10, .9, False, t.fbm(.3) * .03, t.fbm(.3) * .03); foot = t.blur((np.hypot(A[..., 0] / .07, A[..., 1] / .13) < 1).astype(F) * (tone(t, J, 130) > .1), .014)      # packed by feet
-    m = ss(-.10, .34, .40 + .34 * lv - .30 * foot - 9 * (H > .012) * np.maximum(H - .008, 0) + .06 * t.noise(.03)); pk = t.fbm(.16, None, 4); snow = ramp(.5 + .13 * pk + .09 * lv - .18 * foot, [(0, '98a4b3'), (.4, 'b3becc'), (.7, 'c9d3df'), (1, 'dde5ee')]); rim = m * (1 - m) * 4; col = mix(col * (1 - .25 * rim)[..., None], snow, m)
-    save('ground_path', t, col, h * (1 - .8 * m) + m * (.013 + .004 * pk) - .010 * foot, .92 - .16 * m - .10 * (1 - m) * ss(0, 1.5, lv * -1) - .3 * m * sparkle(t, .001), ns=.9, radii=(.008, .03, .1))
+    t = Tile(n, 4, 63); col, h = earth(t, [(0, '2b2826'), (.4, '3e3a37'), (.65, '514c48'), (1, '6d6761')]); H, I = stones(t, 1900, .009, .050); tn = tone(t, I, 1900); g = t.noise(.008); st = (I >= 0).astype(F); col = mix(col, ramp(.5 + .3 * tn + .05 * g, [(0, '4a4f55'), (.5, '6c7278'), (1, '949899')]), st); h = h + .8 * H      # frozen gravel; the snow on it is laid by the shader, by height
+    bd, J, A = t.cells(11, 8, .9, False, t.fbm(.3) * .03, t.fbm(.3) * .03); foot = t.blur((np.hypot(A[..., 0] / .06, A[..., 1] / .14) < 1).astype(F) * (tone(t, J, 90) > .1), .016); ice = ss(.9, 1.6, t.fbm(.4, None, 4)); col = mix(col * (1 - .10 * foot)[..., None], rgb('77828e'), .35 * ice * (1 - .7 * st))      # packed by feet, thin ice in the hollows
+    save('ground_path', t, col, h - .010 * foot, .92 - .50 * ice * (1 - st) - .10 * st, ns=.9, radii=(.008, .03, .1))
 
 
 def ground_dirt(n):
@@ -331,11 +389,34 @@ def ground_dirt(n):
 
 def bark_a(n):
     t = Tile(n, 2, 65); lean = t.noise(.5, .9) * .012; n1, n2, n3 = (t.warp(t.noise(*q), lean, 0) for q in ((.042, .62), (.020, .34), (.0075, .16))); fib = t.noise(.0035, .16); a = t.fbm(.25, .7, 3)      # long lens shaped strips of cedar bark between fissures
-    e, e2 = ss(.02, .34, np.abs(n1)), ss(.0, .30, np.abs(n2)); tn, tn2, curl = np.tanh(n1 * 1.3), np.tanh(n2), n3 * .5; x = .46 + .07 * tn + .08 * tn2 + .04 * a + .06 * fib + .05 * n3 + .13 * (e - .6); col = ramp(x, [(0, '221a16'), (.3, '3b2f28'), (.55, '544439'), (.8, '6f5c4e'), (1, '8d7a6a')]); col = mix(col, rgb('6b6d6c'), .20 * ss(.2, 1.9, a + .5 * fib)); col *= (.40 + .60 * e)[..., None] * (.72 + .28 * e2)[..., None]
-    save('bark_a', t, col, .013 * e + .0035 * e2 + .003 * curl * e + .0025 * tn2 + .0006 * fib, .92, mean='4b3e36', ns=.8)
+    e, e2 = ss(.02, .34, np.abs(n1)), ss(.0, .30, np.abs(n2)); tn, tn2, curl = np.tanh(n1 * 1.3), np.tanh(n2), n3 * .5; peel = ss(.9, 1.5, t.warp(t.noise(.03, .22), lean, 0)); mos = ss(1.0, 2.1, t.fbm(.2, .5, 4) + .5 * (1 - e)); x = .46 + .07 * tn + .08 * tn2 + .04 * a + .06 * fib + .05 * n3 + .13 * (e - .6) + .09 * peel; col = ramp(x, [(0, '221a16'), (.3, '3b2f28'), (.55, '544439'), (.8, '6f5c4e'), (1, '8d7a6a')]); col = mix(col, rgb('6b6d6c'), .26 * ss(.2, 1.9, a + .5 * fib)); col = mix(col, rgb('56604a'), .42 * mos); col *= (.40 + .60 * e)[..., None] * (.72 + .28 * e2)[..., None]
+    save('bark_a', t, col, .013 * e + .0035 * e2 + .003 * curl * e + .0025 * tn2 + .0006 * fib + .0018 * peel + .001 * mos, .92, mean='4b3e36', ns=.8)
 
 
-ALL = {f.__name__: (f, n) for f, n in ((wood_dark, 2048), (wood_red, 1024), (wood_light, 1024), (wood_floor, 1024), (plaster_white, 1024), (plaster_ochre, 1024), (tile_roof, 2048), (thatch, 1024), (shoji, 1024), (tatami, 1024), (stone_block, 1024), (stone_paving, 2048), (rock_a, 2048), (metal_dark, 1024), (metal_gold, 1024),
-                                       (fabric_red, 1024), (fabric_indigo, 1024), (fabric_kotatsu, 1024), (straw, 1024), (snow_cap, 1024), (bark_a, 1024), (ground_snow, 1024), (ground_path, 1024), (ground_dirt, 1024))}
+DETAIL = ('wood', 'stone', 'weave', 'plaster', 'rush', 'snow', 'skin', 'metal')      # one layer covers .30 m of wood, stone, plaster, rush, snow ; .12 m of cloth ; .06 m of skin
+
+
+def detail(n):
+    m = 512; out = []
+    def lay(h, tn, amp):
+        """h in units of the layer, normalised to a mean slope"""
+        h = h.astype(F); gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)), (np.roll(h, -1, 0) - np.roll(h, 1, 0)); k = amp / (np.sqrt((gx * gx + gy * gy).mean()) + 1e-9); gx, gy = gx * k, gy * k; l = 1 / np.sqrt(1 + gx * gx + gy * gy); tn = tn - tn.mean(); out.append(np.stack([-gx * l * .5 + .5, -gy * l * .5 + .5, np.clip(.5 + .16 * tn / (tn.std() + 1e-9), 0, 1)], -1))
+    t = Tile(m, 1, 70); a, b, c = t.noise(.9, .010), t.noise(.35, .022), checks(t, 26, .2, .9, .006); lay(.5 * a + .6 * b - 2.2 * c, .6 * a + .6 * b - 2.5 * c, .16)
+    a, b, c = t.noise(.012), t.noise(.035), np.clip(t.noise(.03) - 1.6, 0, 9); lay(.35 * a + .9 * b - 2.4 * c, .6 * a + .5 * b - 1.2 * c + .8 * np.clip(t.noise(.016) - 1.5, 0, 9), .20)
+    N = 64; x, y = t.u * N, t.v * N; i, j = np.floor(x).astype(int), np.floor(y).astype(int); ov = ((i + j) % 4) < 2; q = np.where(ov, np.sin(np.pi * (x % 1)), .85 * np.sin(np.pi * (y % 1))); sl = np.where(ov, t.r.normal(0, 1, N)[i % N], t.r.normal(0, 1, N)[j % N]); lay(q + .12 * sl + .15 * t.noise(.01), 1.2 * q + .25 * sl, .22)
+    a, b, c = t.noise(.014), t.noise(.05), np.clip(t.noise(.022) - 2.0, 0, 9); lay(.5 * a + .7 * b - 1.8 * c, .4 * a + .6 * b - 2. * c, .13)
+    H, I, X = t.strands(900, .8, .022, 0, .05, .04, 1.6); lay(t.blur(H, .002) * 60, tone(t, I, 900) + .5 * t.noise(.2, .004), .20)
+    a, b = t.fbm(.045, None, 3, .7), np.clip(t.noise(.02) - 1.2, 0, 9); lay(a + .9 * b, a * .5 + b, .15)
+    bd, I, A = t.cells(34, 34, .95); lay(np.minimum(bd * 30, .5) + .25 * t.noise(.03), np.minimum(bd * 30, .5), .12)
+    a, b = t.noise(.6, .006), checks(t, 30, .15, .8, .004); lay(.5 * a - 1.5 * b, a - b, .10)
+    with tempfile.TemporaryDirectory() as d: f = os.path.join(d, 'd.png'); png(f, np.concatenate([o[::1] for o in out[::-1]], 0)); subprocess.check_call([CWEBP, '-quiet', '-m', '4', '-q', '92', '-sharp_yuv', f, '-o', os.path.join(TEX, 'detail.webp')])
+
+
+ALL = {f.__name__: (f, n) for f, n in ((wood_dark, 2048), (wood_red, 2048), (wood_light, 2048), (wood_floor, 2048), (plaster_white, 1024), (plaster_ochre, 1024), (tile_roof, 2048), (thatch, 1024), (shoji, 1024), (tatami, 2048), (stone_block, 2048), (stone_paving, 2048), (rock_a, 2048), (metal_dark, 1024), (metal_gold, 1024),
+                                       (fabric_red, 1024), (fabric_indigo, 1024), (fabric_kotatsu, 1024), (straw, 1024), (snow_cap, 1024), (bark_a, 2048), (ground_snow, 1024), (ground_path, 1024), (ground_dirt, 1024), (stone_dressed, 1024), (cloth_canvas, 1024), (paper_washi, 1024), (ceramic_glaze, 1024), (bamboo_culm, 1024), (moss, 1024), (detail, 512))}
+# these sets now come from scans: blender/scans.py writes them (and calls the functions above for the layouts it keeps). They are refused here, unless TEX_OUT sends them to another folder.
+SCANNED = {'wood_dark', 'wood_red', 'wood_light', 'wood_floor', 'plaster_white', 'plaster_ochre', 'stone_dressed', 'stone_block', 'stone_paving', 'rock_a', 'tile_roof', 'thatch', 'straw', 'bark_a', 'tatami', 'shoji', 'cloth_canvas', 'snow_cap', 'ground_snow', 'ground_path', 'ground_dirt'}
 if __name__ == '__main__':
-    for k in ONLY or ALL: f, n = ALL[k]; t0 = time.time(); f(512 if FAST else n); print(f'[surfaces] {k} {time.time() - t0:.1f}s', flush=True)
+    for k in ONLY or ALL:
+        if k in SCANNED and not os.environ.get('TEX_OUT'): print(f'[surfaces] {k}: scanned set, left alone (blender/scans.py)'); continue
+        f, n = ALL[k]; t0 = time.time(); f(512 if FAST else n); print(f'[surfaces] {k} {time.time() - t0:.1f}s', flush=True)

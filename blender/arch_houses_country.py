@@ -1,10 +1,10 @@
-"""The country: minka_a (thatched farmhouse with an irori) and teahouse_a (engawa, curved eaves, the warm room of refs 12 and 13)."""
+"""The country shells (structure only, no movable furniture: see docs/INTERIORS.md): minka_a (thatched farmhouse with a smoke hole) and teahouse_a (engawa, curved eaves, alcove)."""
 import math
 import numpy as np
 from arch_houses_kit import *
 from arch_houses_roof import *
 from arch_houses_props import *
-from arch_houses_town import frame, ceiling, doorway, side_wall, low_table, railing, PL, PLIN, EARTH
+from arch_houses_detail import *
 
 KO = 'fabric_kotatsu'
 
@@ -53,24 +53,12 @@ def teahouse_a():
     if S.lod: return
     # ---- the warm room
     xi, y0, y1 = R - th, yf + th, yb - th; yt = -1.55; cbox(-R, R, yf, yb, .2, fl)
-    boards(-xi, xi, y0, yt, fl, tint=(1.6, 1.15, .85)); tatami(-xi, xi, yt, y1, fl + .006, heri='wood_dark', heri_tint=(.75, .45, .4)); flat('wood_dark', -xi, xi, y0, y1, ce, down=True, tint=(2.3, 1.9, 1.5)); cbox(-R, R, yf, yb, ce, ce + .15)
+    boards(-xi, xi, y0, yt, fl, tint=(1.25, 1.1, .95)); tatami(-xi, xi, yt, y1, fl + .006, heri='wood_dark', heri_tint=(.75, .45, .4)); flat('wood_dark', -xi, xi, y0, y1, ce, down=True, tint=(2.3, 1.9, 1.5)); cbox(-R, R, yf, yb, ce, ce + .15)
     for i in range(6): y = y0 + (y1 - y0) * (i + .5) / 6; box(-xi, xi, y - .025, y + .025, ce - .05, ce, tint=2.)
     for a, b, c, d in ((-xi, xi, y0, y0 + .09), (-xi, xi, y1 - .09, y1), (-xi, -xi + .09, y0, y1), (xi - .09, xi, y0, y1)): box(a, b, c, d, ce - .12, ce, tint=2.1)
-    kx, ky = .15, .45; z = kotatsu((kx, ky, fl), 8, 1.12); cup((kx + .2, ky - .2, z)); mandarins((kx - .12, ky + .05, z)); 
-    zabuton((kx - .25, ky + 1.45, fl), 14); zabuton((kx - 1.5, ky + .1, fl), 84); zabuton((kx + .1, ky - 1.45, fl), 2)
-    with at((1.93, y0 + .03, fl), 180): cabinet((0, -.42, 0), 0, 1.25, .4, .74); vase((.22, -.2, .74), .3, .1, seed=2, twigs=5); [box(-.45, -.2, -.3, -.12, .74 + .025 * i, .74 + .025 * (i + 1) - .002, PLAIN, ch=.003, tint=t) for i, t in enumerate(((.42, .5, .62), (.9, .85, .72), (.62, .3, .26)))]
-    andon((1.1, y0 + .42, fl), 6, .3, .68, i=1, power=1.1)
     # alcove (tokonoma) at the back left with scroll and arrangement, staggered shelves beside it
     box(-xi, -.75, y1 - .72, y1, fl - .05, fl + .14, FLOOR, ch=.012, tint=(1.5, .9, .65), col=True); flat('tatami', -xi + .02, -.78, y1 - .66, y1, fl + .142, tint=(1.2, 1.04, .9)); box(-.79, -.69, y1 - .72, y1 - .6, fl, ce, 'wood_dark', ch=.03, tint=2., col=True); box(-.77, -.71, y1 - .6, y1, fl, ce, PLAIN, ch=0, tint=WALL); box(-xi, -.7, y1 - .7, y1 - .6, fl + 2.2, fl + 2.36, tint=1.9); wall(-xi, -.7, fl + 2.36, ce, y1 - .68, .06, tint=WALL, tint_in=WALL, col=False); cbox(-xi, -.7, y1 - .72, y1 - .6, fl + 2.2, ce)
-    with at((0, y1, 0)): scroll((-1.75, 0, fl + 2.05), 0, .5, 1.5, 'sun', KO); vase((-1.2, -.34, fl + .14), .24, .07, (.3, .34, .4), 3, 9, (1.05, .98, .95)); bowl((-2.3, -.3, fl + .14), .09, (.3, .36, .42)); box(-2.45, -2.15, -.42, -.18, fl + .14, fl + .15, 'wood_dark', ch=0, tint=1.5)
-    with at((0, y1, 0)):
-        for a, b, zz in ((-.7, .35, .95), (.15, 1.15, 1.25)): box(a, b, -.36, 0, fl + zz, fl + zz + .03, FLOOR, ch=.006, tint=(1.6, 1., .72))
-        box(.17, .2, -.34, -.02, fl + .98, fl + 1.25, FLOOR, ch=.004, tint=(1.6, 1., .72)); cabinet((.22, -.4, fl), 0, 1.75, .38, .62, 3, .05); jar((-.42, -.18, fl + .98), .1, .19, (.42, .48, .42)); cup((-.1, -.16, fl + .98), saucer=False); cup((.03, -.2, fl + .98), (.8, .78, .7), saucer=False); bowl((.45, -.18, fl + 1.28), .075, (.75, .22, .16), 3); bottle((.7, -.18, fl + 1.28), .22); jar((.93, -.18, fl + 1.28), .09, .15, (.5, .32, .22)); tray((-.25, -.2, fl + .62), .4, .27); kettle((-.25, -.2, fl + .63), .09); cbox(-.7, 1.15, -.36, 0, fl + .95, fl + 1.28)
-        bowl((.35, -.2, fl + .62), .07, (.62, .66, .58)); lathe('tatami', [(.02, 0), (.022, .05), (.034, .1), (.001, .1)], (.55, -.2, fl + .62), n=10, tint=1.3)
-    with at((-xi, 0, 0), 90): desk((-1.05, -.32, fl), 0, .95, .42); zabuton((-1.05, -.85, fl), 0)
-    goban((2.1, 1.75, fl), 90); umbrella((-xi + .16, y0 + .12, fl), 160); sandals((.5, Vf + .75, fl), 6)
-    anchor('anchor_lamp_2', (0, .4, 3.0), radius=7, power=.7); chochin((0, .4, ce - .02), .19, .4, (1, .9, .7), text=False)
-    anchor('anchor_sit_1', (kx - .25, ky + 1.45, fl + .05), 0); anchor('anchor_sit_2', (1.3, Vf + .42, fl), 0); anchor('anchor_cat', (kx - .55, ky + .98, fl), 150); anchor('anchor_room', (0, (yf + yb) / 2, (fl + ce) / 2), half=(xi + .05, (y1 - y0) / 2 + .05, (ce - fl) / 2 + .05)); anchor('anchor_steam', (kx + .2, ky - .2, z + .1))
+    anchor('anchor_sit_9', (1.3, Vf + .42, fl), 0); anchor('anchor_room', (0, (yf + yb) / 2, (fl + ce) / 2), half=(xi + .1, (y1 - y0) / 2 + .1, (ce - fl) / 2 + .05))
 
 
 def finial(p):
@@ -114,24 +102,17 @@ def minka_a():
     deck(-W, xs - .1, yf - .82, yf + .02, fl, 'x', .17, .05, 1.3); cbox(-W, xs - .1, yf - .82, yf, -.3, fl); box(-W, xs - .1, yf - .8, yf - .7, fl - .2, fl - .05, tint=1.1); [box(x - .06, x + .06, yf - .81, yf - .69, -.4, fl - .05, tint=1.1) for x in (-4.3, -3., -1.5, 0., 1.35)]; drift(-W + .05, xs - .2, yf - .8, yf - .42, fl, .05, 1)
     for rz, k in ((90, 0), (-90, 1)):
         a, b = (yf, yb) if not k else (-yb, -yf)
-        with at((0, 0, 0), rz): win = (-.6, .8, 1.9, 2.75) if not k else (-1.4, .2, 1.6, 2.6); wall(a, b, dm, zt, -W, th, OC, OC, tint=OT, tint_in=OT, solid=[win]); planks(a, b, dm, 1.45, -W, .24, .03, battens=True); frame(a, b, dm, zt, -W, (a, b, a + 1.95, b - 1.95), (1.48, 3.3), th=th, w=.17, out=.045, tint=1.15); lattice(*win, -W + .0, rails=(.5,)); inwin(*win, -W + th, 2, 3); loaf([(a + .1, -W - .05, 1.55), (b - .1, -W - .05, 1.55)], .06, .06, seed=rz, over=.012)
+        with at((0, 0, 0), rz): win = (-.6, .8, 1.9, 2.75) if not k else (-.72, .72, 1.6, 2.6); wall(a, b, dm, zt, -W, th, OC, OC, tint=OT, tint_in=OT, solid=[win]); planks(a, b, dm, 1.45, -W, .24, .03, battens=True); frame(a, b, dm, zt, -W, (a, b, a + 1.95, b - 1.95), (1.48, 3.3), th=th, w=.17, out=.045, tint=1.15); lattice(*win, -W + .0, rails=(.5,)); inwin(*win, -W + th, 2, 3); loaf([(a + .1, -W - .05, 1.55), (b - .1, -W - .05, 1.55)], .06, .06, seed=rz, over=.012)
     with at((0, 0, 0), 180): wall(-W, W, dm, zt, -yb, th, OC, OC, tint=OT, tint_in=OT, holes=[(1., 2.8, fl, fl + 2.2)], solid=[(-3.6, -2.2, 1.7, 2.6)]); frame(-W, W, dm, zt, -yb, (-W, W, -1.55, .75), (2.84, 3.3), th=th, w=.17, out=.045, tint=1.15); planks(-4.23, .66, dm, 1.45, -yb, .24, .03, battens=True); planks(2.95, 4.23, dm, 1.45, -yb, .24, .03, battens=True); lattice(-3.6, -2.2, 1.7, 2.6, -yb); inwin(-3.6, -2.2, 1.7, 2.6, -yb + th, 2, 3); doorway(2, 1., fl, -yb, -1.72, th=th, lattice_=False); box(.9, 2.9, -yb - .5, -yb, fl - .2, fl - .02, tint=1.3, col=True)
     for x in (-4.3, -1.5, 1.42): box(x - .07, x + .07, yf - .8, yf - .66, fl, 3.0, tint=1.15, col=True)
     log((-W - .3, yf - .73, 3.02), (xs + .2, yf - .73, 3.02), .1, .02)
     thatch_roof((0, 0, 0), 0, W + 1.12, 4.05, 3.42, 4.35, 2.55, over=1.12, seed=21)
-    if not S.lod:   # life under the eaves
-        for i in range(7): hanging((-3.9 + .3 * i, yf - .73, 2.98), 'persimmon', .62, i)
-        for i in range(3): hanging((-.9 + .55 * i, yf - .73, 2.98), 'daikon', .66, i)
-        tub((3.95, yf - .4, 0), .25, .36, water=True); basket((-3.7, yf - .42, fl + .04), .2, .22, fill=(1.05, .48, .14)); basket((-3.2, yf - .4, fl), .17, .2); sandals((-1.7, yf - .5, fl + .035), 4)
-        with at((4.05, yf, 0), 0): tools((-.1, -.04, .02), 0, ('hoe',))
     chochin((1.62, yf - .5, 2.72), .16, .44, (1, .78, .5), anchor_i=1)
     if S.lod: return
     # ---- one big room: earth floor on the right, boards and mats round the hearth on the left
     xi, y0, y1 = W - th, yf + th, yb - th; cbox(-W, W, yf, yb, -.1, dm); cbox(-W, xs, yf, yb, 0, fl); cbox(xs, xs + .36, y0, y1, 0, .35)
     flat(PLAIN, xs, xi, y0, y1, dm, tint=EARTH); box(xs, xs + .36, y0, y1, .29, .35, FLOOR, tint=(1.45, 1.15, .92)); box(xs + .3, xs + .33, y0, y1, dm, .3, FLOOR, tint=.7); box(xs - .16, xs + .03, y0, y1, .3, fl + .004, 'wood_dark', tint=1.6)
-    hx, hy = -1.15, -.1; h = .62
-    for a, b, c, d in ((-xi, xs - .16, y0, hy - h), (-xi, xs - .16, hy + h, y1), (-xi, hx - h, hy - h, hy + h), (hx + h, xs - .16, hy - h, hy + h)): boards(a, b, c, d, fl, tint=(1.3, 1.05, .85))
-    irori((hx, hy, fl), 1.05, 1.05, ce + .5, 1); tatami(-xi, -2.35, y0 + .1, 2.6, fl + .035)
+    hx, hy = -1.15, -.1; boards(-xi, xs - .16, y0, y1, fl, tint=(.78, .76, .73))
     # bamboo ceiling with a smoke hole over the hearth, log beams
     for a, b, c, d in ((-xi, hx - .8, y0, y1), (hx + .8, xi, y0, y1), (hx - .8, hx + .8, y0, hy - .8), (hx - .8, hx + .8, hy + .8, y1)): flat('wood_dark', a, b, c, d, ce, down=True, tint=(1.1, .95, .8)); cbox(a, b, c, d, ce, ce + .12)
     for a, b, c, d in ((hx - .8, hx - .74, hy - .8, hy + .8), (hx + .74, hx + .8, hy - .8, hy + .8), (hx - .8, hx + .8, hy - .8, hy - .74), (hx - .8, hx + .8, hy + .74, hy + .8)): box(a, b, c, d, ce - .06, ce + .75, tint=.7, ch=0)
@@ -140,13 +121,5 @@ def minka_a():
     for x, r in ((-2.9, .13), (.05, .15), (2.75, .13)): log((x, y0, ce - .2), (x + .05, y1, ce - .2), r, .03, 1.25)
     log((-xi, hy + 1.05, ce - .3 + .02), (xi, hy + 1.05, ce - .3 + .02), .14, .04, 1.3); 
     box(xs - .13, xs + .07, hy + .95, hy + 1.15, dm, ce, tint=1.35, ch=.03, col=True)          # the great post
-    kamado((3.2, y1 - .5, dm), 0, 1.6, .74, .7); S.anchors.append(('anchor_smoke', [hx, hy, 7.4], 0., None, {}))
-    with at((xi, 0, 0), -90): shelf((.3, -.32, dm), 0, 1.3, .3, (.05, .6, 1.15), 1.7, seed=4); tools((1.6, 0, .1), 0, ('mino', 'hat', 'sickle')); tub((-.75, -.35, dm), .24, .36, lid=True)
-    [tub((xs + .62 + .0 * i, y1 - .35 - .62 * i, dm), .25, .5, lid=True, tint=(1.2, .9, .7)) for i in range(2)]; basket((2.2, .55, dm), .24, .3, fill=(1.02, .98, .85)); umbrella((4.0, y0 + .12, dm), 180); sandals((xs + .62, -.9, dm), 90)
-    with at((-xi, 0, 0), 90): tansu((-1.95, -.44, fl), 0, 1.0, .42, 1.1, tint=(1.1, .75, .58)); jar((-2.15, -.22, fl + 1.1), .11, .22, (.4, .46, .42)); bottle((-1.75, -.2, fl + 1.1), .24)
-    futon((-3.45, 1.45, fl + .035), 180, .95, 1.9)
-    with at((0, y1, 0)): scroll((-.32, 0, fl + 2.05), 0, .4, 1.3, 'bamboo'); nagamochi((.45, -.3, fl), 0, 1.0, .46, .48); basket((.3, -.3, fl + .48), .17, .18); 
-    zabuton((hx, hy + 1.05, fl), 0, .55, 'fabric_indigo', (1.7, 1.5, 1.4)); zabuton((hx + 1.05, hy, fl), 90, .55, 'fabric_indigo', (1.7, 1.5, 1.4)); zabuton((hx, hy - 1.05, fl), 0, .55, 'fabric_indigo', (1.7, 1.5, 1.4)); zenbu((hx + .98, hy + .85, fl), 40); andon((.95, y0 + .35, fl), 0, i=2)
-    for i, k in enumerate(('herbs', 'garlic', 'herbs', 'daikon', 'persimmon', 'herbs')): hanging((.7 + .52 * i, hy + 1.05, ce - .4), k, .5, 20 + i)
-    anchor('anchor_lamp_3', (3.0, -.6, 2.7), radius=7, power=.75); chochin((3.0, -.6, 3.2), .15, .38, (1, .8, .55), text=False, cord=.12); rod((3., -.6, 3.18), (3., -.6, ce), .006, n=4)
-    anchor('anchor_sit_1', (hx, hy + 1.05, fl + .05), 0); anchor('anchor_sit_2', (hx + 1.05, hy, fl + .05), -90); anchor('anchor_cat', (hx - .95, hy - .75, fl), -40); anchor('anchor_room', (0, 0, (dm + ce) / 2), half=(xi + .05, y1 + .05, (ce - dm) / 2 + .05))
+    anchor('anchor_smoke', (hx, hy, 7.4))
+    anchor('anchor_room', (0, 0, (dm + ce) / 2), half=(xi + .1, y1 + .1, (ce - dm) / 2 + .05))

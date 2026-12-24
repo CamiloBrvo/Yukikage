@@ -69,7 +69,10 @@ for n in SHOTS:
         for i in range(8):
             pose(clip, i / 8 if clip in ('idle', 'walk', 'jog', 'sprint', 'climb_up', 'sit') else i / 7); weapon(clip.startswith(DRAWN) or clip == 'block'); hp = arm.pose.bones['hips'].head; shoot(tmp, target=(hp.x * .7, hp.y * .7, .95 + (hp.z - .95) * .8 + .15 * clip.startswith(('climb', 'hang', 'attack', 'heavy'))), dist=4.1, az=(150 if clip.startswith(('climb', 'hang')) else 48), el=8, lens=50, size=(320, 420)); T.append(load(tmp))
         os.remove(tmp); save(np.concatenate([np.concatenate(T[:4], 1), np.concatenate(T[4:], 1)], 0), os.path.join(OUT, key + '.jpg')); continue
-    k = dict(CAM[key]); pose(k.pop('clip', 'idle'), k.pop('t', 0.)); weapon(k.pop('drawn', 0)); h = k.pop('hand', None)
+    if '@' in key:                                                               # free shot: clip@time@bone@azimuth@elevation@distance[@d = drawn]
+        q = key.split('@'); k = dict(clip=q[0], t=float(q[2 - 1]), hand=q[2], az=float(q[3]), el=float(q[4]), dist=float(q[5]), lens=60, size=(800, 800), drawn=len(q) > 6)
+    else: k = dict(CAM[key])
+    pose(k.pop('clip', 'idle'), k.pop('t', 0.)); weapon(k.pop('drawn', 0)); h = k.pop('hand', None)
     if h: b = arm.pose.bones[h]; k['target'] = tuple(b.tail)
     if k.pop('head', 0): b = arm.pose.bones['head']; k['target'] = tuple(b.matrix @ b.bone.matrix_local.inverted() @ Vector(k['target']))
     shoot(os.path.join(OUT, n + '.jpg'), **k)

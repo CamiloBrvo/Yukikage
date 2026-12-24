@@ -6,7 +6,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C
 from mathutils import Matrix, Vector
-OUT, COLS, *SPEC = sys.argv[sys.argv.index('--') + 1:]; S = int(os.environ.get('S', 640))
+OUT, COLS, *SPEC = sys.argv[sys.argv.index('--') + 1:]; S = int(os.environ.get('PX', 640))
 SH = {'front': (0, 4), 'q': (36, 7), 'ql': (-38, 7), 'back': (172, 12), 'backq': (140, 12), 'side': (90, 5), 'low': (30, -4), 'up': (30, 40), 'face': (0, 1), 'face3': (38, 3), 'face3l': (-38, 3), 'faces': (90, 2), 'faceb': (160, 15), 'torso': (20, 6), 'torsob': (195, 12), 'feet': (35, 14)}
 def load(p): im = bpy.data.images.load(p); w, h = im.size; a = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(a); bpy.data.images.remove(im); return a.reshape(h, w, 4)[::-1]
 def tint_all():
