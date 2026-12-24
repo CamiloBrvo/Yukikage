@@ -124,7 +124,7 @@ export class Play {
   // the lens during an act. this.lens: what has been turned so far (yaw, pitch), the tween under way, fwd = where "forward" points for an act that steers
   turn(L, yaw, pitch, time = .5) { Object.assign(L, { dy: yaw, dp: pitch, k: 0, last: 0, time }); L.cam = this.P.camYaw; return this.lens = L; }
   /** goes to a free side of the hero, `off` degrees from his back and a little higher, so that he and pt (what his hands do) are both in the picture. follow: the act steers, the lens goes round with him. The mouse takes it back at once, unlook() gives it back */
-  look(pt, { off = 60, follow = false } = {}) { const P = this.P, s = this.aside(typeof pt === 'function' ? pt() : pt, off), o = this.lens; return this.turn({ yaw: o?.yaw ?? 0, pitch: o?.pitch ?? 0, follow, fwd: P.yaw }, wrap(P.yaw + Math.PI + s.side - P.camYaw), s.pitch - P.camPitch); }
+  look(pt, { off = 52, follow = false } = {}) { const P = this.P, s = this.aside(typeof pt === 'function' ? pt() : pt, off), o = this.lens; return this.turn({ yaw: o?.yaw ?? 0, pitch: o?.pitch ?? 0, follow, fwd: o?.follow ? o.fwd : P.yaw, pt, off, hid: 0 }, wrap(P.yaw + Math.PI + s.side - P.camYaw), s.pitch - P.camPitch); }
   unlook(why = '') {
     const L = this.lens, P = this.P; if (!L || L.back) return; if (L.free || L.stay || /hurt|death|combat|title|alarm/.test(why)) { this.lens = null; return; }
     L.back = true; this.turn(L, L.follow ? wrap(P.yaw + Math.PI - P.camYaw) : -L.yaw, -L.pitch, .6);
@@ -136,6 +136,7 @@ export class Play {
     if (I.mx || I.my || Math.abs(wrap(P.camYaw - L.cam)) > .02 || P.lockTarget) { if (L.back || L.stay) { this.lens = null; return; } L.free = true; L.k = 1; }   // the hand on the mouse is right
     if (L.k < 1) { L.k = Math.min(1, L.k + dt / L.time); const e = L.k * L.k * (3 - 2 * L.k), d = e - L.last; L.last = e; if (L.back && steer) L.dy = 0; P.camYaw = wrap(P.camYaw + L.dy * d); P.camPitch += L.dp * d; L.yaw += L.dy * d; L.pitch += L.dp * d; } else if (L.back || L.stay) { this.lens = null; return; }
     if (L.follow && !L.free && !L.back && steer) { const d = wrap(P.yaw - L.fwd); if (Math.abs(d) < 1.9) { const r = clamp(d * .5, -.6, .6) * dt; L.fwd = wrap(L.fwd + r); P.camYaw = wrap(P.camYaw + r); } } L.cam = P.camYaw;
+    if (L.follow && !L.free && !L.back && L.k >= 1 && (L.see = (L.see ?? 0) - dt) < 0) { L.see = .25; const c = this.G.camera.position, v = L.pt().sub(c), l = v.length(); if (l > 1 && this.W.col.raycast(c, v.divideScalar(l), l - .6)) { if (++L.hid > 1) this.look(L.pt, { off: L.off, follow: true }); } else L.hid = 0; }   // something came between: the other side
   }
   /** the best side for look(): room for the lens, hero and point in the frame, his body and other people not in the way */
   aside(p, off) {
@@ -145,11 +146,21 @@ export class Play {
       for (const pitch of [.2, .32, .46, .62]) {
         const c = Math.cos(pitch), s = Math.sin(pitch), b = V(sin * c, s, cos * c), up = V(-sin * s, c, -cos * s), w = col.raycast(e, b, far + .2), d = Math.min(far, (w?.distance ?? 9) - .2), lens = e.clone().addScaledVector(b, d), frame = (v, mx, my) => { const q = v.clone().sub(lens), z = -q.dot(b); return z < .3 ? 2 : Math.max(0, Math.abs(q.dot(r)) / (z * ta) - mx) + Math.max(0, Math.abs(q.dot(up)) / (z * th) - my); };
         const dx = p.x - lens.x, dz = p.z - lens.z, l2 = dx * dx + dz * dz || 1, miss = q => { const k = ((q.x - lens.x) * dx + (q.z - lens.z) * dz) / l2; return k < .05 || k > 1 ? 1 : Math.hypot(lens.x + dx * k - q.x, lens.z + dz * k - q.z); }, v = p.clone().sub(lens), l = v.length();
-        let q = d * .8 - frame(p, .8, .7) * 3 - frame(chest, .85, .85) * 2 + Math.min(.45, miss(P.pos)) * 4 - Math.abs(deg - off) / 75 - Math.abs(pitch - .32) * .8 + (sg > 0 ? .2 : 0); if (l > .6 && col.raycast(lens, v.divideScalar(l), l - .5)) q -= 1.2; if (folk.some(n => miss(n.pos) < .42 || flat(n.pos, lens) < .5)) q -= 1; if (!best || q > best.q) best = { q, side, pitch };
+        let q = d * .8 - frame(p, .8, .5) * 3 - frame(chest, .85, .85) * 2 + Math.min(.45, miss(P.pos)) * 4 - Math.abs(deg - off) / 75 - Math.abs(pitch - .32) * .8 + (sg > 0 ? .2 : 0); if (l > .6 && col.raycast(lens, v.divideScalar(l), l - .5)) q -= 1.2; if (folk.some(n => miss(n.pos) < .42 || flat(n.pos, lens) < .5)) q -= 1; if (!best || q > best.q) best = { q, side, pitch };
       } } return best;
   }
   /** when a wall is close behind him, the lens turns in half a second to a side where it can see him */
   view() { const P = this.P, col = this.W.col, o = V(P.pos.x, P.pos.y + 1.5, P.pos.z), free = y => col.raycast(o, V(Math.sin(y), .1, Math.cos(y)), 3)?.distance ?? 3, y0 = P.camYaw; if (free(y0) > 1.9) return; let b = null; for (let i = 1; i < 14; i++) { const d = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .4, f = free(y0 + d) - Math.abs(d) * .25; if (!b || f > b[0]) b = [f, d]; } this.turn({ yaw: 0, pitch: 0, stay: true }, b[1], 0); }
+  /**
+   * Asks the nearest villager who has his hands free to come to `spot` { pos, yaw } (from: where he stops walking, the last step is a glide). The errand ends with free().
+   * Gives { n, here, step(dt) -> false when he has something else on his mind, free() } or null
+   */
+  call(spot, from = spot.pos, far = 22) {
+    const ok = n => n.pos && n.actor && n.detail && n.on !== false && !n.inside && !n.guard && !n.kid && n.age < 66 && !n.low && !n.asleep && !n.mood && !n.slide && !n.errand && n.mode !== 'rise' && !(n.talkT > 0) && !n.spot?.climb && !n.spot?.anchor && Math.abs(n.pos.y - spot.pos.y) < 2.5 && typeof n.fetch === 'function'; let n = null, bd = far; for (const q of this.G.life?.npcs ?? []) { if (!ok(q)) continue; const d = flat(q.pos, spot.pos); if (d < bd) { bd = d; n = q; } } if (!n) return null;
+    n.fetch(from); const halt = () => { n.keep(); n.w.stop(); n.route = []; }, c = { n, here: false, t: 0, k: 0, a: null, free: () => { if (c.gone) return; c.gone = true; if (n.errand && !n.mood) halt(); n.wait = .5; n.dressT = 0; }, step: dt => {
+      if (c.gone) return false; if (n.mood || n.talkT > 0 || !n.detail) { c.free(); return false; } c.t += dt; if (!c.a) { if (flat(n.pos, from) > .45 && n.errand) { if (c.t > 9) { c.free(); return false; } return true; } if (flat(n.pos, from) > 1) { c.free(); return false; } halt(); n.errand = true; c.a = n.pos.clone(); n.dress?.(null); n.props?.(null); n.actor.anim.play('idle', { fade: .25, loop: true }); }
+      n.wait = .5; n.dressT = 1; n.w.want = spot.yaw; c.k = Math.min(1, c.k + dt / .6); const e = sm(0, 1, c.k); n.pos.x = c.a.x + (spot.pos.x - c.a.x) * e; n.pos.z = c.a.z + (spot.pos.z - c.a.z) * e; c.here = c.k >= 1; return true; } }; return c;
+  }
   /** the end of scene() and ride(): on his feet at pos */
   upright(pos = null, yaw = null) { const P = this.P; P.endScript(); if (pos) P.pos.copy(pos); if (yaw !== null) P.yaw = yaw; P.vel.set(0, 0, 0); if (!P.dead) P.setState('ground'); }
   /** the sword and its sheath are laid aside */
@@ -233,7 +244,7 @@ export class Play {
   /** the hints of the first minutes (ui/hud.js, HINTS) wait while he is busy with something: their clock stands still, they come back on open ground */
   quiet() {
     const hud = this.G.ui?.hud; if (!hud?.hints || this.hud === hud) return; this.hud = hud; const hints = hud.hints.bind(hud);
-    hud.hints = (dt, P, busy) => { const on = !!(this.activity || this.hand || this.X.walk || this.X.shown || P.seat || P.inWater || P.script || P.action); if (on) hud.hintT -= dt; hints(dt, P, busy || on); };
+    hud.hints = (dt, P, busy) => { const on = !!(this.activity || this.hand || this.X.walk || this.X.shown || P.seat || P.inWater || P.script || P.action), t = hud.hintT; hints(dt, P, busy || on); if (on && hud.hintT > t && !hud.hint.classList.contains('done')) hud.hintT = t; };
   }
   /** the lamp map is one picture seen from above: the lamps of the other storeys would pull the light of a tower away from the floor he stands on. They go down while he is on this one */
   storeys(dt) {
