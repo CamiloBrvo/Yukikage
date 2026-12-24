@@ -192,7 +192,7 @@ export function create(G) {
   const W = G.world, safe = (n, f) => { try { return f(); } catch (e) { console.error(`[ambient ${n}]`, e); return null; } }, koi = safe('koi', () => new Koi(G)), birds = safe('birds', () => new Birds(G)), air = safe('air', () => new Air(G));
   const PINK = ['#c9425a', '#d8607a', '#b8334c', '#e08aa0'], PALE = ['#f0c4d0', '#f6dbe1', '#e9a9bc', '#f3cfd8'];
   const petals = [safe('plum', () => litter(G, /^plum/, petalShape(), { fall: 30, rest: 130, size: .026, colors: PINK, spread: 1.25, far: 44 })), safe('cherry', () => litter(G, /^(cherry|sakura)/, petalShape(), { fall: 44, rest: 150, size: .024, colors: PALE, spread: 1.35, far: 50 }))].filter(Boolean);
-  const leaves = [safe('maple', () => litter(G, /^(maple|momiji)/, mapleShape(), { fall: 14, rest: 110, size: .056, colors: ['#b42022', '#c92a22', '#8f1a20', '#d2491f', '#a3231d'], spread: 1.2 })), safe('ginkgo', () => litter(G, /^ginkgo/, fanShape(), { fall: 12, rest: 130, size: .040, colors: ['#d9a21c', '#e8b92e', '#c48a18', '#ecc650'], spread: 1.2 }))].filter(Boolean);
+  const leaves = [safe('ginkgo', () => litter(G, /^ginkgo/, fanShape(), { fall: 12, rest: 130, size: .040, colors: ['#d9a21c', '#e8b92e', '#c48a18', '#ecc650'], spread: 1.2 }))].filter(Boolean);
   const HEAD = V(), DIR = V(), TMP = V(), VEL = V(), FAST = V(); let breath = 1.5, pant = 0, next = 5, feel = 0; const G0 = (x, z) => W.height(x, z);
   // trees and bushes by cells of 8 m: what stands near a point
   const CELL = 8, grid = new Map(), kinds = o => { const c = CATALOG[o.name]; return !c ? 0 : c.file === 'trees' ? 1 : c.file === 'plants' && /^(bush|shrub_(bare|nandina)|berries|grass_(sasa|susuki|b)|fern|reeds_(a|cattail)|flower_hydrangea)/.test(o.name) ? 2 : 0; };
