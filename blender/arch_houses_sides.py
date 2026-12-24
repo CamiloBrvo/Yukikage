@@ -148,7 +148,7 @@ def pegs(x0, x1, z, y, things=('coil', 'sickle', 'hat')):
 # ------------------------------------------------------------------------------------------------ the wall
 def side(L, y, zf, zm, zt, th=.16, posts=(), seed=0, win=None, tones=(), runs=(), fresh=(), inn='plaster_white'):
     """long side: boards below, plaster bays above; same frame, window and collision as side_wall() of arch_houses_detail. tones: one tint per bay, from left to right"""
-    a = L / 2; wall(-a, a, zf, zt, y, th, out=None, inn=inn, tint_in=PLIN, solid=[win] if win else []); weathered(-a, a, zf, zm, y, seed=seed, fresh=fresh); frame(-a, a, zf, zt, y, posts, (zm + .02, zt - .13), th=th); loaf([(-a + .1, y - .045, zm + .068), (a - .1, y - .045, zm + .068)], .05, .05, seed=seed, over=.012); bays(posts, zm, zt, y, tones, runs, win)
+    a = L / 2; wall(-a, a, zf, zt, y, th, out=None, inn=inn, tint_in=PLIN, solid=[win] if win else []); weathered(-a, a, zf, zm, y, seed=seed, fresh=fresh); frame(-a, a, zf, zt, y, posts, (zm + .02, zt - .13), th=th); loaf([(-a + .1, y - .045, zm + .068), (a - .1, y - .045, zm + .068)], .05, .05, seed=seed, over=.012); bays(posts, zm, zt + .03, y, tones, runs, win)      # 3 cm up behind the boards of the next floor: no lamp light through the joint
     if win: lattice(*win, y + .02, rails=(.5,)); inwin(*win, y + th, 2, 2); mound(win[0], win[1], y - .05, y + .0, win[2] + .0, .03, over=0, n=4)
 
 

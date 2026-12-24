@@ -211,11 +211,12 @@ def persimmon_a(name):
             if lod == 0: s = R * .06; Z = A([q + UP * R * .8 + A([math.cos(a) * s, math.sin(a) * s, 0]) for a in (0, 2.1, 4.2)] + [q + UP * (R * .8 + .09)]); wood.add(Z, [(0, 1, 3), (1, 2, 3), (2, 0, 3)], np.zeros((4, 2)), unit(Z - q), A(tint) * .7, t.wind(Z) + .12)
     t.extra.append(fruits); return finish(name, t, budget=(13000, 2500), snow=(.08, .08), steps=((.32, .30, .36, .36), (1.0, .9, 1.2, 9)), voxel=.05, k=.04, amp=.02, root=.9, rw=1.15, rh=.034)
 
+UME = (1., .64, .72)          # kobai: the crimson plum, a red accent that must hold through snow and mist
 def plum_a(name):
     t = Tree(103, 'leaf_winter', 5, 2.6); r = t.rng; P = A([[-.3, 0, -.2], [-.3, 0, .3], [-.05, .05, .8], [.30, .02, 1.25], [.26, -.12, 1.8], [-.04, -.10, 2.25], [-.12, .06, 2.8], [.10, .10, 3.3]]); t.trunk = P; tint = (.50, .45, .46); t.branch(P, .23, .07, 0, snow=.8, lobes=4, flare=.5, knob=.10, tint=tint)
     for f, az, el, L in ((.36, .1, .5, 1.9), (.46, 1.7, .45, 1.8), (.54, -1.4, .5, 1.9), (.64, 3.2, .4, 2.0), (.76, 2.2, .7, 1.6), (.84, 4.6, .7, 1.6), (.96, .8, .9, 1.4)):
-        q, _ = at(P, f); rr = .23 * lerp(.52, .36, f); X = path(q, az, el, L, 9, r, -.2, .26, .4); t.branch(X, rr, .020, 1, parent_r=.15, tint=tint, knob=.09); sprays(t, X, ('plum0', 'plum1'), .95, (.55, .8, 1.), el=.1)
-        for Q, _ in ramify(t, X, rr, 2, 5, .8, .52, .35, .18, .3, tint=tint, up=.45): sprays(t, Q, ('plum0', 'plum1'), .86, (.25, .5, .75, 1.), el=-.05)
+        q, _ = at(P, f); rr = .23 * lerp(.52, .36, f); X = path(q, az, el, L, 9, r, -.2, .26, .4); t.branch(X, rr, .020, 1, parent_r=.15, tint=tint, knob=.09); sprays(t, X, ('plum0', 'plum1'), .95, (.55, .8, 1.), tint=UME, el=.1)
+        for Q, _ in ramify(t, X, rr, 2, 5, .8, .52, .35, .18, .3, tint=tint, up=.45): sprays(t, Q, ('plum0', 'plum1'), .86, (.25, .5, .75, 1.), tint=UME, el=-.05)
         for g in (.3, .6): c, d = at(X, g); abs(d[2]) < .62 and t.snow.lump(c + UP * (rr * .7 + .03), .20, .06 + rr, .06 + rr * .5, math.atan2(d[1], d[0]), math.asin(d[2]))
     return finish(name, t, budget=(11000, 2000), snow=(.10, .10), sides=((12, 8, 5, 3), (7, 4, 3, 0)), steps=((.20, .20, .26, .3), (.6, .6, .9, 9)), voxel=.045, k=.035, amp=.02, root=.85, rw=1.1, rh=.035)
 

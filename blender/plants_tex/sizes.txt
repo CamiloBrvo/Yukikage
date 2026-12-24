@@ -52,9 +52,9 @@ bush_row_a_lod2 258 3.52 1.32 1.01
 bush_pine_a 5072 2.99 0.91 2.39
 bush_pine_a_lod1 1216 2.94 0.98 2.35
 bush_pine_a_lod2 12 3.03 0.85 2.97
-grass_moss_a 5362 2.15 0.20 2.15
-grass_moss_a_lod1 860 2.17 0.20 2.19
-grass_moss_a_lod2 200 2.23 0.18 2.24
+grass_moss_a 2875 1.93 0.26 1.76
+grass_moss_a_lod1 457 1.92 0.22 1.78
+grass_moss_a_lod2 123 2.16 0.21 1.93
 fern_ivy_wall_a 6108 2.70 2.16 0.53
 fern_ivy_wall_a_lod1 1898 2.62 2.21 0.51
 fern_ivy_wall_a_lod2 2 2.83 2.05 0.02

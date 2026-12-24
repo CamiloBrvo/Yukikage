@@ -72,17 +72,17 @@ def dyke(lod, seed=5):
     """earth bund between two paddies: snow on its back, brown earth and dead grass on the lee side. Chains every 3 m"""
     rng = np.random.default_rng(seed); g = Mesh(); nx, ny = ((30, 12) if lod == 0 else (8, 5)); L = 3.16
     def prof(x, t, r):                               # t -1 .. 1 across; the ends are the same, so that pieces join
-        e = min(1, (L / 2 - abs(x)) * 2.4); wob = fn(x, t * .4, 2) * e; w = .50 + .05 * wob; hh = .34 + .05 * wob; y = t * w + .06 * fn(x * .7, 0, 4) * e; z = hh * (1 - abs(t) ** 2.4) ** .8 if abs(t) < 1 else 0; return y, z * r
+        e = min(1, (L / 2 - abs(x)) * 2.4); wob = fn(x, t * .4, 2) * e; w = .74 + .10 * wob; hh = .27 + .07 * wob + .025 * fn(x * 2.3, t * 2, 7) * e; y = t * w + .10 * fn(x * .7, 0, 4) * e; z = hh * (.5 + .5 * math.cos(PI * min(1, abs(t)))) ** (.75 if t > 0 else 1.0); return y, z * r
     def sheet(mat, t0, t1, r, off, col, edge=None):
         P, K = [], []
         for i in range(nx + 1):
             x = -L / 2 + L * i / nx; e = min(1, (L / 2 - abs(x)) * 2.4); hi = t1 + (edge(x) * e if edge else 0)
-            for j in range(ny + 1): t = t0 + (hi - t0) * j / ny; y, z = prof(x, t, r); lip = off * (1 if not edge or j < ny else -.6); P.append((x, y, z + lip - (.10 if abs(t) > .985 else 0))); K.append(np.array(col) * (.72 + .28 * min(1, z / .2)))
+            for j in range(ny + 1): t = t0 + (hi - t0) * j / ny; y, z = prof(x, t, r); lip = off * (1 if not edge or j < ny else -.6); P.append((x, y, z + lip - (.07 if abs(t) > .985 else 0))); K.append(np.array(col) * (.72 + .28 * min(1, z / .2)))
         F = [f for i in range(nx) for j in range(ny) for f in ((i * (ny + 1) + j, (i + 1) * (ny + 1) + j, i * (ny + 1) + j + 1), (i * (ny + 1) + j + 1, (i + 1) * (ny + 1) + j, (i + 1) * (ny + 1) + j + 1))]; g.add(mat, P, F, K)
-    sheet('moss', -.2, 1, 1, 0, (.80, .62, .46)); sheet('snow_cap', -1, .42, 1.04, .035, (.98, .99, 1), lambda x: .26 * fn(x * 1.3, 0, 9) + .1 * fn(x * 4, 1, 3))
+    sheet('moss', -.1, .8, 1, 0, (.86, .66, .50)); sheet('snow_cap', -1, .30, 1.04, .03, (.98, .99, 1), lambda x: .34 * fn(x * 1.3, 0, 9) + .14 * fn(x * 4, 1, 3))
     if lod == 0:
         for i in range(46):
-            x = rng.uniform(-1.5, 1.5); t = rng.uniform(.35, .95); y, z = prof(x, t, 1); c = STRAW[rng.integers(4)] * rng.uniform(.75, 1.05); a = rng.uniform(-1, 1); H = rng.uniform(.12, .34); d = np.array([math.sin(a) * .7, .55, .55]); b = np.array([x, y, z - .02])
+            x = rng.uniform(-1.5, 1.5); t = rng.uniform(.1, .75); y, z = prof(x, t, 1); c = STRAW[rng.integers(4)] * rng.uniform(.75, 1.05); a = rng.uniform(-1, 1); H = rng.uniform(.12, .34); d = np.array([math.sin(a) * .7, .55, .55]); b = np.array([x, y, z - .02])
             X = np.array([b, b + d * H * .55 + [0, 0, H * .28], b + d * H + [0, 0, -.02]]); w = np.array([.011, 0, 0]); g.add('straw', [X[0] - w, X[0] + w, X[1] - w * .8, X[1] + w * .8, X[2]], [(0, 1, 3), (0, 3, 2), (2, 3, 4)], [c * .5, c * .5, c * .9, c * .9, c])
     return g
 
@@ -121,22 +121,24 @@ def bough(lod, seed=3):
         for i in range(k): d = d + rng.normal(0, .16 if dep else .10, 3) * [1, 1, .6] + [0, 0, -.045 if dep == 0 else -.02]; d /= np.linalg.norm(d); X.append(X[-1] + d * L / k)
         X = np.array(X); R = r * (1 - .78 * np.linspace(0, 1, k + 1)); tube(g, 'bark_a', X, R, n if dep == 0 else max(3, n - 3), c)
         if R[0] > .018:                              # snow on its back
-            top = X + np.c_[np.zeros((k + 1, 2)), R * .75]; w = np.sin(np.linspace(.25, PI - .1, k + 1)); s = np.cross(np.gradient(X, axis=0), [0, 0, 1]); s /= np.linalg.norm(s, axis=1)[:, None]; hh = (.028 + R * .55) * w; P, m = [], 5
-            for i in range(k + 1): P += [top[i] + s[i] * R[i] * 1.12 * w[i] * math.cos(a) + np.array([0, 0, hh[i] * math.sin(a) - (R[i] * .35 if a in (0, PI) else 0)]) for a in np.linspace(0, PI, m)]
+            top = X + np.c_[np.zeros((k + 1, 2)), R * .75]; w = np.sin(np.linspace(.25, PI - .1, k + 1)); s = np.cross(np.gradient(X, axis=0), [0, 0, 1]); s /= np.linalg.norm(s, axis=1)[:, None]; hh = (.012 + R * .42) * w; P, m = [], 5
+            for i in range(k + 1): P += [top[i] + s[i] * R[i] * .86 * w[i] * math.cos(a) + np.array([0, 0, hh[i] * math.sin(a) - (R[i] * .35 if a in (0, PI) else 0)]) for a in np.linspace(0, PI, m)]
             g.add('snow_cap', P, [f for i in range(k) for q in range(m - 1) for f in ((i * m + q, i * m + q + 1, (i + 1) * m + q), (i * m + q + 1, (i + 1) * m + q + 1, (i + 1) * m + q))], (.98, .99, 1))
         if dep < (2 if lod == 0 else 1):
             for i in range(2, k, 1 if dep == 0 else 2):
                 if rng.random() < .85: sg = (-1) ** i; e = np.array([d[0], d[1], 0]) + np.array([-d[1], d[0], 0]) * sg * rng.uniform(.7, 1.3) + [0, 0, rng.uniform(.05, .55)]; limb(X[i], e, L * rng.uniform(.26, .44), R[i] * .55, dep + 1)
-    limb((-1.25, .1, .02), (1, -.1, .16), 2.5, .062, 0); dome(g, -.9, .08, .55, .30, .10, 9 if lod == 0 else 5, col=(.98, .99, 1), rng=rng); dome(g, .45, -.12, .60, .26, .07, 9 if lod == 0 else 5, col=(.98, .99, 1), rng=rng); return g
+    limb((-1.25, .1, .02), (1, -.1, .16), 2.5, .062, 0); dome(g, -1.12, .09, .42, .26, .085, 14 if lod == 0 else 6, ((.35, .88), (.7, .42), (1, -.05)), (.98, .99, 1), rng=rng); return g
+def box(name, w, h, d):
+    P = [(x * w / 2, y * d / 2, z) for x in (-1, 1) for y in (-1, 1) for z in (-.3, h)]; g = Mesh(); g.add('snow_cap', P, [(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6), (1, 5, 7), (1, 7, 3), (0, 2, 6), (0, 6, 4)], (1, 1, 1)); return g.obj(name, False)
 
 
 C.reset(); top = []
 for nme, f in (('stubble_a', lambda l: stubble(1, l, .05)), ('stubble_b', lambda l: stubble(8, l, .30)), ('dyke_a', dyke), ('tracks_hare_a', lambda l: tracks('hare', l)), ('tracks_fox_a', lambda l: tracks('fox', l)), ('tracks_deer_a', lambda l: tracks('deer', l)), ('bough_a', bough)):
     for l in range(3 if nme[:4] == 'stub' else 2): o = f(l).obj(nme + ('' if l == 0 else f'_lod{l}')); top.append(o); C.bake_ao([o], .5, 16, .6, .5) if nme in ('dyke_a', 'bough_a') and l == 0 else None
-C.export('ground', top)
+top.append(box('dyke_a_col', 3.1, .22, .9)); C.export('ground', top)
 if 'show' in sys.argv:
-    C.RENDERS = OUT; C.textured_preview(); lod0 = [o for o in top if '_lod' not in o.name]
-    for o in top: o.hide_render = '_lod' in o.name
+    C.RENDERS = OUT; C.textured_preview(); lod0 = [o for o in top if '_lod' not in o.name and '_col' not in o.name]
+    for o in top: o.hide_render = '_lod' in o.name or '_col' in o.name
     me = bpy.data.meshes.new('fl'); me.from_pydata([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [], [(0, 1, 2, 3)]); fl = bpy.data.objects.new('fl', me); me.materials.append(C.mat('snow_cap')); C.set_color(fl); C.box_uv(fl); bpy.context.scene.collection.objects.link(fl)
     for o, (x, y) in zip(lod0, ((-1.6, 1.6), (1.6, 1.6), (0, -.6), (-2.2, -2.2), (-1.2, -2.2), (-.2, -2.2), (1.9, -2.2))): o.location = (x, y, 0)
     C.preview('ground', (0, 0, 0), 9, 20, 28, (1280, 800), 50)
