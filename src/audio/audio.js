@@ -32,6 +32,7 @@ export function create(G) {
   on('enemy.alert', d => { music.prepare(); if (calm('alert', 6)) play('alert', { ui: true, gain: .8 }); if (d.enemy?.pos) play('grunt', { pos: d.enemy.pos, rate: .85, gain: 1.1, delay: .1 }); }); on('telegraph', d => { if (calm('tele', .5)) play('thumb', { pos: at(d), gain: d.heavy ? 1.2 : .8 }); }); on('enemy.broken', d => play('grunt', { pos: at(d), rate: .8, gain: 1.2 }));
   on('enemy.death', d => { const p = at(d); if (!d.silent) play('grunt', { pos: p, rate: .74, gain: 1.3 }); play('body_fall', { pos: p, delay: .75, gain: d.silent ? .6 : 1 }); }); on('combat', d => d.on ? music.engage() : music.disengage(!!P()?.dead)); on('death', () => { if (music.combat || music.fight) music.disengage(true); else music.stop(1.5); music.wait = 60; play('body_fall', { delay: .6 }); play('death', { ui: true, delay: .9, vary: 0 }); }); on('respawn', () => { music.wait = Math.min(music.wait, 14); });
 
+  on('tired', d => { if (d.on && calm('tired', 2)) for (let i = 0; i < 3; i++) play('flute_breath', { gain: 1.1 - i * .2, rate: .72, delay: i * .75 }); });
   // ---- things
   on('door', ({ door }) => { const p = door?.center; play('door_slide', { pos: p, ref: 3 }); play('door_knock', { pos: p, ref: 3, delay: .56 }); }); on('lamp', d => { if (d.lamp && calm('lamp', .04)) play(d.on ? 'lamp_on' : 'lamp_off', { pos: d.lamp.pos }); });
   on('bell', d => { const p = d.pos ?? ear, near = G.world?.objects.reduce((b, o) => { if (!/belltower|hall_|shrine|offering|wall_gate/.test(o.name)) return b; const q = o.pos.distanceTo(p); return q < b.q ? { q, o } : b; }, { q: 14 }); if (near?.o && !/belltower/.test(near.o.name)) play('suzu', { pos: p }); else play('bonsho', { pos: p, gain: .5 + .6 * (d.power ?? 1), vary: 0 }); });
@@ -51,7 +52,7 @@ export function create(G) {
   }
 
   const api = {
-    play: (name, o) => (M.bank ? M.play(name, o) : null), music, ambience: amb, mixer: M, unlock: () => M.unlock(),
+    has: name => !!M.meta?.sfx?.[name], play: (name, o) => (M.bank ? M.play(name, o) : null), music, ambience: amb, mixer: M, unlock: () => M.unlock(),
     update(dt) {
       if (!M.ctx || M.ctx.state !== 'running' || !M.meta || !G.world || G.state === 'loading') return; const p = P(), cam = G.camera, inPlay = G.state === 'play' || G.state === 'pause' || G.state === 'dead', room = inPlay ? p?.room ?? null : null;
       if (inPlay && p?.pos) ear.set(p.pos.x, p.pos.y + 1.6, p.pos.z); else ear.copy(cam.position); const doors = room?.obj?.doors ?? []; let gap = 0; for (const d of doors) gap = Math.max(gap, d.open); M.listen({ x: ear.x, y: ear.y, z: ear.z }, cam.matrixWorld.elements, room, room ? Math.round((1 - .62 * gap) * 20) / 20 : 0);
