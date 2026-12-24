@@ -41,11 +41,19 @@ G.frame = dt => {
 };
 const loop = t => { requestAnimationFrame(loop); const raw = Math.min(.25, (t - last) / 1000 || .016); last = t; G.fps += (1 / raw - G.fps) * .05; if (!G.manual) G.frame(Math.min(raw, .05)); };
 
+/** prepares the shaders of the scene in parallel while the opening picture stays alive; without this the first frame blocks the page. ?warm=0 leaves it out */
+async function warm() {
+  if (params.get('warm') === '0') return; const rt = G.render?.post?.rtS ?? null;
+  try { G.camera.updateMatrixWorld(); renderer.setRenderTarget(rt); const done = renderer.compileAsync(G.scene, G.camera); renderer.setRenderTarget(null); const tex = new Set(), add = v => { if (v?.isTexture && !v.isRenderTargetTexture && v.image) tex.add(v); };
+    G.scene.traverse(o => { for (const m of o.material ? [o.material].flat() : []) { for (const k in m) add(m[k]); for (const k in m.uniforms ?? {}) add(m.uniforms[k]?.value); } });
+    let t = performance.now(); for (const v of tex) { renderer.initTexture(v); if (performance.now() - t > 10) { await new Promise(r => setTimeout(r)); t = performance.now(); } }   // a few textures at a time
+    await Promise.race([done, new Promise(r => setTimeout(r, 20000))]); } catch (e) { renderer.setRenderTarget(null); console.warn('[warm]', e); }
+}
 (async () => {
   try {
     resize(); await make(...SYSTEMS[0]); await make(...SYSTEMS[1]);
     const progress = k => G.events.emit('progress', { k }); progress(.02);
-    G.world = await loadWorld(G, k => progress(k * .85)); for (const s of SYSTEMS.slice(2)) await make(...s); progress(.98); resize();
+    G.world = await loadWorld(G, k => progress(k * .85)); for (const s of SYSTEMS.slice(2)) await make(...s); progress(.98); resize(); await warm();
     G.input.onUnlock = () => { if (G.state === 'play' && !test) G.pause(); };
     requestAnimationFrame(loop); await new Promise(r => setTimeout(r, 60)); progress(1); G.ready = true; G.setState('title'); G.events.emit('ready');
     if (params.has('play')) G.start();
