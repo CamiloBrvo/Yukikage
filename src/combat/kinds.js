@@ -25,11 +25,11 @@ export const BLOWS = {
  * weak: the hero's stance that troubles this one (posture and damage x 1.35) ; open: how badly a heavy or low blow surprises his guard
  */
 export const ROLES = {
-  sword: { weak: 'mid', health: 1.4, more: 'back', breaker: [[['shove', 'cut'], 2], [['red'], 1.5], [['low', 'over'], 1]], plans: [[['cut'], 3], [['over'], 1.4], [['cut', 'back'], 2], [['cut', 'back', 'flat'], .9], [['point'], .9], [['shove', 'cut'], .5], [['red'], .45]] },
+  sword: { weak: 'mid', health: 1.6, more: 'back', breaker: [[['shove', 'cut'], 2], [['red'], 1.5], [['low', 'over'], 1]], plans: [[['cut'], 3], [['over'], 1.4], [['cut', 'back'], 2], [['cut', 'back', 'flat'], .9], [['point'], .9], [['shove', 'cut'], .5], [['red'], .45]] },
   spear: { title: 'Lancier', weapon: 'spear', from: .85, idle: 'sp_idle', weak: 'low', health: 1.4, more: 'thrust', breaker: [[['shove', 'thrust'], 2], [['sweep', 'thrust'], 1.4]], guard: .12, slip: .3, ring: 4.1, gap: [1.3, 2.6], run: 3.4, tempo: .95, plans: [[['thrust'], 3], [['thrust', 'thrust'], 1.4], [['sweep'], 1]], close: [[['sweep'], 2], [['shove'], 2]] },
   club: { title: 'Brute à la massue', weapon: 'club', from: .3, pad: .1, idle: 'club_idle', weak: 'high', health: 1.75, guard: 0, slip: 0, ring: 2.8, gap: [1.7, 3], run: 2.7, walk: 1, tough: 1.8, tempo: .94, dmg: [20, 34], armor: true, plans: [[['smash'], 3], [['shove', 'smash'], 1.2], [['grab'], .5]] },
   bow: { title: 'Archer', weapon: 'bow', idle: 'bow_idle', weak: 'mid', health: .85, guard: 0, slip: .55, ring: 12, gap: [1.7, 3.2], run: 4, tough: .7, dmg: [15, 22], plans: [[['shove'], 1]] },
-  knife: { title: 'Lame vive', weapon: 'knife', from: .05, pair: true, weak: 'mid', health: 1.4, more: 'stab3', breaker: [[['shove', 'stab'], 2], [['low', 'stab2', 'stab3'], 1.4]], guard: .14, slip: .56, ring: 3.3, gap: [.9, 2], tempo: 1, plans: [[['stab', 'stab2'], 2.4], [['stab', 'stab2', 'stab3'], 1.6], [['low'], 1], [['low', 'stab2'], .8], [['shove', 'stab'], .5]] },
+  knife: { title: 'Lame vive', weapon: 'knife', from: .05, pair: true, weak: 'mid', health: 1.55, more: 'stab3', breaker: [[['shove', 'stab'], 2], [['low', 'stab2', 'stab3'], 1.4]], guard: .14, slip: .56, ring: 3.3, gap: [.9, 2], tempo: 1, plans: [[['stab', 'stab2'], 2.4], [['stab', 'stab2', 'stab3'], 1.6], [['low'], 1], [['low', 'stab2'], .8], [['shove', 'stab'], .5]] },
   chief: { weak: 'high', more: 'back', breaker: [[['red'], 1.5], [['grab'], 1], [['shove', 'over'], 1]], plans: [[['cut', 'back'], 2], [['over'], 1.6], [['cut', 'back', 'flat'], 1.1], [['red'], 1], [['grab'], .7], [['point'], .7]], phase2: [[['cut', 'back', 'red'], 1.6], [['flat', 'back', 'point'], 1.6], [['leap'], 1.4], [['red'], 1], [['shove', 'over'], 1], [['grab'], .6]] },
 };
 

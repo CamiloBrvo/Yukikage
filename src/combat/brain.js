@@ -25,10 +25,10 @@ export class Brain {
   /** answers at once after a guard or a beating, when the fight manager allows it */
   riposte() { const P = this.C.P; if (this.dead || this.broken > 0 || !this.armed || !this.aware || this.role === 'bow' || flatDist(this.pos, P.pos) > 3.2 || !this.C.request(this, true)) return false; this.token = 1.5; this.plan = this.k.close ? choose(this.k.close).slice() : [this.role === 'knife' ? 'stab' : this.role === 'club' ? 'shove' : this.k.tough > 1.5 && Math.random() < .35 ? 'over' : 'cut']; this.hitsTaken = 0; this.strike(.16); return true; }
   /** the blow that is not stopped by a light cut: he has decided to go through */
-  answer() { if (!this.riposte()) return false; if (this.act?.strike) { this.act.armor = this.act.answer = true; if (this.k.more && !this.plan.length) this.plan = [this.k.more]; } return true; }
-  /** two cuts in the same rhythm are enough: he covers himself, slips away, or strikes through the third */
+  answer() { if (!this.riposte()) return false; if (this.act?.strike) { this.act.armor = this.act.answer = true; if (this.k.more && this.k.tough < 1.5 && !this.plan.length) this.plan = [this.k.more]; } return true; }
+  /** two cuts in the same rhythm are enough: he finds his balance again, then covers himself, slips away, or strikes through the third */
   breakOut() {
-    if (this.dead || !this.aware || !this.armed || this.broken > 0 || this.open > 0 || this.down > 0) return; const k = this.k, g = k.guard * .7, s = this.perched ? 0 : k.slip * .7, r = Math.random() * (g + s + .7); this.hitsTaken = 0; if (r < s) return this.slip(); if (r >= g + s && this.answer()) return; if (g > 0) { this.setBlock(true); this.blockT = rand(.6, 1); } else this.slip();
+    if (this.dead || !this.aware || !this.armed || this.broken > 0 || this.open > 0 || this.down > 0) return; this.posture = Math.max(0, this.posture - .3); const k = this.k, g = k.guard * .7, s = this.perched ? 0 : k.slip * .7, r = Math.random() * (g + s + .7); this.hitsTaken = 0; if (r < s) return this.slip(); if (r >= g + s && this.answer()) return; if (g > 0) { this.setBlock(true); this.blockT = rand(.6, 1); } else this.slip();
   }
   slip() { this.C.release(this); const side = Math.random() < .4, n = side ? pick(this.anim, Math.random() < .5 ? 'side_l' : 'side_r', 'dodge_b') : 'dodge_b'; this.do(n, { speed: 1.05, fade: .07, move: n === 'dodge_b' ? -2 : kk => [-.35 * kk, -rootAt(this.anim, n, kk * timing(this.anim, n)[0], 4)] }); this.cd = Math.min(this.cd, rand(.2, .7)); }
 

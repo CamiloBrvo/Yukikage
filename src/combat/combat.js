@@ -5,7 +5,7 @@
 //  C.enemies           living bandits: { pos (feet), yaw, health, maxHealth, posture 0..1 (1 = broken, open to an execution), broken (seconds left), alert 0..1 (1 = has seen the player), aware, state, name, kind (body), role, far (metres), height, yielded }
 //  C.all               the same with the dead ones ({ dead: true })
 //  C.hint              what the attack button would do right now, or null: { type 'assassinate' | 'execute' | 'drop' | 'lock', target, text }. Also sent as prompt{ text, key: 'attack', source: 'combat' }, then prompt null
-//  C.blocking          the player holds his guard          C.dummies  [{ pos, wobble }]          C.stance 'mid' | 'high' | 'low'          C.heroPosture 0..1 (1 = his guard gives way)          C.spent  out of breath: he cannot strike before a fifth of the bar is back (event tired{on})
+//  C.blocking          the player holds his guard          C.dummies  [{ pos, wobble }]          C.stance 'mid' | 'high' | 'low'          C.heroPosture 0..1 (1 = his guard gives way)          C.spent  out of breath: he cannot strike before a quarter of the bar is back (event tired{on})
 //  C.spawn(spec)       -> Promise<Enemy>: one more fighter { kind: 'bandit_a', role: 'spear', x, z, r?, group? } ; C.remove(enemy) takes him away. For a training hall: enemy.spot(true) starts the fight, enemy.reset() puts him back
 //  C.reset()           everybody alive again at home (new game)          C.noise(pos, metres) bandits hear it          C.level  the numbers of G.settings.difficulty ('calme' | 'normal' | 'rude')
 //  C.wake()            leaves the 'dead' state at once (the interface does it through P.respawn(); otherwise after 14 s)       C.safe = { pos, yaw } where the player wakes up: the last lamp he lit, else the spawn
@@ -100,7 +100,7 @@ class Combat {
   /** a foot or a hand of a bandit */
   strikeBody(e, hot) {
     const P = this.P, d = flatDist(e.pos, P.pos); if (P.dead || d > (hot.body === 'grab' ? 1.15 : 1.45) || Math.abs(wrap(yawTo(e.pos, P.pos) - e.yaw)) > .75 || Math.abs(e.pos.y - P.pos.y) > .9) return; hot.done = true; if (P.invulnerable || P.invT > 0) { this.hero?.evaded(e); return; } const f = fwd(e.yaw), c = V(P.pos.x, P.pos.y + 1, P.pos.z).addScaledVector(f, -.25), H = this.hero;
-    if (hot.body === 'kick' && H?.guard && Math.abs(wrap(yawTo(P.pos, e.pos) - P.yaw)) < 1.35) { H.strain(.34); P.useStamina?.(.25); P.push?.addScaledVector(f, 4); this.emit('block', { pos: c, who: P, heavy: true }); this.stop(.05); this.shake(.1); if (H.posture < 1 && P.stamina > .02) return; H.posture = .35; H.setGuard(false); hot = { ...hot, dmg: hot.dmg * .7 }; }
+    if (hot.body === 'kick' && H?.guard && Math.abs(wrap(yawTo(P.pos, e.pos) - P.yaw)) < 1.35) { H.strain(.45); P.useStamina?.(.25); P.push?.addScaledVector(f, 4); this.emit('block', { pos: c, who: P, heavy: true }); this.stop(.05); this.shake(.1); if (H.posture < 1 && P.stamina > .02) return; H.posture = .35; H.setGuard(false); hot = { ...hot, dmg: hot.dmg * .7 }; }
     if (!P.hurt(hot.dmg * this.level.hurt * rand(.9, 1.1), e.pos, { type: hot.body })) return; P.push?.addScaledVector(f, hot.body === 'grab' ? 5.5 : 4); if (hot.body === 'grab') P.stamina = Math.max(0, P.stamina - .3); this.emit('hit', { pos: c, surface: 'straw', heavy: true, target: P, who: e }); this.fx.snow(c, 4, .15); this.stop(.07); this.shake(.12); this.grantT = this.time + .5; H?.struck(f, hot);
   }
   /** an arrow reaches the hero: 'back' (sent back), 'off' (turned aside), true (it struck) or false (it went by) */
