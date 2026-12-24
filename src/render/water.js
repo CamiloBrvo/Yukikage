@@ -4,12 +4,13 @@
 import * as THREE from 'three';
 import { U, NOISE, ATMO, LAMPS, AREA } from './materials.js';
 import { waveMap, pebbleMap, obstacleMap, buildShore, buildMist } from './shore.js';
+import { RIPPLES } from './rain.js';
 const RINGS = 14, CELL = 4;
 
 const FRAG = /* glsl */`
 varying vec3 P; uniform mat4 uMirM, uVPm, uInvVP; uniform vec4 uMirR, uObsR; uniform float uTime, uSnow, uSnowing, uWind, uFS, uFN, uPlanar, uNight, uHas; uniform vec2 uWindDir, uCNF; uniform vec3 uSunCol, uSky, uDeep, uVP; uniform int uRN;
 uniform sampler2D tField, tMir, tSky, tOcc, tWave, tPeb, tObs, tCol, tDep, tMirS; uniform vec4 uRing[${RINGS}];
-${NOISE}${ATMO}${LAMPS}
+${NOISE}${ATMO}${LAMPS}${RIPPLES} uniform float uRain;
 float bedAt(vec2 q){ return texture2D(tField, (q/uFS+.5)*(uFN-1.)/uFN+.5/uFN).r; }
 vec2 mirUV(vec3 R, float d){ vec4 m = uMirM*vec4(P+R*d,1.); return m.xy/max(m.w,.02); }
 vec3 mirrorAt(vec2 uv, float lod){ uv = uMirR.zw-abs(uMirR.zw-uv); uv = clamp(uMirR.xy+abs(uv-uMirR.xy), uMirR.xy, uMirR.zw); vec3 c = lod < 1.95 ? texture2D(tMir,uv).rgb : vec3(0.); if (lod > .05) c = mix(c, texture2D(tMirS,uv).rgb, min(lod*.5,1.)); return min(c, vec3(9.)); }
@@ -26,6 +27,7 @@ void main(){
   vec2 g1 = g; float ob = 1.; vec2 ou = (q-uObsR.xy)*uObsR.z; if (D < 45.) { ob = texture2D(tObs,ou).r; if (ob < .98) { float e = .24*uObsR.z; vec2 od = vec2(texture2D(tObs,ou+vec2(e,0.)).r-texture2D(tObs,ou-vec2(e,0.)).r, texture2D(tObs,ou+vec2(0.,e)).r-texture2D(tObs,ou-vec2(0.,e)).r); float m = ob*1.5; g += od/max(length(od),.02)*sin(m*25.-uTime*2.3+vnoise(q*.8)*5.)*exp(-m*3.2)*smoothstep(1.4,.8,m)*.055*(.35+.65*breeze)*smoothstep(45.,18.,D); } }
   for (int i=0;i<uRN;i++){ vec4 r = uRing[i]; float s = uTime-r.z; if (s < 0. || s > 4.) continue; vec2 d = q-r.xy; float l = length(d), w = l-s*.95; if (abs(w) > 1.3) continue; g += d/max(l,.05)*sin(w*15.)*exp(-w*w*5.)*r.w*pow(1.-s/4.,1.5)*.115*smoothstep(0.,.35,s+.15); }
   if (uSnowing > .03 && D < 26.) for (int k=0;k<2;k++){ vec2 p = q*(2.3+float(k)*1.1)+float(k)*7.3, i = floor(p), f = fract(p)-.5; float r = h21(i+float(k)*3.), s = fract(uTime*(.35+r*.3)+r*9.); vec2 d = f-(vec2(h21(i+3.1),h21(i+8.7))-.5)*.5; float l = length(d); g += d/max(l,.01)*sin((l-s*.42)*46.)*smoothstep(.09,0.,abs(l-s*.42))*(1.-s)*.10*uSnowing*smoothstep(26.,10.,D)*step(r,.35+.5*uSnowing); }
+  if (uRain > .02) { float rk = smoothstep(34.,10.,D); if (rk > 0.) g += rainRipples(q*.62,uTime,uRain)*.85*rk; va += uRain*(1.0e-4+6.5e-4*(1.-rk)); }
   float shal = smoothstep(.0,.5,dep); g *= mix(.35,1.,shal); gl0 += g-g1*mix(.35,1.,shal);
 
   // ---- ice: a sheet at the shore, cracked farther out, then loose plates
@@ -100,7 +102,7 @@ export class Water {
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { let lo = 1e9; for (let b = 0; b <= CELL; b++) for (let a = 0; a <= CELL; a++) lo = Math.min(lo, F[((j * CELL + b) * n + i * CELL + a) * 4]); if (lo > y) continue; const a = at(i, j), b = at(i + 1, j), d = at(i, j + 1), e = at(i + 1, j + 1); idx.push(a, d, b, b, d, e); const x = i * CELL * c - S / 2, z = j * CELL * c - S / 2; cells.push([x, z]); box.expandByPoint(P0.set(x, y - .2, z)); box.expandByPoint(P0.set(x + CELL * c, y + .2, z + CELL * c)); }
     if (!cells.length) box.set(new THREE.Vector3(-1, y - .2, -1), new THREE.Vector3(1, y + .2, 1)); this.cs = CELL * c; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
     this.rings = Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, -99, 0)); this.ri = 0; this.cam = new THREE.PerspectiveCamera(); this.cam.layers.set(0); this.cam.layers.enable(3); this.M = new THREE.Matrix4(); this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.crop = new THREE.Matrix4(); this.odd = 0; this.win = null; this.k = .42;
-    this.rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); this.rs = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }); this.copy = null; const ob = obstacleMap(W, box), share = Object.fromEntries(['uTime', 'uFogCol', 'uFogHi', 'uFogSun', 'uFogP', 'uSunDir', 'uSunCol', 'uSky', 'uSnow', 'uSnowing', 'uWind', 'uWindDir', 'uDeep', 'uNight', 'tSky', 'tOcc', 'uAreaC', 'tLA', 'tLB', 'uLampK', 'uFlick'].map(k => [k, U[k]]));
+    this.rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); this.rs = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }); this.copy = null; const ob = obstacleMap(W, box), share = Object.fromEntries(['uTime', 'uFogCol', 'uFogHi', 'uFogSun', 'uFogP', 'uSunDir', 'uSunCol', 'uSky', 'uSnow', 'uSnowing', 'uRain', 'uWind', 'uWindDir', 'uDeep', 'uNight', 'tSky', 'tOcc', 'uAreaC', 'tLA', 'tLB', 'uLampK', 'uFlick'].map(k => [k, U[k]]));
     const depth = this.depth = { tDep: { value: null }, uVP: { value: new THREE.Vector3(1, 1, 0) }, uCNF: { value: new THREE.Vector2(.1, 1000) } }, u = this.u = { ...share, ...depth, uVP: { value: new THREE.Vector3(1, 1, .001) }, tCol: { value: null }, tField: { value: ft }, uFS: { value: S }, uFN: { value: n }, tMir: { value: this.rt.texture }, tMirS: { value: this.rs.texture }, uMirM: { value: this.M }, uMirR: { value: new THREE.Vector4(0, 0, 1, 1) }, uPlanar: { value: 1 }, uHas: { value: 1 }, uRing: { value: this.rings }, uRN: { value: 0 }, tWave: { value: waveMap() }, tPeb: { value: pebbleMap() }, tObs: { value: ob.map }, uObsR: { value: ob.rect }, uVPm: { value: new THREE.Matrix4() }, uInvVP: { value: new THREE.Matrix4() } };
     const mat = new THREE.ShaderMaterial({ transparent: true, uniforms: u, vertexShader: 'varying vec3 P; void main(){ P = (modelMatrix*vec4(position,1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(P,1.); }', fragmentShader: FRAG });
     this.mesh = new THREE.Mesh(geo, mat); this.mesh.name = 'water'; this.mesh.position.y = y; this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; G.scene.add(this.mesh); this.mesh.onBeforeRender = (_, __, cam) => this.grab(cam);

@@ -2,12 +2,13 @@
 // Snow dusting, sky shelter, rooms, lamp field, wind, underwater tint, fog, dithered LOD fade: everything a surface needs to know about the world is here.
 import * as THREE from 'three';
 
+import { GUST, RIPPLES } from './rain.js';                 // rain.js imports nothing of the game: no circle
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C3 = (r, g, b) => new THREE.Color().setRGB(r, g, b), v = value => ({ value });
 /** uniforms shared by every material, written by the render system */
 export const U = {
   uTime: v(0), uPlayer: v(V3(0, -99, 0)), uSunDir: v(V3(.4, .7, .3)), uWind: v(1), uWindDir: v(new THREE.Vector2(.8, .6)), uSnow: v(.5), uSnowing: v(0), uBody: v(0), uNight: v(0), uWet: v(.5),
   uSunCol: v(C3(1, 1, 1)), uSky: v(C3(.5, .6, .8)), uGnd: v(C3(.3, .35, .4)), uFogCol: v(C3(.6, .7, .8)), uFogHi: v(C3(.5, .6, .8)), uFogSun: v(C3(0, 0, 0)), uFogP: v(new THREE.Vector4(.002, .001, 16, .96)), uRoomAmb: v(C3(.3, .2, .12)),
-  uLampK: v(new THREE.Vector2(1, 1)), uFlick: v(1), uFocus: v(new THREE.Vector4(0, 0, 0, 0)), uWater: v(0), uDeep: v(C3(.02, .05, .09)), uMirror: v(0), uDim: v(0), tDet: v(null), tGround: v(null), uGroundN: v(new THREE.Vector2(2, 640)), uAreaC: v(new THREE.Vector2(0, 0)),
+  uLampK: v(new THREE.Vector2(1, 1)), uFlick: v(1), uRain: v(0), uRainWet: v(0), uPud: v(0), uBodyWet: v(0), uSteps: v(Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -99, 0))), uFocus: v(new THREE.Vector4(0, 0, 0, 0)), uWater: v(0), uDeep: v(C3(.02, .05, .09)), uMirror: v(0), uDim: v(0), tDet: v(null), tGround: v(null), uGroundN: v(new THREE.Vector2(2, 640)), uAreaC: v(new THREE.Vector2(0, 0)),
   tLA: v(null), tLB: v(null), tRoom: v(null), tOcc: v(null), tSky: v(null), tTrail: v(null), uTrail: v(new THREE.Vector4(0, 0, 1 / 72, 0)),
 };
 export const AREA = 448;                      // metres covered by the top-down maps (lamps, rooms, shelter), centred on U.uAreaC, which follows the hero (window.js)
@@ -73,7 +74,8 @@ vec3 lampAt(vec3 P, float room, out vec3 L, out float near){ L = vec3(0.,1.,0.);
 const FRAG = /* glsl */`
 uniform float uTime, uWind, uSnow, uSnowing, uBody, uNight, uWet, uWater, uMirror; uniform vec3 uPlayer, uSunCol, uSky, uGnd, uRoomAmb, uDeep; uniform vec4 uFocus;
 uniform sampler2D tRoom, tOcc, tSky, tGround; uniform vec2 uGroundN; uniform highp sampler2DArray tDet; uniform float uRough, uMet, uDim; uniform vec3 uDet; uniform vec4 uFoot; varying vec3 vWPos, vWN; varying float vFade; varying float vRnd;
-${NOISE}${ATMO}${LAMPS}
+${NOISE}${ATMO}${LAMPS}${RIPPLES}
+uniform float uRain, uRainWet, uPud, uBodyWet; uniform vec4 uSteps[4]; float gPud = 0.;
 float gWrap = 0., gRough = .85, gSpec = .04, gSnow = 0., gBack = 0., gSun = 1., gRoom = 0., gVis = 1., gH = .5, gWet = 0.; vec3 gT = vec3(0.,1.,0.);
 /** height of the ground, signed distance to the middle of the street (m), weight of that, path */
 vec4 groundAt(vec2 p){ vec2 u = clamp(p/uGroundN.y+.5,0.,1.); return texture2D(tGround,(u*(uGroundN.x-1.)+.5)/uGroundN.x); }
@@ -88,7 +90,7 @@ vec3 fine(vec3 P, vec3 N, vec2 uv, vec2 d){ vec3 px = dFdx(P), py = dFdy(P); vec
 `;
 const WIND = /* glsl */`
 uniform float uTime, uWind; uniform vec2 uWindDir; uniform vec3 uPlayer;
-vec3 windOffset(vec3 w, float k){ float g = .25+.95*vnoise(w.xz*.05 - uTime*uWindDir*.42), a = uTime*1.25 + w.x*.21 + w.z*.17;
+${GUST}vec3 windOffset(vec3 w, float k){ float g = .26+1.30*gustAt(w.xz, uWindDir, uTime), a = uTime*1.25 + w.x*.21 + w.z*.17;
   vec3 o = vec3(uWindDir.x,0.,uWindDir.y)*(g*.22*uWind) + vec3(sin(a)+.4*sin(a*2.3+w.y), .22*sin(a*1.7+w.x), cos(a*.83)+.4*sin(a*2.9+w.y*1.3))*.07*g*(.35+uWind);
   o += vec3(sin(uTime*5.3+w.x*9.+w.y*7.), sin(uTime*6.1+w.z*8.), cos(uTime*4.7+w.z*9.))*.010*g*uWind; vec3 d = w-uPlayer; d.y -= .5; float r = length(d); o += d/max(r,.1)*.3*smoothstep(1.1,.2,r); return o*k; }
 `;
@@ -194,7 +196,8 @@ function patch(mat, o) {
         ${actor || leaf ? 'float ed = 0.;' : 'vec3 fn = fwidth(gN); float ln = length(fn), ed = max(smoothstep(12.,40.,ln/(length(fwidth(vWPos))+1e-5)), smoothstep(.10,.45,ln));                 // rounded edges stay bare: no white pixel lines'}
         float sw = smoothstep(.0,.34, gN.y*.92+wN.y*.12+n*.40+(.5-gH)*.42-1.14+am*${leaf ? '.80' : '.72'})*sh.x*(1.-gRoom)*smoothstep(0.,.15,am)*${dust.toFixed(2)}*(1.-ed);
         ${F ? `if (hg < .8 && hg > -.6) { float top = (.05+.30*vnoise(vWPos.xz*1.3+5.)*vnoise(vWPos.xz*.37))*(.35+.9*uSnow)*(1.-gd.w*.75), dr = smoothstep(top+.022, top-.012, hg+(n-.5)*.16+(gH-.5)*.05)*smoothstep(.35,.8,sh.x)*(1.-gRoom)*step(.01,top); sw = max(sw, dr); sN = normalize(mix(sN, normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz), dr*.65)); }                 // snow blown against the foot of things` : ''}
-        diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_C}*(.90+.16*n), sw); normal = normalize(mix(normal,sN,sw*.80)); wN = (vec4(normal,0.)*viewMatrix).xyz; gSnow = sw; gRough = mix(gRough,.9,sw); gSpec = mix(gSpec,.04,sw); gWrap = mix(gWrap,.32,sw); gBack *= 1.-sw; }` : ''}`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_C}*(.90+.16*n), sw); normal = normalize(mix(normal,sN,sw*.80)); wN = (vec4(normal,0.)*viewMatrix).xyz; gSnow = sw; gRough = mix(gRough,.9,sw); gSpec = mix(gSpec,.04,sw); gWrap = mix(gWrap,.32,sw); gBack *= 1.-sw; }` : ''}
+      ${terrain || glow || snow ? '' : /* glsl */`{ float rw = ${actor ? 'uBodyWet' : 'uRainWet*smoothstep(.12,.8,sh.x)*(1.-gRoom)'}*(1.-gSnow); if (rw > .01) { float up = saturate(gN.y), rn = smoothstep(.35,.65,vnoise(vec2((vWPos.x+vWPos.z)*7.,vWPos.y*.6)))*(1.-up); diffuseColor.rgb *= 1.-rw*(${leaf ? '.16' : actor ? '.30' : '.36'}+.10*rn); gRough = mix(gRough, ${actor ? 'max(.40,gRough*.72)' : 'max(.09,gRough*mix(.62-.18*rn,.30,up))'}, rw*${leaf ? '.6' : '1.'}); } }                 // rain: soaked, with darker runs down the walls`}`);
     swap('#include <lights_fragment_end>', AMBIENT(snow || terrain ? `reflectedLight.directSpecular += gSnow*(sparkle(vWPos,lN,V,uSunDir)*(reflectedLight.directDiffuse*9.+uSky*.12)+(dot(lamp,lamp) > .002 ? sparkle(vWPos+3.7,lN,V,Lp)*lamp*1.6 : vec3(0.)));${terrain ? STREAK : ''}` : ''));
     const em = glow ? /* glsl */`{ vec3 l0; float n0, n1; lampAt(vWPos,0.,l0,n0); lampAt(vWPos,1.,l0,n1); float on = smoothstep(.55,.85,max(n0,n1)); float fk = ${glow === 2 ? 'uFlick*(.85+.3*vnoise(vWPos.xz*9.+vec2(0.,uTime*3.)+vWPos.y*5.))' : '1.'}; vec3 V = normalize(cameraPosition-vWPos); float fc = .55+.45*abs(dot(normalize(wN),V)), dk = max(max(uNight,uDim),gRoom*.8); ${glow === 2 ? '' : `vec3 pc = diffuseColor.rgb;\n#ifdef USE_MAP\npc *= washi(vMapUv,texture2D(map,vMapUv).g)/vec3(.811,.737,.590);\n#endif\noutgoingLight = mix(outgoingLight*${glow === 1 ? 'vec3(.80,2.35,9.4)' : 'vec3(1.)'}, outgoingLight*.35, on*dk); on *= smoothstep(.02,.55,dk); pc *= mix(vec3(1.,.80,.62), vec3(1.), fc);`}
         outgoingLight = ${glow === 2 ? 'outgoingLight*.35 + diffuseColor.rgb*6.5*fk*mix(.42,1.,uNight)*on*fc' : 'outgoingLight + pc*1.85*mix(.45,1.,dk)*on*fc'}; }`
@@ -247,7 +250,8 @@ const TERRAIN = /* glsl */`
 vec2 q = vWPos.xz; float dc = length(vWPos-cameraPosition), big = vnoise(q*.055)*.6+vnoise(q*.17+9.)*.4, mid = vnoise(q*.9)*.6+vnoise(q*2.7)*.4, slope = 1.-gN.y;
 vec2 gx = dFdx(q), gy = dFdy(q); vec3 px = dFdx(vWPos), py = dFdy(vWPos);
 #define TG(T,p,s,l) textureGrad(T, vec3((p)*(s),l), gx*(s), gy*(s))
-float pM = smoothstep(.22,.55, vColor.r+(mid-.5)*.22), pv = smoothstep(.84,.95, vColor.r+(mid-.5)*.10), deep = vColor.g, wood = vColor.b, rM = smoothstep(.30,.50, slope+(big-.5)*.16);
+float vr = vColor.r; if (dc < 70.) vr = mix(groundAt(q+(vec2(vnoise(q*.62+3.),vnoise(q.yx*.62+17.))-.5)*1.7+(vec2(vnoise(q*2.3+41.),vnoise(q.yx*2.3+29.))-.5)*.55).w, vr, smoothstep(45.,70.,dc));
+float pM = smoothstep(.22,.55, vr+(mid-.5)*.22), pv = smoothstep(.84,.95, vr+(mid-.5)*.10), deep = vColor.g, wood = vColor.b, rM = smoothstep(.30,.50, slope+(big-.5)*.16);
 if (dc < 45.) { vec2 wo = vec2(vnoise(q*1.7+3.)-.5, vnoise(q*1.7+21.)-.5)*1.3; vec2 a1 = shelter(vWPos+vec3(wo.x,.35,wo.y)), a2 = shelter(vWPos+vec3(-wo.y*.8,.35,wo.x*.8)); sh.x = sh.x*.25+a1.x*.4+a2.x*.35; }      // ragged edge of the dry strip under the eaves
 vec4 gd = groundAt(q); float st = abs(gd.y), sw = gd.z*smoothstep(4.6,3.6,st), jt = (mid-.5)*.9+(big-.5)*.8, trod = sw*smoothstep(3.1,1.7,st+jt), track = trod*exp(-pow((st-.74+(big-.5)*.12)/.17,2.));           // the street: trodden middle, two cart tracks
 float edge = smoothstep(uWater-.02,uWater+.30,vWPos.y+(mid-.5)*.14), cov = .92+.35*deep-.22*wood*mid, bh = .5;                    // how much snow lies here, 0..1 ; relief of what is under it
@@ -261,18 +265,26 @@ if (pv > 0.) { vec4 c = TG(tGC,q,.3333,4.), n = TG(tGN,q,.3333,4.); float k = sm
 if (rM > 0.) { vec3 bw = pow(abs(gN), vec3(5.)); bw /= bw.x+bw.y+bw.z; float k = .13; vec3 p3 = vWPos*k, dx = px*k, dy = py*k; vec4 c = textureGrad(tGC,vec3(p3.zy,3.),dx.zy,dy.zy)*bw.x+textureGrad(tGC,vec3(p3.xz,3.),dx.xz,dy.xz)*bw.y+textureGrad(tGC,vec3(p3.xy,3.),dx.xy,dy.xy)*bw.z, n = textureGrad(tGN,vec3(p3.zy,3.),dx.zy,dy.zy)*bw.x+textureGrad(tGN,vec3(p3.xz,3.),dx.xz,dy.xz)*bw.y+textureGrad(tGN,vec3(p3.xy,3.),dx.xy,dy.xy)*bw.z;
   float k3 = .031; vec3 c3 = textureGrad(tGC,vec3(p3.zy*k3/k+.31,3.),dx.zy*k3/k,dy.zy*k3/k).rgb*(bw.x+bw.y*.5)+textureGrad(tGC,vec3(p3.xy*k3/k+.17,3.),dx.xy*k3/k,dy.xy*k3/k).rgb*(bw.z+bw.y*.5); c.rgb = mix(c.rgb, c.rgb*c3*7.5, .55);                                       // the same rock four times larger breaks the repeat
   base = mix(base,c.rgb*(.75+.5*big),rM); bh = mix(bh,c.a,rM); bN = mix(bN,n.xyw,rM); bR = mix(bR,n.z,rM); cov -= smoothstep(.26,.62,slope+(c.g-.12)*.8+(n.w-.6)*.10)*1.1*(1.-.25*uSnow); }
-cov = cov*mix(.42,1.,sh.x)+lee*.42; float sM = smoothstep(-.09,.13, (cov-.5)*1.35+(.5-bh)*mix(.42,.62,pv)+(mid-.5)*mix(.30,.20,pv))*edge, thin = 1.-smoothstep(.42,.86,cov); float wet = max((1.-edge)*.8, max(pv*(.25+.75*uWet)*(.55+.45*max(trod,1.-gd.z)), pM*uWet*.35)*(1.-sM*.6));
-float slush = sM*thin*max(trod,pC*.35)*smoothstep(.1,.5,uWet+.3);                                                                                                            // snow kneaded with water where people walk
+cov = cov*mix(.42,1.,sh.x)+lee*.42; float sM = smoothstep(-.09-.06*uRainWet*(1.-.85*pv),.13+.06*uRainWet*(1.-.85*pv), (cov-.5)*1.35+(.5-bh)*mix(.42,.62,pv)*(1.-uRainWet*mix(.45,.12,pv))+(mid-.5)*mix(.30,.20,pv)+(vnoise(q*.8+53.)-.5)*uRainWet*mix(.50,.12,pv))*edge, thin = 1.-smoothstep(.42,.86,cov); float wet = max((1.-edge)*.8, max(pv*(.25+.75*uWet)*(.55+.45*max(trod,1.-gd.z)), pM*uWet*.35)*(1.-sM*.6));
+float slush = sM*thin*max(trod,pC*.35)*smoothstep(.1,.5,uWet+.3); slush = max(slush, uRainWet*sh.x*sM*smoothstep(1.,.45,sM)*mix(.34,.45,pv));                                                                                                           // snow kneaded with water where people walk
 // pressed snow: footprints and trails
 vec3 tr = vec3(0.); float pr = 0.; { vec2 td = abs(q-uTrail.xy)*uTrail.z*2.; float in1 = (1.-smoothstep(.85,.98,max(td.x,td.y)))*smoothstep(34.,22.,dc); if (in1 > 0.) { vec2 tu = q*uTrail.z; float e = uTrail.w; vec2 c = texture2D(tTrail,tu).rg; float l = dot(texture2D(tTrail,tu-vec2(e,0.)).rg,vec2(-1.,.55)), r = dot(texture2D(tTrail,tu+vec2(e,0.)).rg,vec2(-1.,.55)), d = dot(texture2D(tTrail,tu-vec2(0.,e)).rg,vec2(-1.,.55)), u = dot(texture2D(tTrail,tu+vec2(0.,e)).rg,vec2(-1.,.55)); pr = c.r*in1; tr = vec3(l-r,0.,d-u)*1.5*in1; } }
 sM *= 1.-pr*pM*.6; vec3 snA = mix(snC.rgb, snC2.rgb, .5); snA = ${SNOW_C}*(.55+.45*snA/vec3(.77,.83,.90))*(.93+.12*big); snA *= mix(vec3(1.), vec3(.66,.74,.86), pr*.8); snA = mix(snA, snA*vec3(.80,.82,.84), wood*.45*mid); snA *= mix(vec3(1.), vec3(.80,.86,.94), (1.-smoothstep(.0,.5,sM))*.8);      // thin edge: the ground shines through, blue
 snA = mix(snA, vec3(.30,.335,.385)*(.75+.5*mid), slush*.72);
+if (dc < 70. && max(pM,pv) > .05) { float lev = .05+.54*uPud*(1.-.5*uPud), low = (big-.5)*.50+(vnoise(q*.43+31.)-.5)*.50+(vnoise(q*1.9+5.)-.5)*.12-track*.20, hol = mix(bh,.5,max(smoothstep(12.,45.,dc)*.7,(1.-pv)*.75))*mix(.30,.44,pv)+low+.24;      // puddles: hol = height of the ground in the small, lev = how high the water stands; sheets of water may cover whole flagstones (chosen by the user on 24 December: do not dry them)
+  gPud = smoothstep(.06,-.03,hol-lev)*smoothstep(.94,.985,gN.y)*max(pM,pv)*edge*smoothstep(.15,.8,sh.x)*(1.-rM)*(1.-sM*(.92-.40*uPud)); sM *= 1.-gPud; slush *= 1.-gPud; wet = max(wet,gPud); }
+wet = max(wet, uRainWet*sh.x*max(pM,.5)*(1.-sM)*.9);
 base *= mix(1.,.56,wet); diffuseColor.rgb = mix(base*(.85+.3*big), snA, sM);
 vec2 nxy = mix((bN.xy*2.-1.)*mix(.95,.50,wet), (snN.xy*2.-1.)*mix(.85,.45,slush), sM), un = vec2(0.); if (dc < 60. && sM > 0.) un = vec2(vnoise(q*.75+.6)-vnoise(q*.75-.6), vnoise(q.yx*.75+5.6)-vnoise(q.yx*.75+4.4))*.13*sM*smoothstep(60.,20.,dc);
 if (dc < 11.) { float k = smoothstep(11.,3.,dc); vec3 d = mix(TG(tDet,q,3.1,1.).rgb, TG(tDet,q,2.6,5.).rgb, sM)*2.-1.; nxy += d.xy*k*mix(.75*(1.-wet*.88),.55,sM); diffuseColor.rgb *= 1.+d.b*k*mix(.26,.07,sM); bR = clamp(bR-d.b*k*.14,.05,1.); }
 { float lip = sM*(1.-sM)*4.*smoothstep(26.,8.,dc)*(1.-slush); vec2 gs = vec2(dFdx(sM),dFdy(sM)); vec3 e = cross(py,gN)*gs.x+cross(gN,px)*gs.y; float el = length(e); if (el > 1e-9) wN = normalize(gN+vec3(nxy.x+un.x,0.,-nxy.y+un.y)+tr*sM-e/el*lip*.34*sign(dot(cross(px,py),gN))); else wN = normalize(gN+vec3(nxy.x+un.x,0.,-nxy.y+un.y)+tr*sM); }      // the snow ends in a small rounded lip
 normal = normalize((viewMatrix*vec4(wN,0.)).xyz);
 gAO = mix(bN.z*.5+.5, 1.-pr*.22, sM); gSnow = sM*(1.-slush*.75); gRough = mix(mix(bR,.13+.30*bR,wet), mix(.92,.34,slush), sM); gWrap = .32*gSnow; gSpec = mix(.04,.06,max(wet,slush)); gWet = max(wet*(1.-sM), slush*.55);
+if (gPud > .01) { vec2 rp = uRain > .02 && dc < 26. ? rainRipples(q,uTime,uRain)*.22*smoothstep(26.,8.,dc) : vec2(0.); rp += (vec2(vnoise(q*9.+uTime*.7),vnoise(q.yx*9.-uTime*.6))-.5)*.014*uWind;
+  for (int i = 0; i < 4; i++) { vec4 r = uSteps[i]; float s = uTime-r.z; if (s < 0. || s > 1.6) continue; vec2 d = q-r.xy; float l = length(d), w = l-.05-s*.62; rp += d/max(l,.03)*sin(w*34.)*exp(-w*w*70.)*r.w*pow(1.-s/1.6,2.)*.34; }
+  vec3 pN = normalize(vec3(-rp.x,1.,-rp.y)), rV = reflect(normalize(vWPos-cameraPosition),pN); rV.y = max(rV.y,.02); float hid = 0., t = .8; vec3 Qh = vWPos; for (int i = 0; i < 6; i++) { vec3 Q = vWPos+rV*t; float k = smoothstep(0.,.7,texture2D(tOcc,Q.xz/${AREA}.+.5).r-Q.y); if (k > hid) { if (hid < .5) Qh = Q-rV*t*.22; hid = k; } t *= 1.85; }
+  if (hid > .05) { vec3 l0; float n0; reflectedLight.indirectSpecular += lampAt(Qh,0.,l0,n0)*vec3(.9,.8,.75)*(.02+.98*pow(1.-saturate(rV.y),5.))*.020*hid*gPud; }                 // the fronts of the houses, as their lamps light them
+  wN = normalize(mix(wN,pN,gPud)); normal = normalize((viewMatrix*vec4(wN,0.)).xyz); gRough = mix(gRough,.05+.16*uRain*smoothstep(8.,30.,dc),gPud); gSpec = mix(gSpec,.045,gPud); gAO = mix(gAO,1.,gPud); gVis = mix(gVis,1.-.32*hid,gPud); gWet = mix(gWet,.5,gPud); diffuseColor.rgb *= mix(1.,1.05,gPud); }
 `;
 
 // ---- public API -----------------------------------------------------------------------------------------------------------------------------
