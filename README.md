@@ -16,14 +16,15 @@ Promène-toi dans le village, grimpe sur les toits, pousse la porte des maisons,
 
 ## Le jeu
 
-- **Une vallée à explorer** : village et sa grande rue, lac et pavillon, pagode, jardin des carpes, forêt de cèdres, bambouseraie, sentier des torii et camp de bandits
+- **Une grande vallée à explorer**, d'environ un kilomètre de côté : village et sa grande rue, lac et pavillon, pagode, château, rizières en terrasses, moulin, forêt de cèdres, bambouseraie, sentier des torii, sources chaudes, grotte et camp de bandits
 - **Grimper partout** : murs, avant-toits, pagode et rochers, avec saut de toit en toit et réception dans le foin
-- **Le katana à la ceinture** : dégainer, enchaîner trois coups, frapper fort, parer, esquiver, puis rengainer
-- **Des bandits** qui patrouillent, entendent, appellent les leurs et encerclent. On peut aussi les surprendre par-derrière ou depuis un toit
-- **Des maisons à visiter**, avec leur foyer, leurs lampes et le son étouffé du dehors
-- **Des habitants et des animaux** : villageois à qui parler, chats à caresser, carpes, corbeaux et moineaux
-- **Des gestes simples** : s'asseoir, boire au puits, prier, sonner la cloche, allumer les lanternes
-- **Le jour et la nuit** se suivent, et la neige tombe par moments, pas tout le temps
+- **Le combat au sabre** : trois gardes, enchaînements, coup chargé, parade et déviation, riposte, coup de pied, neige aux yeux et iaï. Le katana se range dès que tu n'en as plus besoin
+- **Un dojo** avec dix leçons, du premier coup au tir à l'arc, et six duels contre les élèves et leur maître
+- **27 maisons à visiter, toutes différentes**, avec leur foyer, leurs lampes et le son étouffé du dehors
+- **Une vallée habitée** : familles, enfants, artisans, moines et gardes suivent leur journée, travaillent, mangent et dorment. Chats, chiens, cerfs, singes et oiseaux aussi
+- **Des gestes de tous les jours** : pêcher, couper du bois, battre le mochi, ramer, tirer à l'arc, jouer de la flûte, porter une lanterne, faire un bonhomme de neige, ouvrir des coffres, rendre service
+- **Le jour, la nuit et le temps qu'il fait** : ciel clair, brume, neige, blizzard et averses, chacun à son tour
+- **Une carte dessinée** où l'on se repère et où l'on pose ses marques
 - **Musique et ambiances originales**, dehors comme dans les maisons
 
 ## Jouer
@@ -55,19 +56,23 @@ Ouvre ensuite http://localhost:5195.
 | Avancer contre un mur | Grimper |
 | `C` | Rouler, lâcher prise |
 | `R` | Dégainer, rengainer |
-| Clic gauche / `F` | Attaque légère / attaque lourde |
-| Clic droit | Se mettre en garde, parer |
+| Clic gauche | Frapper ; maintenir, sabre au fourreau : iaï |
+| `F` | Coup puissant ; maintenir pour le charger |
+| Clic droit | Se mettre en garde ; dévier au dernier moment |
+| `A` (`Q` sur un clavier QWERTY) | Coup de pied, pour ouvrir une garde |
+| `X` | Changer de garde |
+| `G` | Jeter de la neige aux yeux |
 | `Tab` | Verrouiller un ennemi |
 | `E` | Interagir (maintenir pour laisser passer les heures, assis) |
 | `H` | Mettre ou enlever le chapeau |
-| `M` | Carte |
+| `M` / `V` | Carte / déplier la mini-carte |
 | `Échap` | Pause |
 
 L'heure et la météo se changent dans les réglages.
 
 ## Performances
 
-La qualité s'adapte à l'ordinateur et baisse si le jeu ralentit. Trois niveaux (basse, moyenne, haute) se choisissent aussi dans les réglages. Il faut un navigateur avec WebGL 2.
+Le jeu vise 60 images par seconde : la finesse de l'image s'adapte à l'ordinateur et baisse un peu si le jeu ralentit. Trois niveaux (basse, moyenne, haute) se choisissent aussi dans les réglages. Il faut un navigateur avec WebGL 2.
 
 ## Les objets 3D
 
@@ -92,7 +97,8 @@ Le jeu tourne dans le navigateur avec [Three.js](https://threejs.org) et des sha
 | `src/core/` | Chargement du monde, collisions, commandes et qualité |
 | `src/render/` | Ciel, lumières, neige, eau, matériaux et effets |
 | `src/player/`, `src/combat/` | Déplacements, escalade, caméra, animation et combats |
-| `src/life/` | Habitants, chats, oiseaux et carpes |
+| `src/life/` | Habitants et animaux, et leur vie quotidienne |
+| `src/play/`, `src/dojo/` | Activités, objets à porter, leçons et duels |
 | `src/ui/`, `src/audio/` | Interface, interactions, carte et son |
 | `tools/` | Tests, captures et mesure des performances |
 
