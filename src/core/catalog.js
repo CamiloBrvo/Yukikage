@@ -84,8 +84,8 @@ export const CATALOG = {
   rock_a: A('rocks', [3.4, 2.4, 3], [22, 70, 1e9], 'node'), rock_b: A('rocks', [4.6, 3.2, 3.6], [22, 70, 1e9], 'node'), rock_c: A('rocks', [2, 1.2, 1.7], [18, 60, 1e9], 'node'), rock_d: A('rocks', [6, 6.5, 5], [28, 80, 1e9], 'node'),
   pebbles_a: A('rocks', [1.6, .25, 1.6], [12, 60], 'none'), cliff_a: A('rocks', [16, 12, 8], [50, 140, 1e9], 'node'), cliff_b: A('rocks', [12, 17, 8], [50, 140, 1e9], 'node'),
   // ground.glb: what lies on open snow (blender/ground.py, placed by blender/level_fill.py). stubble = 4 rows of cut rice, 3 m; dyke chains every 3 m; tracks = 1.6 m of a trail along z
-  stubble_a: A('ground', [3, .3, 2.6], [9, 30, 95], 'none'), stubble_b: A('ground', [3, .3, 2.6], [9, 30, 95], 'none'), dyke_a: A('ground', [3.2, .5, 1.7], [14, 220]), dyke_b: A('ground', [3.2, .5, 1.7], [14, 220]), bough_a: A('ground', [2.6, .7, 1.8], [12, 70], 'none'),
-  tracks_hare_a: A('ground', [.3, .08, 1.5], [10, 38], 'none'), tracks_fox_a: A('ground', [.25, .08, 1.5], [10, 38], 'none'), tracks_deer_a: A('ground', [.35, .08, 1.5], [10, 38], 'none'),
+  stubble_a: A('ground', [3, .3, 2.6], [5, 20, 75], 'none'), dyke_a: A('ground', [3.2, .5, 1.7], [9, 130]), dyke_b: A('ground', [3.2, .5, 1.7], [9, 130]), bough_a: A('ground', [2.6, .7, 1.8], [9, 45], 'none'),
+  tracks_hare_a: A('ground', [.3, .08, 1.5], [7, 28], 'none'), tracks_fox_a: A('ground', [.25, .08, 1.5], [7, 28], 'none'), tracks_deer_a: A('ground', [.35, .08, 1.5], [7, 28], 'none'),
 };
 // The 27 houses share 6 shells; what makes each one unique lives in these files as in_<house>_<n> (inside) and fa_<house>_<n> (outside), n = 1.. in the order of layout.objects[house]. See docs/INTERIORS.md
 export const DRESS = { files: ['interiors_a', 'interiors_b', 'interiors_c'], houses: ['machiya_a', 'machiya_b', 'machiya_c', 'minka_a', 'teahouse_a', 'storehouse_a'], fa: [15, 70], range: 22, through: 40 };
