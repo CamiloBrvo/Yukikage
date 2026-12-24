@@ -21,12 +21,16 @@ import { cast } from './kinds.js';
 import { levelOf } from './moves.js';
 import { gameMaterial } from '../render/materials.js';
 import { wallSurface } from '../player/parkour.js';
-import { V, clamp, wrap, flatDist, yawTo, fwd, axisDistance, rand, sm } from './util.js';
+import { V, clamp, lerp, wrap, flatDist, yawTo, fwd, axisDistance, rand, sm } from './util.js';
 const PROPS = { dummy_a: [.34, 1.75, 'straw'], barrel_a: [.42, .95, 'wood'], crate_a: [.5, .82, 'wood'] }, REVIVE = 1500, BODY = .22, pt = V(), best = V(), axis = V(), mt = new THREE.Matrix4(), mq = new THREE.Quaternion();
 
 class Combat {
   constructor(G) { this.G = G; this.P = G.player; this.col = G.world.col; this.time = 0; this.dt = 0; this.fx = new FX(G); this.enemies = []; this.all = []; this.active = false; this.calm = 9; this.tokens = new Set(); this.grantT = -9; this.stopT = 0; this.slowT = 0; this.slowK = 1; this.props = []; this.lit = []; this.litT = 0; this.shown = null; this.deathT = -1; this.safe = null; this.blocking = false; this.hint = null; this.arrows = new Arrows(this); this.shotT = -9; this.archer = null; G.settings.difficulty ??= 'normal'; G.settings.autoSheathe ??= true; }
   get level() { return levelOf(this.G.settings); }
+  /** 0 in a duel, .7 against two, 1.1 against three, 1.6 against four or more (archers and men who gave up do not count) */
+  get press() { const n = this.enemies.filter(x => x.aware && !x.dead && !x.yielded && !x.cowed && x.far < 12 && x.role !== 'bow').length; return n < 2 ? 0 : n < 3 ? .7 : n < 4 ? 1.1 : 1.6; }
+  /** the wits of one man: whole in a duel, less in a pack */
+  get wits() { const L = this.level; return L.wits * lerp(1, L.pack, Math.min(1, this.press)); }
   get stance() { return this.hero?.stance ?? 'mid'; }
   get spent() { return !!this.hero?.spent; }
   get heroPosture() { return this.hero?.posture ?? 0; }

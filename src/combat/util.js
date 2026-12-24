@@ -1,6 +1,7 @@
 // Small helpers of the fight: maths, clip timing (works without clips), root motion, the blade as a moving segment, segment / capsule distance.
 import * as THREE from 'three';
 import { FALLBACK } from '../player/player.js';
+export const lerp = (a, b, k) => a + (b - a) * k;
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const rand = (a = 1, b = null) => b === null ? Math.random() * a : a + Math.random() * (b - a), yawTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z), flatDist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), fwd = y => V(Math.sin(y), 0, Math.cos(y));
 /** weighted choice: [[item, weight], ...] */

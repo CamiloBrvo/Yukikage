@@ -25,10 +25,11 @@ export const ORDER = ['mid', 'high', 'low'];
 export const POSES = ['idle', 'walk', 'back', 'left', 'right'];
 
 /** hurt: damage taken ; window: parry ; gap: pause between enemy attacks ; tokens: how many may attack in turn, crowd: the same when four or more stand around ; feint, late: chance of tricks ; health: of the enemies
- *  wits: chance to break out of a chain, after `row` cuts in a row ; guard: factor on the use of the guard ; more: chance of one more blow in a row ; learn: blows stopped by a held guard before he looks for a way around it */
+ *  wits: chance to break out of a chain, after `row` cuts in a row ; guard: factor on the use of the guard ; more: chance of one more blow in a row ; learn: blows stopped by a held guard before he looks for a way around it
+ *  against several: pack: factor on wits and more (they get in each other's way), mass: factor on the wounds they take ; both grow with their number (C.press) */
 export const LEVELS = {
-  calme: { name: 'Paisible', hurt: .55, window: 1.45, gap: 1.5, tokens: 1, crowd: 1, feint: 0, late: .06, health: .85, aim: .75, wits: .5, row: 3, guard: .7, more: 0, learn: 4 },
-  normal: { name: 'Juste', hurt: 1, window: 1, gap: 1, tokens: 2, crowd: 2, feint: .13, late: .18, health: 1, aim: 1, wits: .9, row: 2, guard: 1, more: .1, learn: 3 },
-  rude: { name: 'Impitoyable', hurt: 1.4, window: .78, gap: .74, tokens: 2, crowd: 3, feint: .24, late: .3, health: 1.12, aim: 1.15, wits: 1, row: 1, guard: 1.35, more: .45, learn: 2 },
+  calme: { name: 'Paisible', hurt: .55, window: 1.45, gap: 1.5, tokens: 1, crowd: 1, feint: 0, late: .06, health: .85, aim: .75, wits: .5, row: 3, guard: .7, more: 0, learn: 4, pack: .3, mass: 1.4 },
+  normal: { name: 'Juste', hurt: 1, window: 1, gap: 1, tokens: 2, crowd: 2, feint: .13, late: .18, health: 1, aim: 1, wits: .9, row: 2, guard: 1, more: .1, learn: 3, pack: .35, mass: 1.4 },
+  rude: { name: 'Impitoyable', hurt: 1.4, window: .78, gap: .74, tokens: 2, crowd: 3, feint: .24, late: .3, health: 1.12, aim: 1.15, wits: 1, row: 1, guard: 1.35, more: .45, learn: 2, pack: .5, mass: 1.2 },
 };
 export const levelOf = S => LEVELS[S?.difficulty] ?? LEVELS.normal;

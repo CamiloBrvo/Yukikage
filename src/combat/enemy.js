@@ -6,7 +6,7 @@ import { makeActor, addClips } from '../player/actor.js';
 import { Springs } from '../player/springs.js';
 import { Pose } from '../player/pose.js';
 import { surfaceOf } from '../player/parkour.js';
-import { V, clamp, damp, wrap, sm, rand, yawTo, flatDist, fwd, timing, pick, rootAt, lunge, glide, Blade } from './util.js';
+import { V, clamp, lerp, damp, wrap, sm, rand, yawTo, flatDist, fwd, timing, pick, rootAt, lunge, glide, Blade } from './util.js';
 import { KINDS, sheet } from './kinds.js';
 import { Gear } from './gear.js';
 import { Brain } from './brain.js';
@@ -121,11 +121,11 @@ export class Enemy extends Brain {
     if (low && this.blocking && Math.random() < .55) sure = true;
     if (this.blocking && front && !sure) {
       this.posture += post * (heavy || strong || opens ? 1.5 : .6); this.push.addScaledVector(back, heavy ? 3.4 : 2); if (this.posture >= 1) { this.crack(); return 'block'; } if (opens) { this.unguard(); return 'open'; }
-      this.guards = (this.guards ?? 0) + 1; const back2 = this.guards >= 2 || Math.random() < (k.tough > 1.5 ? .5 : .5 * C.level.wits); this.do('block_hit', { fade: .04, speed: heavy ? .8 : 1.1, dur: back2 ? .24 : null, onEnd: c => { if (!c && back2) { this.guards = 0; if (Math.random() < C.level.wits) this.answer(); else this.riposte(); } } }); this.setBlock(true); this.blockT = rand(.3, .7); this.cd = Math.min(this.cd, rand(.2, .7)); return 'block'; }
-    if (!this.aware) dmg *= 1.6; if (this.broken > 0 || this.open > 0 || this.down > 0) dmg *= 1.35; if (weak) dmg *= 1.1; if (this.act?.answer && !heavy) dmg *= .5; this.row = C.time - this.rowT < 1.2 ? this.row + 1 : 1; this.rowT = C.time; this.health = Math.max(0, this.health - dmg); this.posture += post; this.hitsTaken++; this.setBlock(false); this.pause = 0; if (this.health <= 0) { this.die(from, { heavy }); return 'flesh'; } if (!this.aware) this.spot();
+      this.guards = (this.guards ?? 0) + 1; const back2 = this.guards >= 2 || Math.random() < (k.tough > 1.5 ? .5 : .5 * C.wits); this.do('block_hit', { fade: .04, speed: heavy ? .8 : 1.1, dur: back2 ? .24 : null, onEnd: c => { if (!c && back2) { this.guards = 0; if (Math.random() < C.wits) this.answer(); else this.riposte(); } } }); this.setBlock(true); this.blockT = rand(.3, .7); this.cd = Math.min(this.cd, rand(.2, .7)); return 'block'; }
+    if (!this.aware) dmg *= 1.6; if (this.broken > 0 || this.open > 0 || this.down > 0) dmg *= 1.35; if (weak) dmg *= 1.1; dmg *= lerp(1, C.level.mass, C.press); if (this.act?.answer && !heavy) dmg *= .5; this.row = C.time - this.rowT < 1.2 ? this.row + 1 : 1; this.rowT = C.time; this.health = Math.max(0, this.health - dmg); this.posture += post; this.hitsTaken++; this.setBlock(false); this.pause = 0; if (this.health <= 0) { this.die(from, { heavy }); return 'flesh'; } if (!this.aware) this.spot();
     if (this.down > 0) return 'flesh'; this.push.addScaledVector(back, heavy ? 4.2 : 2.4); const striking = this.act?.strike, armor = this.act?.armor || (k.armor && striking && !(heavy && weak) && !(heavy && post * k.tough > .8));
     if (this.posture >= 1 && !(this.broken > 0)) this.crack(); else if (armor || (k.tough > 1.5 && striking && !heavy) || (striking && this.act.t >= this.act.firm && !heavy && !strong)) { /* the blow goes through */ }
-    else if (this.broken <= 0 && this.open <= 0) { C.release(this); const n = this.flinch(front); if (!heavy && front && this.row >= C.level.row && Math.random() < C.level.wits) { this.row = 0; this.do(n, { fade: .045, speed: 1.2, dur: .2, onEnd: c => { if (!c) this.breakOut(); } }); this.nerve(); return 'flesh'; } this.do(n, { fade: .045, speed: heavy ? .85 : 1.12, dur: this.hitsTaken >= 2 ? .3 : null, onEnd: c => { if (c || this.hitsTaken < 2) return; const q = Math.random(); if (q < .45 && this.riposte()) return; this.reactT = 0; this.react(false, 1); this.hitsTaken = 0; } }); this.cd = Math.max(this.cd, rand(.2, .6)); }
+    else if (this.broken <= 0 && this.open <= 0) { C.release(this); const n = this.flinch(front); if (!heavy && front && this.row >= C.level.row && Math.random() < C.wits) { this.row = 0; this.do(n, { fade: .045, speed: 1.2, dur: .2, onEnd: c => { if (!c) this.breakOut(); } }); this.nerve(); return 'flesh'; } this.do(n, { fade: .045, speed: heavy ? .85 : 1.12, dur: this.hitsTaken >= 2 ? .3 : null, onEnd: c => { if (c || this.hitsTaken < 2) return; const q = Math.random(); if (q < .45 && this.riposte()) return; this.reactT = 0; this.react(false, 1); this.hitsTaken = 0; } }); this.cd = Math.max(this.cd, rand(.2, .6)); }
     this.nerve(); return 'flesh';
   }
   /** the body goes where the blade was going */
@@ -139,7 +139,7 @@ export class Enemy extends Brain {
   kicked(from) {
     if (this.dead || this.yielded || this.down > 0) return null; const C = this.C, k = this.k, back = fwd(yawTo(from, this.pos)), late = this.act?.strike && this.act.t >= this.act.firm, guarded = this.blocking, again = C.time - this.kickT < 3 || C.time - this.upT < 1.5; if (!this.aware) this.spot(); this.hitT = 0; this.kickT = C.time;
     if (this.health <= 5.5) { if (k.tough < 1.5 && Math.random() < .6) { this.health = 1; this.lose = true; this.fell(from); } else { this.push.addScaledVector(back, 3); this.die(from, { heavy: true }); } return 'down'; } this.health -= again ? 2 : 5;
-    if (again && !(this.broken > 0)) { this.push.addScaledVector(back, 2.2); this.pushes = (this.pushes ?? 0) + 1; if (!this.act && Math.random() < C.level.wits) this.answer(); return 'push'; } this.pushes = 0; this.posture += .24 / k.tough;   // he has seen that one: he only gives ground, and answers
+    if (again && !(this.broken > 0)) { this.push.addScaledVector(back, 2.2); this.pushes = (this.pushes ?? 0) + 1; if (!this.act && Math.random() < C.wits) this.answer(); return 'push'; } this.pushes = 0; this.posture += .24 / k.tough;   // he has seen that one: he only gives ground, and answers
     if (k.armor && !(this.open > 0 || this.broken > 0)) { this.push.addScaledVector(back, 1.2); if (this.posture >= 1) this.crack(); return 'heavy'; } if (this.broken > 0 || (k.tough < 1.5 && (this.open > 0 || this.posture >= .9))) { this.fell(from); return 'down'; } this.push.addScaledVector(back, 5); if (guarded || !late) this.unguard(guarded ? 1.35 : .8); return guarded ? 'open' : 'hit';
   }
   /** on his back in the snow for a while */
