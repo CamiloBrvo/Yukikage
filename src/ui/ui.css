@@ -27,19 +27,19 @@ html { font-size: clamp(13.5px, min(1.2vw, 2.15vh), 30px); }   /* everything sca
 
 /* ------------------------------------------------------------------ opening picture and title
    The picture itself is public/ui/opening.js; its first lines of style are in index.html. data-opening: ink (it paints itself), pass (it opens onto the valley), done. */
-.mark { transition: opacity .5s ease, transform 1s var(--ease), color .3s ease .28s; } #ui:not([data-opening=ink]) .mark { color: var(--snow); } .mark h1 { font-family: var(--title); } #ui:not([data-opening=ink]) .mark h1 span { text-shadow: 0 0 .7em rgb(var(--deep) / .6); }
-#ui:not([data-opening=ink]) .mark::before { content: ''; position: absolute; z-index: -1; inset: -12vh -14vh -10vh -20vh; background: radial-gradient(closest-side, rgb(var(--deep) / .46), rgb(var(--deep) / .2) 60%, transparent); }
+.mark { transition: opacity .5s ease, transform 1s var(--ease), color .24s ease; } #ui.lit .mark { color: var(--snow); } .mark h1 { font-family: var(--title); } #ui.lit .mark h1 span { text-shadow: 0 0 .7em rgb(var(--deep) / .6); }
+#ui.lit .mark::before { content: ''; position: absolute; z-index: -1; inset: -12vh -14vh -10vh -20vh; background: radial-gradient(closest-side, rgb(var(--deep) / .46), rgb(var(--deep) / .2) 60%, transparent); }
 #ui:not([data-opening=ink]) .seal { opacity: 1; }
 .ink { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .status { transition: opacity .7s ease; } #ui:not([data-opening=ink]) .status { opacity: 0; transition-duration: .3s; } .failed .status { padding-left: 1rem; border-left: .22rem solid var(--red); max-width: 32rem; }
-#ui[data-opening=ink] .panel { opacity: 0; transition: none; } #ui[data-opening=ink] .shade { transition: none; }
+#ui:not(.free) .panel { opacity: 0; transition: none; pointer-events: none; } #ui[data-opening=ink] .shade { transition: none; }
 #ui:not([data-screen=title]):not([data-screen=loading]) .mark, [data-screen=title]:is([data-panel=settings], [data-panel=controls]) .mark { opacity: 0; } #ui.dip[data-screen=title] .mark { opacity: 0; transform: translateX(1.5rem); }
 
 /* ------------------------------------------------------------------ menus */
 .panel { position: absolute; left: var(--left); visibility: hidden; opacity: 0; transform: translateX(-.8rem); transition: opacity .28s ease, transform .45s var(--ease), visibility 0s .3s; }
 .panel.on { visibility: visible; opacity: 1; transform: none; pointer-events: auto; transition: opacity .28s ease, transform .45s var(--ease), visibility 0s; }
 .panel h2 { font: 700 2.7rem/1.1 var(--title); letter-spacing: .03em; margin-bottom: 1.5rem; }
-.p-title { top: calc(var(--mt) + var(--th) + 9.5vh); } .p-title.on { transition-delay: .25s, .25s, 0s; } [data-opening=pass] .p-title.on { transition-delay: .26s, .26s, 0s; } .p-pause, .p-settings, .p-controls { top: 50%; translate: 0 -50%; }
+.p-title { top: calc(var(--mt) + var(--th) + 9.5vh); } .p-title.on { transition-delay: .25s, .25s, 0s; } [data-opening=pass] .p-title.on { transition-delay: 0s; } .p-pause, .p-settings, .p-controls { top: 50%; translate: 0 -50%; }
 .menu button { position: relative; display: block; min-width: 15rem; padding: .34rem 3.4rem .42rem 0; font: 500 1.42rem/1.35 var(--title); letter-spacing: .015em; cursor: pointer; outline: none; transition: padding .3s var(--ease), color .2s; isolation: isolate; text-shadow: 0 0 .7em rgb(var(--deep) / .7); }
 .menu button::before { content: ''; position: absolute; z-index: -1; inset: -.08rem -.4rem -.08rem -1.3rem; background: var(--red); -webkit-mask: url(img/dab.webp) center/100% 100% no-repeat; mask: url(img/dab.webp) center/100% 100% no-repeat; clip-path: inset(0 100% 0 0); transition: clip-path .32s var(--ease); }
 .menu button:focus { padding-left: .35rem; } .menu button:focus::before { clip-path: inset(0); }
@@ -79,6 +79,6 @@ html { font-size: clamp(13.5px, min(1.2vw, 2.15vh), 30px); }   /* everything sca
 .fallen { position: absolute; inset: 0; background: linear-gradient(rgb(var(--deep) / .5), rgb(9 17 32 / .92)); transition-duration: 1.6s; } .fallen > div { position: absolute; left: var(--left); top: 38vh; } .fallen h2 { font: 500 3.5rem/1.1 var(--title); } .fallen i { display: block; width: min(24rem, 60vw); height: 1rem; margin: .6rem 0 1.1rem; background: var(--red); -webkit-mask: url(img/stroke.webp) left/100% 100% no-repeat; mask: url(img/stroke.webp) left/100% 100% no-repeat; } .fallen .k { margin: 0 .5rem 0 0; } .fallen p + p { margin-top: 1.2rem; }
 
 @media (max-height: 480px) and (orientation: landscape) { .p-title { top: 24vh; left: calc(var(--left) + var(--th) * .5074 + 5.5rem); } }
-@media (prefers-reduced-motion: reduce) { .flakes i { animation: none; top: calc(var(--s) * 13); } #ui *, #ui *::before { transition-duration: .01s !important; } .region.on i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .flakes i { animation: none; top: calc(var(--s) * 13); } #ui *, #ui *::before { transition-duration: 0s !important; } /* 0, not .01: an inherited visibility would pass from parent to child one step at a time, and focus() would find the menu still hidden */ .region.on i { animation: none; } }
 [data-screen=title]:is([data-panel=settings], [data-panel=controls]) .shade, [data-screen=pause]:is([data-panel=settings], [data-panel=controls]) .shade { background: linear-gradient(90deg, rgb(var(--deep) / .92), rgb(var(--deep) / .84) 40%, rgb(var(--deep) / .4) 68%, rgb(var(--deep) / .16)); }
 .dip .panel { opacity: 0 !important; }

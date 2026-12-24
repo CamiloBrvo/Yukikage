@@ -16,7 +16,8 @@ html{font-size:clamp(13.5px,min(1.2vw,2.15vh),30px)}html,body{margin:0;height:10
 .mark h1 span{display:block;width:calc(var(--th)*.5074);margin-top:1.6vh;text-align:center;letter-spacing:.17em;text-indent:.17em}
 .seal{position:absolute;left:calc(var(--th)*.5074 + .8vh);top:calc(var(--th) - 7.4vh);width:6.2vh;height:6.2vh;opacity:0}
 .status{position:absolute;left:var(--left);bottom:6.2vh;margin:0;max-width:min(27rem,80vw);color:#1b2331;font:500 max(1.1rem,15px)/1.5 Shippori,'Hiragino Mincho ProN',serif;text-wrap:balance}
-@media (max-aspect-ratio:1/1){#ui{--th:30vh;--mt:6vh}}
+@media (max-aspect-ratio:1/1){#ui{--th:26vh;--mt:5vh}.status{bottom:3.6vh;max-width:min(27rem,calc(100vw - 2*var(--left)))}}
+@media (max-height:480px) and (min-aspect-ratio:1/1){.status{font-size:13.5px;bottom:4vh}}
 </style>
 </head>
 <body>
@@ -33,13 +34,15 @@ html{font-size:clamp(13.5px,min(1.2vw,2.15vh),30px)}html,body{margin:0;height:10
 // Runs before the game. Starts the opening picture (public/ui/opening.js, in a worker), changes the line of text, and says it plainly if the page cannot start.
 // window.__opening: progress(k 0..1) from the loader, ready(onOpen, onStamp) when the game can be played, close() at once.
 (function () {
-  var ui = document.getElementById('ui'), box = ui.querySelector('.picture'), line = ui.querySelector('.status'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, test = /[?&]test\b/.test(location.search), send = null, worker = null, cv = null, k = 0, isReady = false, over = false, onOpen, onStamp, guard;
+  var ui = document.getElementById('ui'), box = ui.querySelector('.picture'), line = ui.querySelector('.status'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, test = /[?&]test\b/.test(location.search), send = null, worker = null, plainFetch = window.fetch, cv = null, k = 0, isReady = false, over = false, onOpen, onStamp, guard;
   var s = ''; for (var i = 0; i < 46; i++) { var z = Math.random(), d = 9 + (1 - z) * 16; s += '<i style="left:' + (Math.random() * 104 - 2).toFixed(1) + '%;--s:' + (2 + z * z * 7).toFixed(1) + 'px;--x:' + ((Math.random() - .35) * 22).toFixed(1) + 'vw;opacity:' + (.2 + z * .6).toFixed(2) + ';animation-duration:' + d.toFixed(1) + 's;animation-delay:-' + (Math.random() * d).toFixed(1) + 's"></i>'; } ui.querySelector('.flakes').innerHTML = s;
 
   function size() { var r = ui.querySelector('.glyphs').getBoundingClientRect(), h = innerHeight || 1; var q = ui.querySelector('.seal').getBoundingClientRect(); return [innerWidth || 1, h, devicePixelRatio || 1, [r.left, r.top, r.width, r.height, q.left, q.top, q.width, q.height].map(function (v) { return v / h; })]; }
+  function lit() { ui.classList.add('lit'); }   // the ink has left the corner of the title: it turns white
+  function free() { lit(); ui.classList.add('free'); }   // the gate has left the frame: the menu shows (it listens from the start)
   function opened() { if (ui.dataset.opening !== 'ink') return; ui.dataset.opening = 'pass'; if (send) requestAnimationFrame(function () { send && send({ go: 1 }); }); if (onOpen) onOpen(); }
-  function end() { if (over) return; over = true; clearTimeout(guard); clearInterval(talk); removeEventListener('resize', fit); opened(); ui.dataset.opening = 'done'; if (worker) worker.terminate(); box.remove(); line.remove(); }
-  function heard(m) { if (m.first) box.classList.add('live'); if (m.plain) ui.classList.add('plain'); if (m.stamp && onStamp) onStamp(); if (m.open) opened(); if (m.done) end(); if (m.stats) window.__opening.last = m.stats; if (m.error) { console.warn('[opening]', m.error); send = null; box.classList.remove('live'); if (cv) cv.remove(); ui.classList.add('plain'); if (isReady) end(); } }
+  function end() { if (over) return; over = true; clearTimeout(guard); clearInterval(talk); removeEventListener('resize', fit); opened(); free(); ui.dataset.opening = 'done'; if (worker) worker.terminate(); box.remove(); line.remove(); }
+  function heard(m) { if (m.first) box.classList.add('live'); if (m.plain) ui.classList.add('plain'); if (m.stamp && onStamp) onStamp(); if (m.open) opened(); if (m.lit) lit(); if (m.free) free(); if (m.done) end(); if (m.stats) window.__opening.last = m.stats; if (m.error) { console.warn('[opening]', m.error); send = null; box.classList.remove('live'); if (cv) cv.remove(); ui.classList.add('plain'); if (isReady) end(); } }
   function fit() { if (send) send({ size: size() }); }
   function begin() {
     var m = { base: new URL('ui/', document.baseURI).href, size: size(), calm: calm, seal: [].map.call(ui.querySelectorAll('.seal path'), function (e) { return [e.getAttribute('d'), +e.getAttribute('stroke-width')]; }), trace: /[?&]trace\b/.test(location.search) }; cv = document.createElement('canvas'); box.append(cv);
@@ -54,10 +57,17 @@ html{font-size:clamp(13.5px,min(1.2vw,2.15vh),30px)}html,body{margin:0;height:10
   n = seen % LINES.length; line.textContent = LINES[n];
   var talk = setInterval(function () { if (isReady || ui.classList.contains('failed')) return; line.style.opacity = 0; setTimeout(function () { if (isReady || ui.classList.contains('failed')) return; n = (n + 1) % LINES.length; line.textContent = LINES[n]; line.style.opacity = ''; }, 700); }, 7500);
 
+  // The models are nearly all of the download (loader .17 -> .595 for the world, .81 -> .97 for people and gestures), and a file counts only once it is whole: the bytes on their way fill the gaps.
+  // The expected total is what the last visit received. Only counts what passes; the plain fetch is back as soon as the game is ready.
+  var bytes = 0, total = 8.5e7, first = 0, rest = 3e7, t0 = 0, told = 0, slow = 0, learnt = false; try { total = +localStorage.getItem('yukikage.bytes') || total; rest = +localStorage.getItem('yukikage.rest') || rest; } catch (e) { /* private mode */ }
+  function got(n) { var t = performance.now(); t0 = t0 || t; bytes += n; if (t - told < 120) return; told = t; if (t - t0 > 2500 && !learnt) slow = Math.max(slow, Math.min(1, Math.max(0, ((t - t0) * total / bytes / 1000 - 12) / 22))); if (k > .806) tell(.808 + .165 * Math.min(.96, (bytes - first) / rest)); else if (k > .05 && !learnt) tell(.17 + .425 * Math.min(.96, bytes / total)); }
+  function tell(v) { k = Math.max(k, v); if (k >= .594 && !learnt) { learnt = true; first = bytes; try { if (bytes > 1e6) localStorage.setItem('yukikage.bytes', bytes); } catch (e) { /* private mode */ } } if (send) send({ k: k, slow: slow }); }
+  if (plainFetch && window.ReadableStream) window.fetch = function (u) { var p = plainFetch.apply(window, arguments); if (!/\.glb(\?|$)/.test(u && u.url || String(u))) return p; return p.then(function (r) { try { var body = r.body, open = body.getReader; body.getReader = function () { var d = open.apply(body, arguments), read = d.read; d.read = function () { return read.apply(d, arguments).then(function (x) { if (x.value) got(x.value.byteLength); return x; }); }; return d; }; } catch (e) { /* no count for this file */ } return r; }); };
+
   window.__opening = {
-    progress: function (v) { k = Math.max(k, v); if (send) send({ k: k }); },
-    ready: function (open, stamp) { if (ui.classList.contains('failed')) return; isReady = true; onOpen = open; onStamp = stamp; if (test || !send) return end(); send({ ready: 1 }); guard = setTimeout(end, 6000); },
-    close: function () { if (over) return; opened(); if (send) { send({ close: 1 }); clearTimeout(guard); guard = setTimeout(end, 700); } else end(); },
+    progress: tell,
+    ready: function (open, stamp) { if (plainFetch) window.fetch = plainFetch; try { if (bytes - first > 1e5) localStorage.setItem('yukikage.rest', bytes - first); } catch (e) { /* private mode */ } if (ui.classList.contains('failed')) return; isReady = true; onOpen = open; onStamp = stamp; if (test || !send) return end(); send({ ready: 1 }); guard = setTimeout(end, 6000); },
+    close: function () { if (over) return; opened(); free(); if (send) { send({ close: 1 }); clearTimeout(guard); guard = setTimeout(end, 700); } else end(); },
     send: function (m) { if (send) send(m); }
   };
   window.__fatal = function (t) { if (ui.dataset.screen !== 'loading') return; ui.classList.add('failed'); line.style.opacity = ''; line.textContent = t; if (send) send({ fail: 1 }); };
