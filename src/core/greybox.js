@@ -6,7 +6,12 @@ const wrap = (g, name) => ({ geometry: g, material: { name, color: null, isStand
 /** -> { lods: [[part]], col: [geometry], extras } */
 export function standIn(name, { size: [w, h, d], col, house }) {
   const parts = [], doors = [], anchors = [];
-  if (house || /machiya|storehouse|hall|gate/.test(name)) {
+  // new places of the big valley whose pivot is the deck, or that one walks through or up
+  if (/^(bridge_(wood|log|plank)|rope_bridge|boardwalk|jetty)/.test(name)) parts.push(wrap(mergeGeometries([box(w, .3, d, 0, -.15, /jetty/.test(name) ? d / 2 : 0), ...(/wood|rope/.test(name) ? [box(.12, .9, d, -w / 2, .45, 0), box(.12, .9, d, w / 2, .45, 0)] : [])]), 'wood_light'));
+  else if (/^(castle|checkpoint)_gate/.test(name)) parts.push(wrap(mergeGeometries([box(w / 2 - 2.1, h, d, -w / 4 - 1.05, h / 2, 0), box(w / 2 - 2.1, h, d, w / 4 + 1.05, h / 2, 0), box(4.2, h - 4, d, 0, 2 + h / 2, 0)]), 'wood_dark'));
+  else if (name === 'castle_stair_a') { const g = []; for (let i = 0; i < 24; i++) g.push(box(w, .5 * (i + 1), d / 24, 0, .25 * (i + 1), d / 2 - (i + .5) * d / 24)); parts.push(wrap(mergeGeometries(g), 'stone_block')); }
+  else if (/^onsen_pool/.test(name)) parts.push(wrap(box(w, .3, d, 0, -.25, 0), 'stone_block'));
+  else if (house || /machiya|storehouse|hall|gate/.test(name)) {
     const wh = h * .6, t = .25, run = d / 2 + 1, a = Math.atan2(h - wh, run), L = Math.hypot(h - wh, run); let walls;
     if (house) { walls = [box(w, wh, t, 0, wh / 2, -d / 2), box(t, wh, d, -w / 2, wh / 2, 0), box(t, wh, d, w / 2, wh / 2, 0), box(w / 2 - .9, wh, t, -w / 4 - .45, wh / 2, d / 2), box(w / 2 - .9, wh, t, w / 4 + .45, wh / 2, d / 2), box(1.8, wh - 2.2, t, 0, 2.2 + (wh - 2.2) / 2, d / 2), box(w, .3, d, 0, 0, 0)];
       doors.push({ name: 'door_1', parts: [wrap(box(1.8, 2.2, .08, 0, 1.1, 0), 'shoji')], pos: [0, .15, d / 2 + .1], slide: -1.7 }); anchors.push(['anchor_lamp_1', [0, 2.2, 0]], ['anchor_room', [0, wh / 2, 0], [w / 2 - .2, wh / 2, d / 2 - .2]], ['anchor_sit', [1.5, .15, -1]], ['anchor_fire', [-1.5, .2, -1]]); }

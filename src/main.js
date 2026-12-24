@@ -22,8 +22,8 @@ const G = {
 window.__game = G; G.input.fake = test;
 const SYSTEMS = [ // [name on G, module]; update order
   ['ui', () => import('./ui/ui.js')], ['audio', () => import('./audio/audio.js')], ['render', () => import('./render/render.js')],
-  ['player', () => import('./player/player.js')], ['combat', () => import('./combat/combat.js')], ['life', () => import('./life/life.js')], ['interact', () => import('./ui/interact.js')] ];
-const ORDER = ['interact', 'player', 'combat', 'life', 'render', 'audio', 'ui'];
+  ['player', () => import('./player/player.js')], ['combat', () => import('./combat/combat.js')], ['life', () => import('./life/life.js')], ['interact', () => import('./ui/interact.js')], ['dojo', () => import('./dojo/dojo.js')] ];
+const ORDER = ['dojo', 'interact', 'player', 'combat', 'life', 'render', 'audio', 'ui'];
 async function make(name, load) { if (skip.includes(name)) return; try { const m = await load(); G[name] = await m.create(G); } catch (e) { console.error(`[system ${name}]`, e); } }
 
 const resize = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, G.quality.dpr)); renderer.setSize(innerWidth, innerHeight, false); G.camera.aspect = innerWidth / innerHeight; G.camera.updateProjectionMatrix(); G.render?.resize?.(); };

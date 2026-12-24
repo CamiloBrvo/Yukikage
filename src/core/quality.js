@@ -1,8 +1,8 @@
 // Quality levels, a first guess from the graphics chip, and the governor that follows the measured frame time.
-export const QUAL = { // mirror: size of the lake reflection relative to the image (0 = sky only)
-  low: { name: 'low', dpr: .9, shadow: 2048, msaa: 0, steps: 0, ao: 0, cull: .6, snow: .4, tex: 512, grass: .4, mirror: 0, minScale: .65 },
-  medium: { name: 'medium', dpr: 1.2, shadow: 3072, msaa: 4, steps: 12, ao: 1, cull: .85, snow: .7, tex: 1024, grass: .7, mirror: .35, minScale: .7 },
-  high: { name: 'high', dpr: 1.5, shadow: 4096, msaa: 4, steps: 16, ao: 1, cull: 1, snow: 1, tex: 2048, grass: 1, mirror: .42, minScale: .7 },
+export const QUAL = { // mirror: size of the lake reflection relative to the image (0 = sky only) ; lens: background blur
+  low: { name: 'low', dpr: .9, shadow: 2048, msaa: 0, steps: 0, ao: 0, cull: .6, snow: .4, tex: 512, grass: .4, mirror: 0, lens: 0, minScale: .65 },
+  medium: { name: 'medium', dpr: 1.2, shadow: 3072, msaa: 4, steps: 12, ao: 1, cull: .85, snow: .7, tex: 1024, grass: .7, mirror: .35, lens: 1, minScale: .7 },
+  high: { name: 'high', dpr: 1.5, shadow: 4096, msaa: 4, steps: 16, ao: 1, cull: 1, snow: 1, tex: 2048, grass: 1, mirror: .42, lens: 1, minScale: .7 },
 };
 export const LABEL = { low: 'Basse', medium: 'Moyenne', high: 'Haute' };
 export function guessTier(renderer) {
