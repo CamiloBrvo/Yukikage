@@ -10,9 +10,11 @@ Promène-toi dans le village, grimpe sur les toits, pousse la porte des maisons,
 
 | | |
 |---|---|
-| ![Le samouraï sur la place, face au grand torii et au lac](docs/rive.jpg) | ![La rue du village un soir de neige, les lanternes allumées](docs/rue.jpg) |
-| ![Le pont rouge et le pavillon au milieu du lac](docs/lac.jpg) | ![Le jardin des carpes et la maison de thé](docs/jardin.jpg) |
-| ![Le grand escalier de la pagode à la tombée de la nuit](docs/pagode.jpg) | ![Le lac vu depuis le faîte d'un toit](docs/toits.jpg) |
+| ![Le samouraï sur la place, face au grand torii et au volcan](docs/rive.jpg) | ![La rue du village un soir de neige, les lanternes allumées](docs/rue.jpg) |
+| ![Le lac, le pont rouge et le pavillon au matin](docs/lac.jpg) | ![Le jardin des carpes et la maison de thé](docs/jardin.jpg) |
+| ![Le grand escalier de la pagode au crépuscule](docs/pagode.jpg) | ![Les sources chaudes et leur vapeur au pied de la falaise](docs/onsen.jpg) |
+| ![Le hameau aux toits de chaume, un soir de neige](docs/hameau.jpg) | ![La porte du dojo](docs/dojo.jpg) |
+| ![Un duel au sabre sur la place, à la tombée de la nuit](docs/duel.jpg) | ![L’atelier du sculpteur de masques](docs/maison.jpg) |
 
 ## Le jeu
 
@@ -78,10 +80,11 @@ Le jeu vise 60 images par seconde : la finesse de l'image s'adapte à l'ordinate
 
 ![Les objets du village : portique, étal, puits, lanternes, charrette, barque](assets/apercus/props.jpg)
 
-Le dossier [`assets/`](assets) contient tous les modèles en fichiers Blender, prêts à ouvrir et à modifier : maisons, monuments, objets, arbres, plantes, rochers, samouraï, bandits et habitants. Chaque fichier range ses objets côte à côte, avec leurs textures. Les versions allégées et les volumes de collision sont dans des collections masquées.
+Le dossier [`assets/`](assets) contient tous les modèles en fichiers Blender, prêts à ouvrir et à modifier : maisons et leurs intérieurs, dojo, monuments, objets, arbres, plantes, rochers, armes, animaux, samouraï, bandits et habitants, avec leurs animations. Chaque fichier range ses objets côte à côte, avec leurs textures. Les versions allégées et les volumes de collision sont dans des collections masquées.
 
 | | |
 |---|---|
+| ![Le dojo, sa porte et son abri](assets/apercus/dojo.jpg) | ![Des intérieurs de maisons](assets/apercus/interiors_a.jpg) |
 | ![Les six maisons du village](assets/apercus/houses.jpg) | ![Pagode, temple, porte, pavillon, torii et ponts](assets/apercus/landmarks.jpg) |
 | ![Cèdres, pins, érable, prunier et bambous](assets/apercus/trees.jpg) | ![Falaises et rochers enneigés](assets/apercus/rocks.jpg) |
 
