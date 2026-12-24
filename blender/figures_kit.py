@@ -105,15 +105,19 @@ def band(path, off, wd, col, isl, n=20, prof=.003, mat=CL):
     """flat collar band laid on the body along path"""
     c = project(BODY, spline(path, n), off); N = unit(H.grad(BODY, c.astype(np.float32))); T = unit(np.gradient(c, axis=0)); B = unit(np.cross(T, N)); k = np.linspace(-1, 1, 5); pr = np.array([-.006, prof * .5, prof, prof * .5, -.006]); P = project(BODY, c[:, None] + B[:, None] * (wd * k)[None, :, None], off, 3) + N[:, None] * pr[None, :, None]; return sheet(P, mat, col, w=lambda X: H.w_arm(X), out=V(0, .01, 1.36), isl=isl, crease=70)
 COLLAR = [(0, .085, 1.488), (.050, .062, 1.490), (.068, .010, 1.478), (.064, -.045, 1.440), (.038, -.092, 1.345), (.002, -.11, 1.245), (-.045, -.11, 1.12), (-.070, -.10, 1.00)]
+CLOSED = ([(0, -.105, .99), (0, -.105, 1.12), (.001, -.11, 1.26), (.004, -.105, 1.36), (.018, -.090, 1.425), (.058, -.02, 1.482), (.045, .07, 1.497), (0, .09, 1.492), (0, .12, 1.35), (0, .10, 1.15), (0, .10, .99)],
+          [(0, .085, 1.498), (.050, .062, 1.500), (.064, .010, 1.492), (.052, -.050, 1.466), (.020, -.090, 1.418), (-.014, -.108, 1.350), (-.048, -.112, 1.200), (-.068, -.105, 1.09), (-.074, -.10, 1.00)])          # children and people who are cold: crossed right under the throat
 mir = lambda q: [(-x, y, z) for x, y, z in q]; lift = lambda q, d: [(x * (1 - d * 4), y, z + d * .9) for x, y, z in q]
-def bodice(p, eri, under=None, off=.007, rows=22, cols=7, cull=None, fold=.004):
+def bodice(p, eri, under=None, off=.007, rows=22, cols=7, cull=None, fold=.004, line=None, wd=.019):
     """crossed kimono top without sleeves. eri: collar painter, under: collar of the layer below. cull: hide what an outer layer covers"""
     I = [(0, -.105, .99), (0, -.105, 1.12), (.006, -.11, 1.235), (.040, -.09, 1.36), (.066, -.02, 1.475), (.045, .07, 1.495), (0, .09, 1.49), (0, .12, 1.35), (0, .10, 1.15), (0, .10, .99)]; O = [(.15, .0, .99), (.145, .0, 1.12), (.168, .005, 1.29)], [(.172, -.060, 1.36), (.190, .010, 1.475), (.174, .065, 1.41), (.170, .072, 1.35)]
+    I = line[0] if line else I; COL = line[1] if line else COLLAR          # another neckline: (inner edge, path of the collar)
     f = lambda t, u: off + fold * (np.sin(u * 8 + t * 17) + .6 * np.sin(u * 5 - t * 31)) * .5 * ss(0, .3, u) * (1 - u ** 4) - (off + .006) * ss(.70, 1, u) * ss(.20, .30, t) * ss(.80, .70, t); b = sheet(half(I, O, rows, cols, f), CL, p, w=H.w_arm, out=V(0, .01, 1.3), isl='bodice', dens=.8); X = b.P[b.T].mean(1)
     if cull is not None: b.cull(~cull(X))
     d = off - .007; out = [b, b.mirror()]
-    if under is not None: out += [band(mir(lift(COLLAR, .015)), .013 + d, .014, under, 'under'), band(lift(COLLAR, .015), .0165 + d, .014, under, 'under2')]
-    return out + [band(mir(COLLAR), .013 + d, .019, eri, 'eri', 18), band(COLLAR, .018 + d, .019, eri, 'eri2')]
+    if under is not None: out += [band(mir(lift(COL, .015)), .013 + d, .014, under, 'under'), band(lift(COL, .015), .0165 + d, .014, under, 'under2')]
+    e = band(mir(COL), .013 + d, wd, eri, 'eri', 18)
+    return out + [e, band(COL, .018 + d, wd, eri, 'eri2')]
 def sleeves(p, kind='long', grow=0., th=.006, n=16, sides='LR', seed=0, end=.50, isl='sleeve'):
     """'short' above the elbow, 'long' working sleeve, 'wide' kimono sleeve with a hanging pocket"""
     k = BODY.a; base = [(-.055, .040), (-.030, .0540), (.0, .0615), (.03, .0640), (.07, .0635), (.12, .063), (.17, .0620)]

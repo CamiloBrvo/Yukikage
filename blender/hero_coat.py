@@ -90,7 +90,7 @@ def crest(P):
     C = np.array(FOLD); deg = np.degrees(np.arctan2(P[:, 0], -(P[:, 1] - .008))) % 360; t = np.clip((1.030 - P[:, 2]) / np.interp(deg, *np.array(LEN).T), 0, 1); q = np.interp(deg - np.interp(deg, C[:, 0], C[:, 2]) * t, np.r_[C[0, 0] - 26, C[:, 0], C[-1, 0] + 26], np.arange(-1, len(C) + 1)); return np.cos(math.pi * (q - np.round(q))) ** 2 * ss(.10, .45, t)
 
 
-SAG = (.03, .03)                                                                     # crests follow the thigh less than the valleys (share taken away / given): when he sits or lunges the pleats sink and lean on each other, and the valleys stay outside the leg
+SAG = (.0, .0)                                                                     # crests follow the thigh less than the valleys (share taken away / given): when he sits or lunges the pleats sink and lean on each other, and the valleys stay outside the leg
 def w_skirt(P):
     """thigh share as a function of the angle around the body, constant from the hip down: each fold stays one straight fall of cloth whatever the leg does. On the hip the cloth moves exactly as the trousers under it. The rest goes to the spring chains"""
     x, y, z = P.T; r = np.hypot(x, y - .008) + 1e-6; c, s = -(y - .008) / r, x / r; an = np.degrees(np.arctan2(np.abs(s), c)); B = H.w_leg(P * V(1, 1, 0) + V(0, 0, 1) * np.maximum(z, .62)[:, None], knee=.095, hip=(1.0, .78), split=.05); k = ss(.93, .74, z); f = 1 - k * (1 - np.interp(an, *SH_ANG)); cr = crest(P); sg = ss(28, 60, an) * ss(170, 135, an) * k; f = np.clip(f - sg * (SAG[0] * cr - SAG[1] * (1 - cr)), 0, 1); lo = LOW[2] * ss(LOW[0], LOW[1], z) * ss(100, 150, an); wd = np.interp(an, [0, 90, 180], [.05, .05, BACKW]) * (1 - lo) + SPLIT * lo; L = ss(-wd, wd, x + .139 * r * lo);                    # under the start of the slit each back panel belongs to its own leg
@@ -98,11 +98,11 @@ def w_skirt(P):
     W[:, H.BI['thigh_L']] = th * f * L; W[:, H.BI['thigh_R']] = th * f * (1 - L); rest = th * (1 - f); W[:, H.BI['hips']] = 1 - th; l2 = ss(.84, .62, z); side = np.where(an < 90, ss(40, 78, an), ss(152, 108, an))
     for b, q in ((('coatF1', 'coatF2'), (1 - side) * (an < 90)), (('coatB1', 'coatB2'), (1 - side) * (an >= 90)), (('coatS1_L', 'coatS2_L'), side * (x > 0)), (('coatS1_R', 'coatS2_R'), side * (x <= 0))): W[:, H.BI[b[0]]] += rest * q * (1 - l2); W[:, H.BI[b[1]]] += rest * q * l2
     return four(W)
-SH_ANG = ([0, 45, 80, 110, 140, 165, 180], [1., 1., .97, .92, .82, .70, .60])             # version 6: the panels ride on the thigh, so that it no longer comes out at the back in a lunge
+SH_ANG = ([0, 45, 80, 110, 140, 165, 180], [1., 1., .97, .92, .80, .60, .48])             # version 6: the panels ride on the thigh, so that it no longer comes out at the back in a lunge
 
 
-BACKW = .10
-SPLIT, LOW = .03, (.86, .72, 1.)                                                     # half width of the change from one leg to the other beside the slit; heights where it narrows, and how much
+BACKW = .13
+SPLIT, LOW = .007, (.86, .70, 1.)                                                     # half width of the change from one leg to the other beside the slit; heights where it narrows, and how much
 
 
 def four(W):

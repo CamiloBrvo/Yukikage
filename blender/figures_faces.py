@@ -1,9 +1,9 @@
-"""Ten sculpted faces for the people kit, all on the skull of the hero (hero_face.py), so that every hair style and hat fits every face.   items face_<name>
+"""Thirteen sculpted faces (the four children: figures_kids.py) for the people kit, all on the skull of the hero (hero_face.py), so that every hair style and hat fits every face.   items face_<name>
 Blender -b --factory-startup -P blender/figures_faces.py -- <name ...|all>"""
 import math, os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import human_lib as H, hero_kit as K, hero_face as FA, figures_core as Q
+import human_lib as H, hero_kit as K, hero_face as FA, figures_core as Q, figures_kids as KI
 from human_lib import V, F, ss, mix, bump, rgb, unit, TAU, smin, smax, ell, rcone, chain, rotm, noise, fbm, curve
 from hero_kit import v2
 OLD, KID = 1., 1.
@@ -11,7 +11,7 @@ OLD, KID = 1., 1.
 
 class Face(FA.HeroFace):
     """the hero's sculpt through a soft warp of space (jaw, chin, nose, lips) plus flesh. Multipliers around 1, metres where noted (m)"""
-    D = dict(jaw=1., chin=0., chinw=1., nose=1., nosew=1., nosel=0., mouth=1., fill=0., fat=0., jowl=0., brow_soft=0., bag=0., hump=0., open=.72, slant=9, eye=1.02, lips=1.05, neck=.95, age=0., cleft=0., short=0., smile=0.)
+    D = dict(jaw=1., chin=0., chinw=1., nose=1., nosew=1., nosel=0., mouth=1., fill=0., fat=0., jowl=0., brow_soft=0., bag=0., hump=0., open=.72, slant=9, eye=1.02, lips=1.05, neck=.95, age=0., cleft=0., short=0., smile=0., puff=0.)
     def __init__(s, **k):
         q = {**s.D, **k}; s.k = q; super().__init__(open=q['open'], slant=q['slant'], eye=q['eye'], lips=q['lips'], neck=q['neck']); s.jawk = q['jaw']
     def warp(s, P):
@@ -23,6 +23,7 @@ class Face(FA.HeroFace):
         if k['fill']: d = smin(d, ell(P, (.0455 * j, -.0400, 1.6120 + .003 * k['short']), np.array((.0120, .0215, .0200)) * (.82 + .22 * k['fill']), rotm(0, 0, 26)), .030); d = smin(d, ell(P, (.0530 * j, -.0100, 1.612), (.0070, .0200, .0260)), .022)
         if k['fill']: d = smin(d, rcone(P, (.0400 * j, -.0160, 1.6040), (.0140, -.0600, 1.5660 + .003 * k['short']), .0165, .0135), .024)
         if k['fat']: d = smin(d, ell(P, (.0420 * j, -.0480, 1.6050), np.array((.0200, .0220, .0220)) * (.8 + .35 * k['fat'])), .020); d = smin(d, ell(P, (0, -.040, 1.556), (.042 * j, .036, .016 + .006 * k['fat'])), .022)
+        if k['puff']: d = smin(d, ell(P, (0, -.0270, 1.5945), np.array((.0565 * j, .0530, .0455)) * (.94 + .06 * k['puff'])), .024)          # children: one round volume from cheek to chin
         if k['jowl']: d = smin(d, ell(P, (.0370 * j, -.0450, 1.5700), np.array((.0125, .0190, .0135)) * (.8 + .3 * k['jowl'])), .014)
         if k['brow_soft']: d = smin(d, ell(P, (0, -.0400, 1.6880), (.0500, .0420, .0330)) - .0015 * k['brow_soft'], .016)
         if k['hump']: d = smin(d, chain(P, [(0, -.0880, 1.6480, .0045), (0, -.0985, 1.6330, .0052 + .001 * k['hump'])]), .008)
@@ -41,7 +42,7 @@ class Face(FA.HeroFace):
 def skin(face, tone='cf9f80', shadow='86503e', lip='ab6456', stubble=0., brow=dict(), blush=.5, paint_=None, spots=0., shave=.55, lash=0., seed=0, scar=()):
     """see hero_face.skin; brow: w thickness, c colour, lift (m, outer end), n hairs, up (m)"""
     tone, shadow, lip = (rgb(c) for c in (tone, shadow, lip)); warm = np.clip(tone * V(1.02, .70, .62), 0, 1); cool = tone * V(.82, .84, .90); a_ = face.k['age']; B = {**dict(w=1., c='2a1f1b', lift=0., n=260, up=0., a=1.), **brow}; bc = rgb(B['c'])
-    bz = lambda t: FA.brow_z(t) + B['up'] + B['lift'] * np.asarray(t) ** 1.3
+    bz = lambda t: FA.brow_z(t) + B['up'] + B['lift'] * np.asarray(t) ** 1.3 + B.get('inner', 0) * np.clip(1 - np.asarray(t) / .6, 0, 1) ** 1.4
     @v2
     def paint(q):
         P, N = q.P, q.N; W = face.warp(P).astype(float); wz, wx = W[:, 2], np.abs(W[:, 0]); x, y, z = P.T; ax = np.abs(x); fr = ss(-.02, -.05, y); hd = ss(1.535, 1.55, z); n = fbm(P, 34, 3 + seed); h = np.zeros(len(P)); ro = np.full(len(P), .56)
@@ -90,11 +91,10 @@ FACES = {
     'maid': (dict(WOMAN), dict(tone='e0b79c', lip='b4574f', blush=.42, lash=.9, brow=dict(w=.62, lift=-.0035, up=.003, n=200), paint_=rouge)),
     'mother': (dict(WOMAN, jaw=.97, smile=.0024, fill=.7, fat=.15, chinw=.95, chin=.0005, nosew=1.02, open=.78, slant=4, age=.12), dict(tone='d3a488', lip='a95a50', blush=.65, lash=.5, brow=dict(w=.80, lift=-.005, up=.0035, n=220))),
     'granny': (dict(WOMAN, smile=.003, jaw=.98, fill=.2, jowl=.45, chin=.002, nosew=1.12, nose=.98, open=.54, slant=-2, bag=.9, age=.95, lips=.78, eye=1.02), dict(tone='c89b7e', lip='9c5f53', blush=.7, spots=.7, brow=dict(w=.7, c='a8a29b', lift=-.002, up=.002, a=.8, n=170))),
-    'boy': (dict(jaw=.96, short=1., smile=.0025, fill=.8, fat=.25, brow_soft=1.4, chinw=1., chin=.001, nose=.70, nosew=.98, nosel=.002, lips=1.12, mouth=.84, open=1.08, slant=3, eye=1.26, neck=.78), dict(tone='d9a98a', lip='b8645a', blush=1.0, brow=dict(w=.85, up=.006, lift=-.007, n=200), shave=.35)),
-    'girl': (dict(jaw=.93, short=1., smile=.0025, fill=.8, fat=.2, brow_soft=1.4, chinw=.95, chin=.002, nose=.66, nosew=.90, nosel=.002, lips=1.18, mouth=.80, open=1.12, slant=5, eye=1.30, neck=.76), dict(tone='e2b699', lip='c0615a', blush=1.0, lash=.8, brow=dict(w=.6, up=.007, lift=-.007, n=170), shave=.35)),
     'geisha': (dict(WOMAN, jaw=.88, open=.80, slant=9), dict(tone='e2bca4', lip='a51f1f', blush=.3, lash=1.3, brow=dict(w=.55, up=.003, lift=.001, n=200, c='3a2320'), paint_=oshiroi)),
+    **KI.FACES,
 }
-IRIS = {'elder': '4a3a30', 'granny': '46362c', 'rough': '34200f', 'boy': '452a16', 'girl': '4a2b17'}
+IRIS = {'elder': '4a3a30', 'granny': '46362c', 'rough': '34200f', **KI.IRIS}
 
 
 def zone(P):
@@ -102,7 +102,7 @@ def zone(P):
     a = np.abs(np.arctan2(P[:, 0], -(P[:, 1] - .01))); e = P[:, 2] - FA.hairline(a); s = (e > .004) & (P[:, 2] > 1.55) & ~((np.abs(P[:, 0]) > .077) & (P[:, 2] < 1.665) & (P[:, 1] < .03)); return np.where(s, np.where(a > 1.10, Q.NAPE, Q.CROWN), Q.FACEZ)
 def tuck(p):
     """the chest hides under the collars instead of touching them"""
-    x, y, z = p.P.T; c = np.stack([x * 0, x * 0 + .008, z], 1); k = ss(1.480, 1.445, z) * np.maximum(ss(.030, .075, np.abs(x)), ss(-.045, -.01, y)) + .3 * ss(1.40, 1.33, z); p.P = p.P - unit(p.P - c) * (.0085 * np.clip(k, 0, 1))[:, None]
+    x, y, z = p.P.T; c = np.stack([x * 0, x * 0 + .008, z], 1); k = ss(1.480, 1.445, z) * np.maximum(ss(.030, .075, np.abs(x)), ss(-.045, -.01, y)) + .3 * ss(1.40, 1.33, z); p.P = p.P - unit(p.P - c) * (.0085 * np.clip(k, 0, 1) + .018 * ss(1.500, 1.482, z) * ss(.064, .080, np.abs(x)) + .012 * ss(1.42, 1.36, z) * ss(.036, .060, np.abs(x)))[:, None]
 def parts(name, tris=(3300, 950, 180), low=1.31):
     kf, kp = FACES[name]; f_ = Face(**kf); f, P, T = FA.bust_mesh(f_, H.Body(neck=.80), h=.0024, fine=.0013, low=low); x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]; fr = ss(-.035, -.06, y); g = lambda cx, wx, cz, wz: np.exp(-(((x - cx) / wx) ** 2 + ((z - cz) / wz) ** 2) ** 2) * fr
     keep = np.clip(np.maximum.reduce([g(.031, .021, 1.652, .013), g(0, .029, 1.582, .011) * .92, g(0, .019, 1.608, .013) * .9, ss(.069, .076, x) * (np.abs(z - 1.638) < .036) * .60, fr * (z > 1.535) * (z < 1.72) * .52, .22 * (z > 1.53) * (z < 1.70), .05 * (z > 1.47)]), 0, 1); m = (P[T][:, :, 2].min(1) > low) & (np.abs(P[T][:, :, 0]).max(1) < .122)
@@ -113,7 +113,9 @@ def parts(name, tris=(3300, 950, 180), low=1.31):
     for i in (0, 1): a, b = sk[i].lods[:2]; b.ST = b.ST * a.ST.reshape(-1, 2).max(0) / b.ST.reshape(-1, 2).max(0)
     sk[2].lods[1] = sk[3].lods[1] = None; return [p] + sk
 
+def build(n): Q.build('face_' + n, parts(n), (512, 512), ao=.12, strength=.7, post=(lambda L: KI.bend(L, **KI.BEND[n])) if n in KI.BEND else None)
+
 
 if __name__ == '__main__':
     A = sys.argv[sys.argv.index('--') + 1:]
-    for n in (FACES if A[0] == 'all' else A): Q.build('face_' + n, parts(n), (512, 512), ao=.12, strength=.7)
+    for n in (FACES if A[0] == 'all' else A): build(n)

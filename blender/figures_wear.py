@@ -165,6 +165,12 @@ def lacquer(tone='26262b', lace='a63a2c', rows=6, cell=.022, gold=None):
 SAYA, LQ = False, lacquer                                                           # figures_foes: room for a scabbard at the left hip; other lacquer
 # ---------------------------------------------------------------- pieces
 def robe(p, zone=MAIN, amp=.0035, seed=1, rc=None, isl='robe', **k): return conv(capture(FK.robe, n=120, m=70, isl='robe', **k), p, zone, rc and {'robe': rc}, amp, (13, 3.2), th=.0055, seed=seed, isl=isl)
+def lap(o, line):
+    """a collar crossed at the throat: the lower band disappears under the upper one instead of coming out on the other side"""
+    for k in o if line else ():
+        for p in k.each():
+            if p.isl in ('eri', 'under', 'under2'): p.cull(p.P[p.T].mean(1)[:, 2] > (1.372 if p.isl == 'eri' else 1.395))
+    return o
 def deeper(o, d=.0055):
     """the under layer (zone INNER) sits deeper in the front, so that the collars do not cut through each other"""
     done = set()
@@ -174,7 +180,7 @@ def deeper(o, d=.0055):
             if q is None or id(q) in done: continue
             done.add(id(q)); P = q.P = np.array(q.P, float); P[:, 1] += d * ss(.02, -.05, P[:, 1]) * ss(1.50, 1.44, P[:, 2])
     return o
-def bodice(p, eri, under=None, zones=None, amp=.0032, off=.008, seed=2, fold=.004): return deeper(conv(capture(lambda c: FK.bodice(c, c, c if under is not None else None, off=off, rows=66, cols=30, fold=fold)), {'bodice': p, 'eri': eri, 'eri2': eri, 'under': under, 'under2': under}, zones, None, amp, (15, 9), th=0, seed=seed))
+def bodice(p, eri, under=None, zones=None, amp=.0032, off=.008, seed=2, fold=.004, line=None, wd=.019): return lap(deeper(conv(capture(lambda c: FK.bodice(c, c, c if under is not None else None, off=off, rows=66, cols=30, fold=fold, line=line, wd=wd)), {'bodice': p, 'eri': eri, 'eri2': eri, 'under': under, 'under2': under}, zones, None, amp, (15, 9), th=0, seed=seed)), line)
 SL = dict(short=[(.205, .0640), (.232, .066), (.246, .0650)], long=[(.22, .0625), (.275, .0610), (.32, .0615), (.37, .0625), (.42, .0620), (.46, .0620), (.492, .0630)], tight=[(.23, .056), (.275, .0535), (.32, .052), (.37, .049), (.42, .043), (.46, .038), (.510, .035)], wide=[(.22, .0650), (.275, .0680), (.32, .0720), (.37, .0760), (.42, .0790), (.455, .0800), (.492, .0800)])
 def sleeves(p, kind='wide', zone=MAIN, pocket=None, grow=0., seed=1, end=None, isl='sleeve', amp=1., rc=((15, 16), (7, 9), (4, 6)), lining=True):
     """soft tube with rings at the elbow and a hanging pocket"""
@@ -350,22 +356,91 @@ def woodcutter():
     r = conv(capture(FK.roll, n=90, m=40, h=1.500, r=(.030, .032), rad=(.092, .100)), fur('5a4330', 'a78d68', under=True), FREE, None, .006, (30, 30)); return o + u + s + r + obi(leather('4d3420'), .985, 1.035, .048, 0, FREE) + [blob((-.150, -.075, .955), (.034, .024, .046), leather('7a5534'), FREE, one('hips'), 'pouch', .8, ((7, 10), (4, 6), None))]
 def yukata():
     p = fab('e6e6e6', '8f8f8f', pat=waves(.075, .42), hemc=.010, wv=.7); o = bodice(p, p, None, {'eri': MAIN, 'eri2': MAIN}, off=.006) + sleeves(p, 'wide', pocket=.075) + robe(p, hem=.125, k=8, fold=.8) + obi(fab('c8c8c8', '555555', pat=stripes(.026, .3, .6, 1)), .965, 1.03, .026, 2) + sash(fab('c8c8c8', '555555'), SECOND, z=1.0, off=.030, h=.008, knot=(-.05, -.15)) + bare_leg(.40) + feet('bare', INNER, 'geta'); return o + [tp(np.c_[spline([(.128, .02, 1.455), (.118, -.03, 1.460), (.098, -.075, 1.40), (.085, -.12, 1.31), (.09, -.13, 1.26)], 10), np.linspace(.018, .026, 10), np.full(10, .008)], 8, fab('f0f0f0', 'a0a0a0', pat=stripes(.08, .12, .55, 1)), 2, INNER, w_bd, 'towel', up=(1, 0, 0))]
+def slope(o, dx=.006, dz=.014):
+    """narrower, softer shoulders: everything around the head of the arm moves towards the neck, the elbow stays"""
+    done = set()
+    for k in o:
+        for p in k.each():
+            if id(p) in done: continue
+            done.add(id(p)); P = np.array(p.P, float); a, _ = H.arm_s(P); m = ss(.055, .150, np.abs(P[:, 0])) * ss(.27, .08, a) * ss(1.16, 1.32, P[:, 2]); P[:, 0] -= np.sign(P[:, 0]) * dx * m; P[:, 2] -= dz * m; p.P = P
+    return o
+STR = lambda: fab(pat=stripes(.030, .26, 1.45, 0, True), hemc=.012)
+OBI = lambda pat: fab('c0c0c0', '4c4c4c', pat=pat)
+def kim(p, obip, bow=.9, pocket=.055, sl=True, under=True, z1=1.13, kind='wide', off=.027, line=None):
+    """the kimono of the village women, without anything over it"""
+    return bodice(p, fab('dcdcdc', '7c7c7c'), fab('ececec', '9a9a9a') if under else None, {'eri': INNER, 'eri2': INNER}, off=.008, line=line) + (sleeves(p, kind, pocket=pocket, grow=-.004) if sl else []) + robe(p, hem=.080, rx=(.158, .192, .168, .162), ry=(.120, .146, .142, .144), k=8) + obi(obip, .985, z1, off, 1) + (bigbow(obip, SECOND, 0, 1.07, bow) if bow else []) + feet('tabi', INNER, 'zori')
+def under_cape(o):
+    """what a cape hides is taken away, so that nothing can come through it at the shoulder"""
+    for k in o:
+        for p in k.each():
+            if p.isl in ('eri', 'eri2', 'under', 'under2'): p.cull(p.P[p.T].mean(1)[:, 2] > 1.27)
+            if p.isl == 'sleeve': p.cull(H.arm_s(p.P[p.T].mean(1))[0] > .095)
+    return [k for k in o if k.each()[0].isl != 'core']
+def fall(o):
+    """a cape falls in one line from the neck over the point of the shoulder, without pads"""
+    done = set()
+    for k in o:
+        for p in k.each():
+            if id(p) in done: continue
+            done.add(id(p)); P = np.array(p.P, float); x = np.abs(P[:, 0]); L = 1.522 - .30 * np.maximum(x - .080, 0) - 1.7 * np.maximum(x - .080, 0) ** 2; d = P[:, 2] - L; P[:, 2] -= .5 * (d + np.sqrt(d * d + .012 ** 2)) * ss(.075, .11, x); p.P = P
+    return o
+def tuck(o):
+    """the dark filling of the armpit must not come out on the chest"""
+    for k in o:
+        for p in k.each():
+            if p.isl == 'core': c = p.P[p.T].mean(1); p.cull(~((c[:, 1] < -.045) & (np.abs(c[:, 0]) < .150)))
+    return o
+def front(o, x=.09, names=('obi',)):
+    """a belt under a jacket: only what the opening shows"""
+    for k in o:
+        for p in k.each():
+            if p.isl in names: c = p.P[p.T].mean(1); p.cull((c[:, 1] < -.03) & (np.abs(c[:, 0]) < x))
+    return o
 def kimono():
-    """village woman: warm kimono, apron, thick shawl"""
-    p = fab(pat=stripes(.030, .26, 1.45, 0, True), hemc=.012); sh = fab(pat=both(plaid(.075, .62)), wv=2.2, pitch=.0045); return bodice(p, fab('8c8c8c', '3a3a3a'), fab('ececec', '9a9a9a'), None, off=.008) + sleeves(p, 'wide', pocket=.055, grow=-.002) + robe(p, hem=.080, rx=(.158, .192, .168, .162), ry=(.120, .146, .142, .144), k=8) + obi(fab('c0c0c0', '4c4c4c', pat=leaves(.03, 1.4)), .985, 1.13, .027, 1) + bigbow(fab('c0c0c0', '4c4c4c', pat=leaves(.03, 1.4)), SECOND, 0, 1.07, .9) + cape(sh, .175, 1.225, 1.20, ACCENT, .028, amp=1.1, seed=5, th=.006) + scarf(sh, ACCENT, h=1.505, r=(.028, .030), rad=(.084, .090)) + feet('tabi', INNER, 'zori')
+    """plain wrap: crossed close at the throat, small checks, printed belt with a cord"""
+    p = fab(pat=dots(.020, .15, 1.45), hemc=.012); b = OBI(leaves(.03, 1.4)); return slope(tuck(kim(p, b, line=FK.CLOSED)) + sash(fab('d8d8d8', '7a7a7a'), z=1.06, off=.036, h=.006, knot=(.0, -.165), ends=((-.012, .035), (.014, .045))))
+def shawl():
+    """old women: kimono under a thick checked wool shawl that lies out over the sleeves"""
+    sh = fab(pat=both(plaid(.075, .62)), wv=2.2, pitch=.0045); return under_cape(slope(kim(STR(), OBI(stripes(.030, .3, .6, 1)), z1=1.09))) + fall(cape(sh, .175, 1.215, 1.19, ACCENT, .043, amp=1.0, seed=5, th=.006, w=w_bd) + scarf(sh, ACCENT, h=1.503, r=(.026, .028), rad=(.086, .094)))
+def haori():
+    """townswoman: long open jacket with a printed hem over the kimono, dark collar, cord at the breast"""
+    p = STR(); q = fab(pat=sprays(.15, 1.5, 4, .85), hemc=.012, wv=.7, rough=.8); return slope(front(hide(kim(p, OBI(leaves(.03, 1.4)), 0, sl=False, z1=1.10, off=.022)), .082) + coat(q, .066, .46, ACCENT, .010, .52, .022, fab('e2e2e2', '8a8a8a'), erizone=ACCENT, ew=.021) + sleeves(q, 'wide', ACCENT, pocket=.070, grow=.001) + [k for k in haorihimo() if k])
+def hanten():
+    """padded work jacket to the hip, quilted, black collar, over a short apron"""
+    p = fab(pat=kasuri(1.5, .034), hemc=.012); q = fab(pat=both(quilt(.040), stripes(.080, .22, .72)), hemc=.012); return slope(front(hide(kim(p, OBI(stripes(.030, .3, .6, 1)), 0, sl=False, z1=1.05, off=.022)), .07) + panel(fab('e4e4e4', '8f8f8f', pat=stripes(.004, .5, .94), hemc=.012), .97, .36, 50, gx=.010) + coat(q, .040, .74, ACCENT, .014, .55, .026, fab('2c2a2e', '141316', '39363c'), erizone=FREE, ew=.023) + sleeves(q, 'long', ACCENT, pocket=.020, grow=.007))
+def mino():
+    """kimono under a short cape of rice straw, towel at the neck"""
+    p = STR(); return under_cape(slope(kim(p, OBI(stripes(.030, .3, .6, 1)), 0, z1=1.07) + panel(fab('d0d0d0', '6f6f6f', pat=patches(.8, 5), hemc=.012), 1.02, .34, 70, gx=.016))) + fall(cape(strawp(frayd=.24), .200, 1.09, 1.04, FREE, .046, amp=1.4, seed=3, isl='mino1', rc=((8, 30), (5, 16), (3, 9)), th=0, folds=17, crumb=.006, w=w_bd) + cape(strawp('d0b174', frayd=.35), .10, 1.29, 1.26, FREE, .060, amp=1.1, seed=8, isl='mino2', rc=((7, 30), (4, 15), None), th=0, folds=21, crumb=.006, w=w_bd) + scarf(fab('c8c8c8', '585858', pat=dots(.030, .22, 1.5)), ACCENT, h=1.505, r=(.019, .021), rad=(.086, .096)))
+def uchikake():
+    """lady of the castle: ivory silk with a gold belt, two coloured under collars, a long embroidered mantle with a padded red hem that trails"""
+    sk = dict(wv=.35, rough=.70, cavk=.9); iv = fab('f0ece2', 'b4aa9c', pat=leaves(.060, 1.12), **sk); m = fab('d6d6d6', '707070', pat=sprays(.17, 1.75, 6, 1.25), hemc=.010, **sk); red = fab('b8322a', '701814', wv=.4, rough=.55); go = fab('c9a45a', '6e4f1e', pat=both(leaves(.034, 1.35), stripes(.09, .10, 1.4, 1)), wv=.6, rough=.45)
+    o = bodice(iv, fab('efe9dc', 'a89c8c', wv=.4), red, {'bodice': FREE, 'eri': FREE, 'eri2': FREE, 'under': FREE, 'under2': FREE}, off=.008) + robe(iv, FREE, hem=.050, k=8, rx=(.158, .188, .170, .186), ry=(.120, .144, .144, .168)) + obi(go, .985, 1.150, .028, 0, FREE) + sash(red, FREE, z=1.07, off=.036, h=.007, knot=(.0, -.165), ends=((-.02, .05), (.02, .06))) + feet('tabi', INNER, 'zori')
+    front(o, .10, ('obi', 'sash')); top = coat(m, .078, .60, MAIN, .012, .5, .026, fab('d6d6d6', '707070', **sk), erizone=SECOND, ew=.026); n = len(top) - 2; top = [k for k in top if k.each()[0].isl != 'cer' and k.each()[0].isl != 'skirt'] ; path = [(0, .098, 1.492), (.050, .072, 1.496), (.077, .010, 1.484), (.084, -.050, 1.432), (.088, -.10, 1.30), (.090, -.11, 1.15), (.092, -.105, 1.00)]
+    k = np.linspace(-1, 1, 7); c = project(BODY, spline(path, 60), .036); N = unit(H.grad(BODY, c.astype(F))); T = unit(np.gradient(c, axis=0)); B = unit(np.cross(T, N)); G = c[:, None] + B[:, None] * (.025 * k)[None, :, None] + N[:, None] * np.array([-.008, .002, .005, .006, .005, .002, -.008])[None, :, None]; e = gp(G, fab('d6d6d6', '707070', **sk), ((22, 5), (9, 3), (5, 2)), SECOND, w=w_bd, out=V(0, .01, 1.2), isl='cer'); top += [e, e.mirror()]
+    G = capture(FK.robe, hem=.012, top=1.06, n=150, m=80, a0=27, over=-54, rx=(.200, .222, .232, .262), ry=(.158, .180, .196, .262), z_keys=(1.06, .80, .45, .012), k=11, fold=.9, slit=0)[0].P0; t = np.linspace(0, 1, 80)[:, None]; b = ss(.0, .5, (G[..., 1] - .02) / .24); G[..., 1] += .10 * b * ss(.62, 1, t) ** 1.5
+    top.append(gp(crumple(dense(G, 90, 160), False, lambda P: np.stack([P[..., 0] * 0, P[..., 1] * 0, P[..., 2]], -1), .003, (12, 2.8), 9), m, ((18, 42), (8, 20), (4, 10)), MAIN, th=.007, hem=1, w=lambda P: FK.w_robe(P), out=lambda P: np.stack([P[..., 0] * 0, P[..., 1] * 0, P[..., 2]], -1), isl='uchi', dens=.9, cav=1.2)); h = tp(np.c_[G[-1, ::5] + V(0, 0, .008), np.full(len(G[-1, ::5]), .013)], 6, red, 3, FREE, lambda P: FK.w_robe(P), 'fuki', n1=4, step=2, up=(0, 0, 1)); top.append(h)
+    for cs, sg in ((slice(0, 7), 1), (slice(-7, None), -1)): q = G[:, cs].copy(); q[..., 1] -= .007 + .004 * np.cos(np.linspace(-1.4, 1.4, 7))[None]; top.append(gp(q, fab('d6d6d6', '707070', **sk), ((16, 4), (7, 3), (4, 2)), SECOND, w=lambda P: FK.w_robe(P), out=lambda P: P * V(0, 0, 1) + V(0, .1, 0), isl='uedge'))
+    return slope(o) + slope(top + sleeves(m, 'wide', MAIN, pocket=.165, grow=.004, seed=3))
 def happi():
     """townsman, craftsman: short coat with a crest on the back, close trousers"""
     def crest(q, c, h): x, z = q.P[:, 0], q.P[:, 2]; r = np.hypot(x, z - 1.335); m = (q.P[:, 1] > .03) * np.maximum(ss(.074, .072, r) * ss(.062, .064, r), ss(.050, .048, np.abs(x) + np.abs(z - 1.335)) * (1 - ss(.026, .024, np.abs(x) + np.abs(z - 1.335)))); m = np.maximum(m, bump(q.st[:, 1] * 0 + z, .70, .012) * 1.); return lay(c * .86, m, 1.75), h
     p = fab(pat=crest, hemc=.012); return hide(bodice(PLd, PL, None, {'bodice': INNER, 'eri': INNER, 'eri2': INNER}, off=.007)) + coat(p, .052, .63, MAIN, .008, .55, .018, fab('e4e4e4', '808080', pat=stripes(.030, .5, .45, 1))) + sleeves(p, 'wide', pocket=.012, grow=.004, end=.44) + trousers(fab('b0b0b0', '3c3c3c', dirt=.5)) + sash(fab(pat=stripes(.02, .4, .6, 1)), z=1.0, off=.040, h=.020) + feet('tabi', INNER, 'waraji')
+KID = dict(line=FK.CLOSED, wd=.022)
+def small(o): return slope(tuck(o), .014, .024)
 def boy():
-    """short padded kimono, sleeveless red vest, bare knees, straw sandals"""
-    p = fab(pat=kasuri(1.6, .036), hemc=.012); return hide(bodice(p, PLd, None, off=.012)) + sleeves(p, 'wide', pocket=.030, grow=.006, end=.42) + robe(p, hem=.42, rx=(.170, .206, .200, .20), ry=(.128, .156, .158, .158), z_keys=(1.02, .80, .5, .42), k=8, rc=((13, 40), (6, 18), (3, 9))) + sash(fab('d6d6d6', '6a6a6a'), z=1.0, off=.040, h=.022) + coat(fab('dadada', '6c6c6c', pat=quilt(.044)), .060, .80, SECOND, .012, .5, .026, PLd, sewn=False) + bare_leg(.60) + feet('bare', INNER, 'waraji')
+    """short padded kimono closed at the throat, cord belt, leggings, straw sandals"""
+    p = fab(pat=kasuri(1.6, .036), hemc=.012); return small(bodice(p, fab('d2d2d2', '6a6a6a'), None, off=.014, **KID) + sleeves(p, 'long', pocket=.022, grow=-.002, end=.455) + robe(p, hem=.47, rx=(.168, .206, .222, .224), ry=(.126, .160, .184, .186), z_keys=(1.02, .80, .5, .47), k=8, rc=((13, 40), (6, 18), (3, 9))) + sash(fab('d6d6d6', '6a6a6a'), z=.995, off=.040, h=.018) + trousers(fab('c2c2c2', '5a5a5a', pat=patches(.72, 4), dirt=.4), 'lean') + shins(garter=PLd) + feet('tabi', INNER, 'waraji'))
 def girl():
-    """bright kimono with blossoms, soft sash tied in a large bow, padded collar"""
-    p = fab('dadada', '727272', pat=sprays(.11, 1.6, 5), hemc=.012); s = fab('d8d8d8', '7a7a7a', wv=.6); return bodice(p, fab('e0e0e0', '808080'), None, off=.011) + sleeves(p, 'wide', pocket=.075, grow=.004, seed=4) + robe(p, hem=.150, rx=(.166, .198, .186, .188), ry=(.126, .150, .152, .160), k=9) + obi(s, .975, 1.10, .030, 4) + bigbow(s, SECOND, .26, 1.06, 1.15) + feet('tabi', INNER, 'zori')
-OUTFITS = {k: f for k, f in dict(farmer=farmer, merchant=merchant, monk=monk, miko=miko, fisherman=fisherman, innkeeper=innkeeper, blacksmith=blacksmith, guard=guard, musician=musician, traveller=traveller, woodcutter=woodcutter, yukata=yukata, kimono=kimono, happi=happi, boy=boy, girl=girl).items()}
+    """bright kimono with blossoms, thick collar crossed under the chin, soft sash tied in a large bow"""
+    p = fab('dadada', '727272', pat=sprays(.11, 1.6, 5), hemc=.012); s = fab('d8d8d8', '7a7a7a', wv=.6); return small(bodice(p, fab('e0e0e0', '808080', pat=dots(.016, .20, .72)), None, off=.013, **KID) + sleeves(p, 'wide', pocket=.060, grow=-.004, seed=4) + robe(p, hem=.150, rx=(.166, .198, .186, .188), ry=(.126, .150, .152, .160), k=9) + obi(s, .975, 1.10, .032, 4) + bigbow(s, SECOND, .26, 1.06, 1.15) + feet('tabi', INNER, 'zori'))
+def kidcoat():
+    """small ones: quilted coat as round as a dumpling, wool scarf, trousers in straw boots"""
+    p = fab(pat=both(quilt(.048), dots(.096, .11, 1.5)), hemc=.014); o = bodice(p, fab('c4c4c4', '555555'), None, off=.026, **KID) + sleeves(p, 'long', pocket=.018, grow=.006, end=.47) + coat(p, -.035, .66, MAIN, .022, .72, .030)[2:]
+    return small(o + sash(fab('d6d6d6', '6a6a6a'), SECOND, z=1.0, off=.050, h=.016) + trousers(fab('b8b8b8', '4c4c4c', dirt=.4), 'balloon') + feet(sole='boot') + scarf(fab('d0d0d0', '686868', pat=stripes(.060, .30, .62, 0), wv=2., pitch=.0045), ACCENT, h=1.500, r=(.025, .028), rad=(.078, .086)))
+OUTFITS = {k: f for k, f in dict(farmer=farmer, merchant=merchant, monk=monk, miko=miko, fisherman=fisherman, innkeeper=innkeeper, blacksmith=blacksmith, guard=guard, musician=musician, traveller=traveller, woodcutter=woodcutter, yukata=yukata, kimono=kimono, happi=happi, boy=boy, girl=girl, shawl=shawl, haori=haori, hanten=hanten, mino=mino, uchikake=uchikake, kidcoat=kidcoat).items()}
 
 
+TILE = dict(boy=(768, 512), girl=(768, 512))
 def hands():
     pt = HD.paint('f4f0ee'); L = []
     for t, h in ((500, .0019), (150, .0024), (48, .003)): p = HD.hand('L', pt, tris=t, mat=SK, start=-.075, isl='hand', h=h); p.occ = False; L.append(p)
@@ -376,5 +451,5 @@ def hands():
 def build(names):
     for n in names:
         if n == 'hands': Q.build(n, hands(), (512, 512), ao=.05, strength=.5)
-        elif n.startswith('out_'): X, T = H.surface_nets(lambda P: H.smin(FACE(P), BODY(P), .02), H.axis(-.13, .13, .012), H.axis(-.14, .14, .012), H.axis(1.46, 1.80, .012)); Q.build(n, OUTFITS[n[4:]](), (1024, 768), ao=.20, strength=.85, extra=[H.Part(X, T, np.zeros((len(T), 3, 2)), CL)])
+        elif n.startswith('out_'): X, T = H.surface_nets(lambda P: H.smin(FACE(P), BODY(P), .02), H.axis(-.13, .13, .012), H.axis(-.14, .14, .012), H.axis(1.46, 1.80, .012)); Q.build(n, OUTFITS[n[4:]](), TILE.get(n[4:], (1024, 768)), ao=.20, strength=.85, extra=[H.Part(X, T, np.zeros((len(T), 3, 2)), CL)])
         else: import figures_tools as FT; FT.build([n])

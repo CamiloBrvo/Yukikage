@@ -117,9 +117,9 @@ def near_tint(p, q):
     p.tint = o
 
 
-def build(name, parts, size=(512, 512), ao=.18, strength=.9, floor=.32, samples=24, extra=(), rigid=False):
-    """parts: [KP]. extra: Parts that only cast occlusion. rigid: a tool without skin"""
-    parts = [k for k in parts if k is not None]; return finish(name, parts, paint_tile(parts, *size), size, ao, strength, floor, samples, extra, rigid)
+def build(name, parts, size=(512, 512), ao=.18, strength=.9, floor=.32, samples=24, extra=(), rigid=False, post=None):
+    """parts: [KP]. extra: Parts that only cast occlusion. rigid: a tool without skin. post(parts): moves the points once they are painted"""
+    parts = [k for k in parts if k is not None]; M = paint_tile(parts, *size); post and post(parts); return finish(name, parts, M, size, ao, strength, floor, samples, extra, rigid)
 
 
 def finish(name, parts, M, size, ao=.18, strength=.9, floor=.32, samples=24, extra=(), rigid=False):

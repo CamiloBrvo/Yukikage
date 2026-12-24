@@ -38,7 +38,7 @@ def main():
     def sun(n, rot, e, col): l = bpy.data.objects.new(n, bpy.data.lights.new(n, 'SUN')); sc.collection.objects.link(l); l.rotation_euler = [math.radians(a) for a in rot]; l.data.energy = e; l.data.color = col
     sun('_fill', (65, 0, -60), .7, (.7, .82, 1)); sun('_rim', (-60, 0, 20), 1.6, (.75, .85, 1)); T = []
     for sp in SPEC:
-        q = sp.split(':'); who, shot, clip, t, l = (q + [''] * 4)[:5]; l = int(l or 0); who, *sc_ = who.split('^'); who, *bd = who.split('@'); who, *tn = who.split('~'); sc_ = [float(v) for v in sc_[0].split(',')] if sc_ else [1.]; tint = dict(v.split('=') for v in tn[0].split(',')) if tn else {}; tint.setdefault('skin', next((Q.tone(n[5:]) for n in who.split('+') if n.startswith('face_')), 'd3a488')); tint['shave'] = 'monk' if not 'hair_' in who else 'crown' if 'hair_chonmage' in who else ''
+        q = sp.split(':'); who, shot, clip, t, l = (q + [''] * 4)[:5]; l = int(l or 0); who, *sc_ = who.split('^'); who, *bd = who.split('@'); who, *tn = who.split('~'); sc_ = [float(v) for v in sc_[0].split(',')] if sc_ else [1.]; tint = dict(v.split('=') for v in tn[0].split(',')) if tn else {}; tint.setdefault('skin', next((Q.tone(n[5:]) for n in who.split('+') if n.startswith('face_')), 'd3a488')); tint['shave'] = 'monk' if not 'hair_' in who or 'keshi' in who else 'crown' if 'hair_chonmage' in who else ''
         obs = [mesh(n, l, tint, bd[0] if bd else 'usual', arm, sc_[1] if len(sc_) > 1 else 1.) for n in who.split('+')]; obs = [o for o in obs if o]; print('[show]', sp[:70], [o[1] for o in obs], sum(o[1] for o in obs)); arm.scale = [sc_[0]] * 3
         for b in arm.pose.bones: b.matrix_basis = Matrix.Identity(4)
         a = ACT.get(clip or ''); arm.animation_data.action = a

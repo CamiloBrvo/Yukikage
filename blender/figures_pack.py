@@ -24,9 +24,13 @@ class Atlas:
 
 
 def people():
-    t0 = time.time(); C.reset(); S = O.Scene(os.path.join(OUTD, 'people.glb')); face, hair, hat, out, tool = names(); at = Atlas(4096, 4608); place = {}
-    for i, n in enumerate(out): place[n] = (i % 4 * 1024, i // 4 * 768)
-    for i, n in enumerate(face + ['hair']): place[n] = (i % 6 * 512, 3072 + i // 6 * 512)
+    t0 = time.time(); C.reset(); S = O.Scene(os.path.join(OUTD, 'people.glb')); face, hair, hat, out, tool = names(); at = Atlas(4096, 5376); place = {}
+    full = [n for n in out if n[4:] not in W.TILE]; half = [n for n in out if n[4:] in W.TILE]; first = face[:11]          # rows of full outfits: four at the top, one at the bottom
+    assert len(full) <= 20 and len(half) <= 2 and len(face) <= 13
+    for i, n in enumerate(full): place[n] = (i % 4 * 1024, i // 4 * 768 if i < 16 else 4608)
+    for i, n in enumerate(half): place[n] = (1536 + 768 * i, 4096)
+    for i, n in enumerate(face[11:]): place[n] = (3072 + 512 * i, 4096)
+    for i, n in enumerate(first + ['hair']): place[n] = (i % 6 * 512, 3072 + i // 6 * 512)
     place['tool'] = (3072, 3072); place['hands'] = (0, 4096); x = [(3072, 3840), (3584, 3840), (512, 4096), (512, 4352), (1024, 4096), (1024, 4352)]
     big = [n for n in hat if FH.SIZE[n][0] == 512]; small = [n for n in hat if n not in big]
     for n, p in zip(big + small, x): place[n] = p
@@ -45,7 +49,7 @@ FH_first = 'chonmage'
 
 ONE = {
     'villager_m': dict(parts='face_man hair_chonmage out_farmer hands', hat='hat_suge', body='usual', tint=dict(hair='201c1c', main='3a4f78', accent='6a6a70', inner='b9b2a4', second='8a8478')),
-    'villager_f': dict(parts='face_maid hair_bun_low out_kimono hands', body='woman', tint=dict(hair='17151a', main='8a3350', second='a8843c', accent='c0ae90', inner='e4ded2')),
+    'villager_f': dict(parts='face_maid hair_bun_low out_kimono hands', body='woman', tint=dict(hair='17151a', main='8a3350', second='a8843c', accent='e4ded2', inner='e4ded2')),
     'monk': dict(parts='face_elder out_monk hands', body='old', tint=dict(shave='monk', main='34323a', second='b06f28', accent='26242a', inner='dcd6c8')),
     'bandit_a': dict(parts='face_rough hair_crop hair_beard hat_hachimaki foe_a hands', sword='foe_a', body='usual', tint=dict(hair='1c1815', main='5f6470', second='3f4250', accent='6a4a34', inner='6a604e')),
     'bandit_b': dict(parts='face_man hair_ponytail hat_hachimaki foe_b hands', sword='foe_b', body='fine', tint=dict(hair='16151a', main='39435c', second='2c2f3a', accent='9c2c22', inner='38334a')),

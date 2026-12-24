@@ -12,7 +12,7 @@ def run(A):
         if cmd == 'items':
             for n in R:
               try:
-                if n.startswith('face_'): import figures_faces as FF, figures_core as Q; Q.build(n, FF.parts(n[5:]), (512, 512), ao=.12, strength=.7)
+                if n.startswith('face_'): import figures_faces as FF; FF.build(n[5:])
                 elif n.startswith('foe_'): import figures_foes as FO; FO.build([n])
                 elif n == 'hair' or n.startswith('hat_'): import figures_hair as FH; FH.build([n])
                 else: import figures_wear as FW; FW.build([n])

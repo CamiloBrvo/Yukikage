@@ -4,7 +4,7 @@ items: hair (tile only), hair_<style>, hat_<name>"""
 import math, os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import human_lib as H, hero_kit as K, hero_face as FA, hero_hair as HR, figures_core as Q, figures_kit as FK
+import human_lib as H, hero_kit as K, hero_face as FA, hero_hair as HR, figures_core as Q, figures_kit as FK, figures_kids as KI
 from human_lib import V, F, ss, mix, bump, rgb, unit, TAU, spline, project, noise, fbm, tube, sheet, curve
 from hero_kit import v2
 from figures_core import gp, tp, KP, HAIR, FREE, MAIN, SECOND, ACCENT, CL, head
@@ -124,6 +124,63 @@ def under():
     return s.done()
 
 
+# ---------------------------------------------------------------- children (bent with their faces, figures_kids.py)
+def fringe_(s, n=15, lim=.80, z=1.752, L=.074, w=.0135, tint=1., kinds='ab'):
+    """locks combed over the forehead, down to the brows"""
+    for i, a in enumerate(np.linspace(-lim, lim, n)): s.fall(hl, a + s.r.uniform(-.02, .02), z + s.r.uniform(-.004, .006), L * (1 - .10 * abs(a) / lim) * s.r.uniform(.94, 1.06), w * s.r.uniform(.9, 1.15), kinds[i % len(kinds)], lift=.0115 + .003 * (i % 2), out=.10, drift=.10 * a, m=6, tint=tint * s.r.uniform(.85, 1.1))
+def fringe(s, n=15, lim=.80, z=1.752, L=.074, w=.0135, tint=1., kinds='ab', zc=1.682):
+    """a sheet of hair combed over the forehead, cut a finger above the brows, with a few locks on it"""
+    a = np.linspace(-lim, lim, 25); rows = []
+    for t in np.linspace(0, 1, 12): zz = z + .012 + (zc + .010 * np.abs(a / lim) ** 3 - z - .012) * t; P = on(a, zz); X = project(FACE.skull, P, .0100 + .0085 * math.sin(min(1, .25 + t * .75) * math.pi * .62) - .010 * ss(.80, 1, np.abs(a) / lim), 8); X[:, 2] = np.where(t > .3, zz, X[:, 2]); rows.append(X)
+    s.k.append(gp(np.array(rows), v2(lambda q: shorn(q, .955, (311, 523))), ((7, 14), (5, 9), (3, 5)), HAIR, w=head, out=C0, isl='hfrg', dens=.75)); fringe_(s, max(5, n // 2), lim * .92, z + .004, (z - zc) * .80, w * 1.1, tint, kinds)
+def shorn(q, lo=.86, f=(171, 397)): o = strand(q); o['a'] = np.where(q.r > lo + .06 * np.sin(q.c * f[0]) + .05 * np.sin(q.c * f[1]), 0., 1.); o['col'] = o['col'] * (.75 + .25 * ss(1, .3, np.abs(q.r - .35) * 2))[:, None]; return o
+def k_bob():
+    """round bowl of hair, straight fringe on the brows, cut at the jaw"""
+    s = S(43); a = np.arange(48) / 48 * TAU - math.pi; r = s.r; K_, Z_ = [0, .62, .78, .98, 3.15], [1.673, 1.672, 1.612, 1.574, 1.562]; zz = np.interp(np.abs(a), K_, Z_); rows = []
+    for t in np.linspace(0, 1, 20): z = 1.790 + (zz - 1.790) * t ** 1.45; P = on(a, np.maximum(z, 1.60)); P[:, 2] = z; e = .013 + .013 * ss(.2, .8, t) + .006 * ss(.8, 1.5, np.abs(a)) * ss(.2, .7, t) - .006 * ss(.85, 1, t) * ss(.8, 1.3, np.abs(a)); X = project(FACE.skull, P, e, 8); X[:, 2] = np.where(z < 1.69, z, X[:, 2]); f = z < 1.66; X[f, :2] = V(0, .012)[None] + unit(X[f, :2] - V(0, .012)) * np.maximum(np.linalg.norm(X[f, :2] - V(0, .012), axis=1), .092 - .010 * ss(1.60, 1.565, z[f]))[:, None]; rows.append(X)
+    G = np.array(rows); s.k.append(gp(G, v2(lambda q: shorn(q, .965 - .05 * (np.abs(q.c - .5) > .13), (611, 947))), ((10, 30), (7, 18), (5, 10)), HAIR, True, w=head, out=C0, isl='hbob', dens=.75, caps=(True, False)))
+    for i in range(46): b = -math.pi + (i + r.uniform(-.25, .25)) / 46 * TAU; P = np.array([np.interp((b + math.pi) / TAU * 48, np.arange(48), G[k, :, j]) for k in range(1, 15 if abs(b) < .8 else 20) for j in range(3)]).reshape(-1, 3); P = P + unit(P - C0) * r.uniform(.001, .004); s.lock(P, .0125 * r.uniform(.85, 1.2), unit(np.c_[P[:, 0], P[:, 1] - .012, np.maximum(P[:, 2] - 1.66, 0)]), r.choice(list('ab')), 7, tint=r.uniform(.85, 1.1), taper=.7)
+    fringe(s, 15, .84, 1.757, .100, .0140, zc=1.676)
+    return s.done()
+def k_mop():
+    """boy's thick short hair that falls where it likes, one cowlick"""
+    s = S(37); r = s.r; c = V(0, .02, 1.790); s.shell(hl, c, .012, rc=((7, 24), (5, 14), (4, 8)), end=.012, isl='hcrop')
+    for z, n, l, w, li in ((1.778, 10, .080, .016, .017), (1.762, 15, .076, .016, .016), (1.738, 17, .072, .015, .015), (1.708, 17, .064, .014, .013), (1.672, 13, .056, .013, .011), (1.640, 10, .046, .012, .009)):
+        for i in range(n):
+            a = (i + .5 + r.uniform(-.3, .3)) / n * TAU - math.pi; z0 = z + r.uniform(-.006, .006)
+            if z0 < float(hl(np.array([a]))[0]) + .002 or (abs(a) < .9 and z < 1.77): continue
+            s.fall(hl, a, z0, l * r.uniform(.8, 1.2), w * r.uniform(.85, 1.15), r.choice(list('bc')), lift=li * r.uniform(.85, 1.2), out=.30, drift=r.uniform(-.45, .45), m=5, tint=r.uniform(.78, 1.1))
+    fringe(s, 14, .90, 1.758, .098, .0150, kinds='bc'); T_ = V(.010, .040, 1.782)
+    for i in range(4): s.lock(np.array([T_, T_ + V(.004 * i - .004, .008, .016), T_ + V(.010 * i - .012, .024, .024 - .003 * i)]), .0075, V(0, .2, 1), 'c', 4)
+    return s.done()
+def k_keshi():
+    """little boy of Edo: shaved head, a tuft over the forehead, one over each ear, a tied one at the back of the crown"""
+    s = S(39); r = s.r
+    def patch(a0, da, z0, z1, L, n, li=.013, out=.25):
+        a = a0 + np.linspace(-da, da, 15); t = np.linspace(0, 1, 9); G = np.stack([project(FACE.skull, on(a * 1. + (a - a0) * -.35 * (1 - t_), np.full(15, z0 + (z1 - z0) * t_)), .0012 + (.012 if out > 0 else .0075) * math.sin(min(1, t_ * 1.25 + .08) * math.pi) ** .8 * np.sin(np.linspace(.12, .88, 15) * math.pi) ** .6) for t_ in t]); s.k.append(gp(G, v2(lambda q: shorn(q, .90, (61, 143))), ((6, 8), (4, 5), (3, 4)), HAIR, w=head, out=C0, isl='hkes', dens=.75))
+        for i in range(n if out > 0 else 0): b = a0 + da * .85 * (2 * (i + .5) / n - 1); s.fall(hl, a0 + (b - a0) * .7, z0 - .004 + r.uniform(-.004, .002), L * r.uniform(.9, 1.15), .0105, r.choice(list('bc')), lift=li, out=out, drift=(b - a0) * .5, m=5, tint=r.uniform(.8, 1.1))
+    patch(0, .50, 1.772, 1.698, .088, 9); patch(1.52, .30, 1.712, 1.652, .058, 6, .008, -.3); patch(-1.52, .30, 1.712, 1.652, .058, 6, .008, -.3)
+    T_ = V(0, .066, 1.768); G = np.stack([project(FACE.skull, T_ + V(0, 0, 0) + q * np.stack([np.cos(b := np.arange(16) / 16 * TAU), np.sin(b) * .6, -np.sin(b) * .8], 1), .002 + .010 * (1 - q / .034)) for q in np.linspace(.034, .010, 6)]); s.k.append(gp(G, strand, ((4, 9), (3, 6), (2, 4)), HAIR, True, w=head, out=C0, isl='hkes2', dens=.75, caps=(False, True))); s.k.append(cord(T_ + V(0, .008, .012), (0, .5, .85), .0105, 'b8291c')); s.bundle([T_, T_ + V(0, .014, .024), T_ + V(.003, .034, .036), T_ + V(.005, .056, .030)], .0085, 9, .0075, spread=1.8, jit=.25, isl='htuft'); return s.done()
+def k_buns():
+    """little girl: fringe, two round buns tied with coloured cord"""
+    s = S(45); T_ = V(0, .040, 1.782); s.shell(hl, T_, .0100); s.sweep(hl, T_, 28, .003, .0125, .0130, 'ab', wav=.002); s.roots(hl, T_, 20, 2.4); fringe(s, 17, .86, 1.758, .104, .0135)
+    for sg in (1, -1): c = V(sg * .060, .036, 1.768); ax = unit(V(sg * .75, .15, .62)); s.k.append(cord(c + ax * .006, ax, .0215, 'c23a30')); s.bun(c + ax * .024, (.027, .027, .022), 9, .0100, ax, 'ab')
+    for sg in (1, -1): s.fall(hl, sg * 1.02, 1.705, .100, .0065, 'c', lift=.006, m=6)
+    return s.done()
+def k_plait():
+    """two plaits behind the ears, fringe"""
+    s = S(47); T_ = V(0, .100, 1.640); s.shell(hl, T_, .0110); s.sweep(hl, T_, 34, .001, .0135, .0135, 'ab', wav=.002); s.sweep(hl, T_, 24, .012, .0165, .0130, 'ab', wav=.002); s.roots(hl, T_, 20, 2.0); fringe(s, 17, .86, 1.757, .108, .0135); wf = w_tail(1.60, 1.47)
+    for sg in (1, -1):
+        P = spline(np.array([(sg * .052, .066, 1.622), (sg * .074, .078, 1.592), (sg * .092, .082, 1.545), (sg * .104, .078, 1.480), (sg * .108, .082, 1.420)]), 25); t = np.linspace(0, 1, 25); rad = (.0105 + .0040 * np.abs(np.sin(t * math.pi * 6))) * (1 - .35 * t); s.k.append(tp(np.c_[P, rad, rad * .75], 8, strand, 3, HAIR, wf, 'hplait', n1=5, step=2, up=(0, 1, 0), caps=(True, True)))
+        for i in range(12):                                                                # strands that cross from side to side
+            q, d = P[2 * i + 1], unit(P[min(2 * i + 2, 24)] - P[2 * i]); u = unit(np.cross(d, V(0, 1, 0))) * (1 if i % 2 else -1); R = rad[2 * i + 1] * 1.10
+            for f in (1, -1): n_ = V(0, f, 0); s.lock(np.array([q - d * .008 + u * R, q + n_ * R * .85, q + d * .010 - u * R * .8]), .0065, n_, 'a', 4, wfun=wf, taper=.8, tint=r_(s))
+        s.k.append(cord(P[-1], P[-1] - P[-3], .0088, 'c23a30', wf=wf)); s.bundle([P[-1], P[-1] + V(0, .002, -.016), P[-1] + V(sg * .004, .004, -.034)], .0070, 6, .0065, wf, spread=1.6, jit=.2, isl='htuft')
+    return s.done()
+def r_(s): return s.r.uniform(.85, 1.15)
+def k_under(): s = under(); return s
+
+
 def beard(long=0):
     s = S(61 + long); f = FACE; r = s.r
     def st(x, y, z, L, w, out, kind='c', dx=0.): p0 = project(f, V(x, y, z), .0003); d = V(dx + x * .5, -out, -1); d = unit(d); P = np.array([p0, p0 + d * L * .35 + V(0, -.006 * out, 0), p0 + d * L * .7 + V(0, .002, 0), p0 + d * L + V(-x * .25, .006, 0)]); s.lock(P, w, V(x * 6, -1, .1) / np.linalg.norm(V(x * 6, -1, .1)), kind, 5, taper=.6, tint=r.uniform(.8, 1.1))
@@ -184,7 +241,7 @@ def hood():
     for t in np.linspace(0, 1, 38): z = 1.775 - .36 * t; w = np.interp(t, [0, .10, .25, .55, .72, 1], [.0, .50, .97, .92, .72, .55]); az = b * (1 - 0 * w); P = np.stack([.10 * np.sin(b), .014 - .10 * np.cos(b), np.full(n, z)], 1); e = on(b, np.full(n, max(z, 1.61))); P = e if z > 1.61 else P * [1.25, 1.25, 1]; P[:, 2] = z + .012 * np.cos(b) * (t > .5) * -1; X = project(f, P, .022 + .010 * ss(.05, .3, t) + .0035 * np.sin(b * 5 + t * 14) + .003 * np.sin(b * 9 - t * 25) * ss(.4, .8, t), 8); rows.append(X)
     G = np.array(rows); wf = lambda P: (lambda k, j: H.one(P, 'head') * (1 - k)[:, None] + H.one(P, 'neck') * (k * (1 - j))[:, None] + H.w_arm(P, shoulder=(-.02, .16)) * (k * j)[:, None])(ss(1.60, 1.52, P[:, 2]), ss(1.54, 1.47, P[:, 2])); return [gp(G, fab(), ((15, 26), (9, 14), (5, 8)), MAIN, th=.006, hem=1, w=wf, out=lambda P: np.stack([P[..., 0] * 0, P[..., 1] * 0 + .012, np.minimum(P[..., 2], 1.68)], -1), isl='hood', cav=1.2)]
 HATS = {'kasa': lambda: hat(KASA, straw(ring=.030)), 'suge': lambda: hat(SUGE, straw('bfa064', ring=.016, sp=80), snow=.42), 'jingasa': lambda: hat(JIN, lacq(), snow=0, rim=False), 'tenugui': tenugui, 'hachimaki': hachimaki, 'hood': hood}
-STYLES = {'chonmage': chonmage, 'ponytail': ponytail, 'miko': miko, 'bun_low': bun_low, 'bun_old': bun_old, 'shimada': shimada, 'crop': crop, 'tuft': tuft, 'bob': bob, 'under': under, 'beard': beard, 'beard_long': lambda: beard(1)}
+STYLES = {'chonmage': chonmage, 'ponytail': ponytail, 'miko': miko, 'bun_low': bun_low, 'bun_old': bun_old, 'shimada': shimada, 'crop': crop, 'tuft': tuft, 'bob': bob, 'under': under, 'k_bob': k_bob, 'k_mop': k_mop, 'k_keshi': k_keshi, 'k_buns': k_buns, 'k_plait': k_plait, 'k_under': k_under, 'beard': beard, 'beard_long': lambda: beard(1)}
 SIZE = {'hat_kasa': (512, 256), 'hat_suge': (512, 256), 'hat_jingasa': (512, 256), 'hat_tenugui': (256, 256), 'hat_hachimaki': (256, 128), 'hat_hood': (512, 256)}
 
 
@@ -198,7 +255,8 @@ def build_hair():
                 q.shared = True
             seen.add(q.isl); allp.append(p)
     M = Q.paint_tile(allp, 512, 512); f, X, T = FA.bust_mesh(FACE, H.Body(neck=.8), h=.006, fine=.005, low=1.45); X, T = H.decimate(X, T, 900); dummy = H.Part(X, T, np.zeros((len(T), 3, 2)), CL)
-    for k, ps in P.items(): Q.finish('hair_' + k, ps, M, (512, 512), extra=[dummy], ao=.03, strength=.75)
+    kid = H.Part(KI.warp(X), T, np.zeros((len(T), 3, 2)), CL)
+    for k, ps in P.items(): c = k.startswith('k_'); Q.finish('hair_' + k, KI.bend(ps) if c else ps, M, (512, 512), extra=[kid if c else dummy], ao=.03, strength=.75)
 def build(names):
     for n in names:
         if n == 'hair': build_hair()
