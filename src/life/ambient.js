@@ -188,6 +188,36 @@ function litter(G, kind, shape, { fall, rest, size, colors, spread, far = 60, ca
 }
 
 // ---- the system ----------------------------------------------------------------------------------------------------------------------------------
+/** Plants between the lens and the hero step aside as a whole: needles, snow and wood together. A plant counts only when its real shape crosses the line (a grid of 16 cm filled from
+ *  its near model), so a trunk beside him stays. The pool gets a softer aFade for that one instance and a wholly hidden one is not drawn; its shadow stays. Runs after the camera, before the cull. */
+class Veil {
+  constructor(G) { this.G = G; this.shapes = new Map(); this.on = new Map(); this.t = 0; this.ms = 0; this.pools = new Map(G.world.pools.map(p => [p.name, p])); this.M = new THREE.Matrix4(); this.a = V(); this.b = V(); this.q = V(); this.R = V(); }
+  shape(name) {
+    let s = this.shapes.get(name); if (s !== undefined) return s; const C = .16, TOP = 5.5, parts = this.G.world.lib[name]?.lods?.[0]; if (!parts) { this.shapes.set(name, null); return null; }
+    const B = new THREE.Box3(); for (const p of parts) { p.geometry.boundingBox ?? p.geometry.computeBoundingBox(); B.union(p.geometry.boundingBox); } B.min.y = Math.max(B.min.y, 0); B.max.y = Math.min(B.max.y, TOP); const n = ['x', 'y', 'z'].map(k => Math.max(1, Math.ceil((B.max[k] - B.min[k]) / C))), g = new Uint8Array(n[0] * n[1] * n[2]), A = V(), D = V(), E = V();
+    for (const { geometry: { index, attributes: { position: P } } } of parts) { const at = i => index ? index.getX(i) : i, m = index ? index.count : P.count;
+      for (let i = 0; i < m; i += 3) { A.fromBufferAttribute(P, at(i)); D.fromBufferAttribute(P, at(i + 1)); E.fromBufferAttribute(P, at(i + 2)); if (Math.min(A.y, D.y, E.y) > TOP) continue; D.sub(A); E.sub(A); const k = Math.min(16, Math.ceil(Math.max(D.length(), E.length(), D.distanceTo(E)) / (C * .8)));
+        for (let u = 0; u <= k; u++) for (let v = 0; v <= k - u; v++) { const x = Math.floor((A.x + (D.x * u + E.x * v) / k - B.min.x) / C), y = Math.floor((A.y + (D.y * u + E.y * v) / k - B.min.y) / C), z = Math.floor((A.z + (D.z * u + E.z * v) / k - B.min.z) / C); if (x >= 0 && y >= 0 && z >= 0 && x < n[0] && y < n[1] && z < n[2]) g[(y * n[2] + z) * n[0] + x] = 1; } } }
+    s = { g, n, C, o: B.min.clone() }; this.shapes.set(name, s); return s;
+  }
+  full(s, p) { const x = Math.floor((p.x - s.o.x) / s.C), y = Math.floor((p.y - s.o.y) / s.C), z = Math.floor((p.z - s.o.z) / s.C), n = s.n; return x >= 0 && y >= 0 && z >= 0 && x < n[0] && y < n[1] && z < n[2] && s.g[(y * n[2] + z) * n[0] + x] === 1; }
+  /** how many of the nine lines from the lens to his body this plant cuts; 9 when it holds the lens itself */
+  cuts(o, s, cam, P) {
+    this.M.copy(o.matrix).invert(); const a = this.a.copy(cam).applyMatrix4(this.M), k = 1 / o.s, { b, q, R } = this; for (const [x, y, z] of NEAR) if (this.full(s, q.set(a.x + x * k, a.y + y * k, a.z + z * k))) return 9; let c = 0; R.set(cam.z - P.pos.z, 0, P.pos.x - cam.x).normalize();
+    for (const [w, h] of BODY) { b.set(P.pos.x + R.x * w, P.pos.y + h, P.pos.z + R.z * w).applyMatrix4(this.M); const l = a.distanceTo(b) * o.s, m = Math.ceil(l / .12), e = 1 - .30 / l; for (let i = 1; i <= m; i++) if (this.full(s, q.lerpVectors(a, b, e * i / m))) { c++; break; } } return c;
+  }
+  update(dt, around) {
+    const { G, on } = this, P = G.player, cam = G.camera.position, live = P?.pos && G.state === 'play' && !G.freeCam && !P.room && cam.distanceToSquared(P.pos) < 100;
+    if ((this.t -= dt) <= 0) { this.t = .05; const t0 = performance.now(); for (const e of on.values()) e.hit = false;
+      if (live) { this.q.addVectors(cam, P.pos).multiplyScalar(.5); let built = false; const mid = { x: this.q.x, z: this.q.z }; around(mid, 7, ({ o, tree, r }, d) => { if (o.gone || d > r + 2 || (tree ? SOLID.test(o.name) : !/^(bush|shrub|berries)/.test(o.name))) return; if (!this.shapes.has(o.name)) { if (built) { this.t = 0; return; } built = true; } const s = this.shape(o.name), c = s ? this.cuts(o, s, cam, P) : 0, e = on.get(o); if (c >= (e ? 1 : 2)) { if (e) { e.hit = true; e.hold = .35; } else { on.set(o, { k: 1, hit: true, hold: .35 }); this.hook(o.name); } } }); }
+      this.ms += (performance.now() - t0 - this.ms) * .1; }
+    for (const [o, e] of on) { if (!live) e.hold = 0; else if (!e.hit) e.hold -= dt; e.k = clamp(e.k + (e.hold > 0 ? -dt / .16 : dt / .35), 0, 1); if (e.k >= 1) { on.delete(o); this.hook(o.name); } }
+  }
+  /** the pool asks here how solid each instance is, only while one of its plants is veiled */
+  hook(name) { const p = this.pools.get(name), l = new Map([...this.on].filter(([o]) => o.name === name).map(([o, e]) => [o.i, e])); if (!p) return; delete p.push; if (l.size) { const push = p.push; p.push = (lod, i, f) => { const e = l.get(i); if (!e) push.call(p, lod, i, f); else if (e.k > .01) push.call(p, lod, i, f > 0 ? Math.min(f, e.k) : f); }; } }
+}
+const SOLID = /^(log_|stump_)/, NEAR = [[0, 0, 0], [.22, 0, 0], [-.22, 0, 0], [0, .22, 0], [0, -.22, 0], [0, 0, .22], [0, 0, -.22]], BODY = [[0, 1.68], [-.2, 1.42], [.2, 1.42], [0, 1.25], [-.2, 1.0], [.2, 1.0], [0, .75], [-.15, .45], [.15, .45]];
+
 export function create(G) {
   const W = G.world, safe = (n, f) => { try { return f(); } catch (e) { console.error(`[ambient ${n}]`, e); return null; } }, koi = safe('koi', () => new Koi(G)), birds = safe('birds', () => new Birds(G)), air = safe('air', () => new Air(G));
   const PINK = ['#c9425a', '#d8607a', '#b8334c', '#e08aa0'], PALE = ['#f0c4d0', '#f6dbe1', '#e9a9bc', '#f3cfd8'];
@@ -205,7 +235,7 @@ export function create(G) {
   const shaken = (e, k) => { if (U.uTime.value - e.t < 5) return; e.t = U.uTime.value; const p = V(e.o.pos.x, e.o.pos.y + e.h * .7, e.o.pos.z); A.brush(p, e.r * .7, k * (.5 + .4 * Math.min(e.h, 1.6))); G.events.emit('rustle', { pos: p, name: e.o.name, k }); };
   for (const [n, r, k] of [['hit', 2.2, .8], ['swing', 1.5, .6], ['land', 2.4, 1]]) G.events.on(n, e => { const q = n === 'land' ? (e?.impact ?? .5) * 1.4 : 1; if (e?.pos && q > .4) safe2(n, () => shake(e.pos, r, k * Math.min(q, 1))); });
   G.events.on('birds', e => { if (!e?.pos || !air?.ok) return; for (let i = 0; i < 5; i++) air.emit(TMP.copy(e.pos).add(V(R(-.2, .2), 0, R(-.2, .2))), V(R(-.4, .4), R(-.3, .3), R(-.4, .4)), 1, R(.9, 1.6), .03, R(.08, .2), .4); for (let i = 0; i < 6; i++) air.emit(e.pos, V(R(-.6, .6), R(-.5, .2), R(-.6, .6)), 3, R(1.5, 3), R(.003, .006), 0, .8); });
-  const A = { koi, birds, air, petals, leaves, errors: 0,
+  const veil = safe('veil', () => new Veil(G)); const A = { veil, koi, birds, air, petals, leaves, errors: 0,
     /** one breath in the cold. pos: mouth, dir: forward, k: strength */
     puff(pos, dir, k = 1, vel = null) { // the air leaves fast, then slower: eight wisps in half a second, the first ones pushed ahead by the next
       if (!air?.ok) return; const cold = 1 + .15 * U.uNight.value, n = 8; for (let i = 0; i < n; i++) { const q = i / (n - 1), wait = q * lerp(.62, .34, clamp(k - .7, 0, 1)), v = lerp(1.05, .28, q) * k * R(.85, 1.15), side = .10 + .10 * q; TMP.copy(pos).addScaledVector(dir, .01 + .02 * q); if (vel) TMP.addScaledVector(vel, wait);
@@ -220,7 +250,7 @@ export function create(G) {
     brush(pos, r = .6, k = 1) { if (!air?.ok) return; const gy = G0(pos.x, pos.z), n = Math.round(5 * k + 1); for (let i = 0; i < n; i++) { const a = R(0, TAU), q = r * Math.sqrt(R()), h = Math.max(.15, pos.y - gy); air.emit(TMP.set(pos.x + Math.cos(a) * q, pos.y + R(-.1, .1), pos.z + Math.sin(a) * q), V(Math.cos(a) * R(.2, .8), R(.1, .5), Math.sin(a) * R(.2, .8)), 2, Math.sqrt(h / 4.6) * 1.15, R(.012, .038), 0, .95, R(0, .15)); }
       for (let i = 0; i < 8 * k + 2; i++) { const a = R(0, TAU), q = r * R(.3, 1); air.emit(TMP.set(pos.x + Math.cos(a) * q, pos.y + R(-.25, .1), pos.z + Math.sin(a) * q), V(Math.cos(a) * R(.1, .7), R(-.8, .4), Math.sin(a) * R(.1, .7)), 1, R(.9, 1.8), R(.04, .09), R(.15, .38), .42 * Math.min(k, 1), R(0, .15)); } for (let i = 0; i < 8 * k; i++) air.emit(TMP.copy(pos).add(V(R(-r, r), R(-.2, .2), R(-r, r))), V(R(-.5, .5), R(-.3, .5), R(-.5, .5)), 3, R(1.5, 3), R(.003, .006), 0, .8); },
     update(dt) {
-      const t0 = performance.now(), P = G.player, pl = P?.pos ?? null, cam = eye(G); safe2('koi', () => koi?.update(dt, pl)); safe2('birds', () => birds?.update(dt, pl)); safe2('air', () => air?.update(dt));
+      const t0 = performance.now(), P = G.player, pl = P?.pos ?? null, cam = eye(G); safe2('koi', () => koi?.update(dt, pl)); safe2('birds', () => birds?.update(dt, pl)); safe2('air', () => air?.update(dt)); safe2('veil', () => veil?.update(dt, around));
       if (P?.actor?.bones?.head && !P.inWater && !P.dead) { const v = Math.hypot(P.vel?.x ?? 0, P.vel?.z ?? 0); pant = damp(pant, v > 5.5 || P.stamina < .5 || P.state === 'climb' ? 1 : v > 2.5 ? .45 : 0, .5, dt); breath -= dt; if (breath <= 0) { breath = lerp(3.7, 1.15, pant) * R(.9, 1.1); if (!P.room && G.camera.position.distanceToSquared(P.pos) < 900) { P.actor.bones.head.getWorldPosition(HEAD); DIR.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); HEAD.addScaledVector(DIR, .13); HEAD.y += .035; if (P.vel) HEAD.addScaledVector(P.vel, .03); A.puff(HEAD, DIR, .75 + .45 * pant, P.vel ? VEL.set(P.vel.x, 0, P.vel.z) : null); } } }
       // plants the hero walks through (a tenth of a second is enough), once per visit
       if (pl && (feel -= dt) <= 0) { feel = .1; const v = Math.hypot(P.vel?.x ?? 0, P.vel?.z ?? 0); around(pl, 2.2, (e, d) => { if (e.tree) return; const on = d < e.r * .8 + .28 && pl.y - e.o.pos.y < e.h && pl.y - e.o.pos.y > -1; if (on && !e.in && v > .8) shaken(e, clamp(v / 5, .35, 1.1)); e.in = on; }); }
