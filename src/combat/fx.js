@@ -12,7 +12,7 @@ class Ribbon {
     this.color = { value: new THREE.Color() }; this.u = { uC: this.color, uK: { value: 1 } }; this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: 'varying vec2 q; void main(){ q = uv; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }',
       // q.x: 1 fresh .. 0 gone ; q.y: 0 inner .. 1 tip
-      fragmentShader: 'uniform vec3 uC; uniform float uK; varying vec2 q; void main(){ float t = q.x, edge = smoothstep(1., .965, q.y), w = pow(q.y, 2.4)*edge, line = smoothstep(.90, .97, q.y)*edge; float a = (w*w*.34 + line*.5)*t*t*uK; vec3 c = mix(uC, vec3(1.), line*.55 + .15); gl_FragColor = vec4(c*a*1.15, a*.62); }' }));
+      fragmentShader: 'uniform vec3 uC; uniform float uK; varying vec2 q; void main(){ float t = clamp(q.x, 0., 1.), y = clamp(q.y, 0., 1.), edge = 1. - smoothstep(.965, 1., y), w = pow(y, 2.4)*edge, line = smoothstep(.90, .97, y)*edge; // clamped: samples outside a thin edge would be NaN (black dots)\n float a = (w*w*.34 + line*.5)*t*t*uK*(1.-smoothstep(.05,.2,fwidth(q.y))); // seen edge-on it would break into dashes\n vec3 c = mix(uC, vec3(1.), line*.55 + .15); gl_FragColor = vec4(c*a*1.15, a*.62); }' }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 30; this.mesh.visible = false; scene.add(this.mesh);
   }
   set(r, g, b, k = 1) { this.color.value.setRGB(r, g, b); this.u.uK.value = k; }
@@ -60,7 +60,9 @@ export class FX {
   fan(dir, spread, a, b) { return V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(spread).add(dir).normalize().multiplyScalar(rand(a, b)); }
 
   sparks(p, dir, n = 16, k = 1) { for (let i = 0; i < n; i++) { const h = Math.random(); this.add(SPARK, p, this.fan(dir, 1, 2, 7.5 * k), rand(.012, .024), rand(.14, .42), [9, 4.2 + h * 2.4, 1.2 + h * 1.6, 1], { g: 11, drag: 2.5 }); } this.add(GLINT, p, V(), .34 * k, .13, [5, 4.2, 3, .9]); }
-  parry(p, dir) { this.sparks(p, dir, 30, 1.25); this.add(RING, p, V(), .62, .24, [.5, .75, 1.15, .7]); this.add(GLINT, p, V(), .62, .2, [2.0, 2.6, 3.6, 1]); }
+  /** steel on steel: sparks born along the contact, thrown where the edge was going */
+  slide(p, segs, dir, n = 16) { const s = segs.at(-1), q = segs[0], go = V().subVectors(s.b, q.b); if (go.lengthSq() > 1e-4) go.normalize().multiplyScalar(.8).add(dir); else go.copy(dir); const t = clamp(p.distanceTo(s.a) / Math.max(.01, s.a.distanceTo(s.b)), .1, 1), o = V(); for (let i = 0; i < n; i++) { o.lerpVectors(s.a, s.b, clamp(t + rand(-.16, .16), .05, 1)); this.add(SPARK, o, this.fan(go, .7, 2.5, 8), rand(.011, .022), rand(.14, .4), [9, 4.4 + Math.random() * 2.4, 1.4 + Math.random() * 1.4, 1], { g: 11, drag: 2.5 }); } this.add(GLINT, p, V(), .32, .12, [5, 4.2, 3, .9]); }
+  parry(p, dir, full = true) { this.sparks(p, dir, full ? 28 : 18, full ? 1.25 : 1); if (!full) return; this.add(RING, p, V(), .5, .24, [.5, .75, 1.15, .7]); this.add(GLINT, p, V(), .5, .2, [2.0, 2.6, 3.6, 1]); }
   glint(p, heavy) { this.add(GLINT, p, V(), heavy ? .5 : .33, heavy ? .4 : .3, heavy ? [7, 1.5, .8, 1] : [3.4, 4.2, 5.4, .95]); }
   straw(p, dir, n = 14) { const y = this.G.world.height(p.x, p.z) + .02; for (let i = 0; i < n; i++) { const h = rand(.75, 1.1); this.add(BIT, p, this.fan(dir, .9, .8, 3.6).add(V(0, 1, 0)), rand(.035, .085), rand(.7, 1.5), [.80 * h, .60 * h, .30 * h, 1], { g: 5.5, drag: 2.6, floor: y }); } this.add(PUFF, p, dir.clone().multiplyScalar(.5), .32, .5, [.75, .65, .45, .28]); }
   chips(p, dir, n = 9) { const y = this.G.world.height(p.x, p.z) + .02; for (let i = 0; i < n; i++) { const h = rand(.6, 1.1); this.add(BIT, p, this.fan(dir, .8, 1.2, 4), rand(.02, .05), rand(.5, 1), [.42 * h, .29 * h, .19 * h, 1], { g: 9, drag: 1.6, floor: y }); } this.snow(p, 3); }
