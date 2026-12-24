@@ -2,6 +2,7 @@
 // spot: { pos, ry, near (where one stands before taking it), house (null outside), low: seated on an anchor, ring, key }
 import { PLACES } from './households.js';
 import { V, flat, yawTo, stand, open } from './walk.js';
+import { onBed } from './hand.js';
 /** open places: centre, radius; fire: people stand round it; face: they look at this point; line: they keep to the paths */
 const AREAS = { square: [1, 49.5, 9], street_low: [0, 70, 8, { long: 12 }], street_mid: [0, 91, 8, { long: 10 }], gate: [-1.5, 100, 5], street_high: [0, 121, 7, { long: 13 }], street_all: [0, 92, 8, { long: 44 }], terrace: [0, 172, 9], well: [-14.5, 98, 4.2, { face: 1, ring: 1.25 }], lane: [29, 93, 7], garden: [94, 78, 12], forest: [-88, 50, 10], bamboo: [-90, 108, 10],
   farm_yard: [-62, 147, 8], dojo_yard: [55, 116, 7], lake_shore: [-14, 40, 6], shore: [-16, 36, 6, { face: [-16, 0] }], stall: [12.6, 46.6, 4.5, { face: [15, 46.6] }], fire: [-8.2, 47.2, 3.4, { face: 1, ring: 1.75, fire: true }], pier: [62, -62, 9], cemetery: [-98, 233, 9], torii: [128, -122, 9], shrine: [-90, 45, 7, { face: [-95, 45] }], hamlet_sq: [296, 93, 9], castle_court: [-301, 73.6, 4.6], castle_gate: [-270, 121, 6], castle_road: [-292, 108, 22],
@@ -43,9 +44,10 @@ export class Places {
   key(o) { return o.key ??= `${o.pos.x.toFixed(1)},${o.pos.y.toFixed(1)},${o.pos.z.toFixed(1)}`; }
   /** places that could not be reached: nobody is sent there again */
   bad = new Set();
-  free(o, who) { if (this.bad.has(this.key(o))) return false; const h = this.held.get(this.key(o)), P = this.L.G.player; return (!h || h === who) && !(P?.seat && flat(P.pos, o.pos) < .7); }
-  take(o, who) { this.leave(who); this.held.set(this.key(o), who); who.held = this.key(o); return o; }
-  leave(who) { if (who.held && this.held.get(who.held) === who) this.held.delete(who.held); who.held = null; }
+  beds = new Map();
+  free(o, who) { if (this.bad.has(this.key(o))) return false; if (this.beds.size && o.kind !== 'bed' && !/^anchor_bed/.test(o.name ?? '')) for (const [n, b] of this.beds) if (n !== who && onBed(b, o)) return false; const h = this.held.get(this.key(o)), P = this.L.G.player; return (!h || h === who) && !(P?.seat && flat(P.pos, o.pos) < .7); }
+  take(o, who) { this.leave(who); this.held.set(this.key(o), who); who.held = this.key(o); if (o.kind === 'bed') { this.beds.set(who, o); for (const n of this.L.npcs) if (n !== who && n.row && n.spot && n.spot.kind !== 'bed' && !n.tour && onBed(o, n.spot)) n.go(this.spot(n, n.row[2], n.row[3], n.row[4]), !n.seen); } return o; }
+  leave(who) { this.beds.delete(who); if (who.held && this.held.get(who.held) === who) this.held.delete(who.held); who.held = null; }
   /** the open slots of an area, made once: pairs that face each other, and the ring round a fire */
   open(id) {
     let l = this.slots.get(id); if (l) return l; l = []; const a = this.area(id), W = this.W; if (!a) return l; const [cx, cz, r, o = {}] = a, y0 = this.floor(cx, cz), ok = (x, z, y = this.floor(x, z)) => y === null ? null : stand(W, x, z, y, .32, 1.5, .4), f = o.face === 1 ? { x: cx, z: cz } : o.face ? { x: o.face[0], z: o.face[1] } : null;

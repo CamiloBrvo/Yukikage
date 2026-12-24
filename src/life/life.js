@@ -13,6 +13,7 @@ import { PAIRS } from './voices.js';
 import { herds, pets, Ox } from './beasts.js';
 import { loadClips, loadKit, build } from './people-kit.js';
 import { bokken, hole, shovel, ladder } from './things.js';
+import { tool, fit } from './hand.js';
 import { V, flat, yawTo, wrap, rand, clamp } from './walk.js';
 const MAX = 30, NEAR = 48, SHOW = 78, F = new THREE.Frustum(), M = new THREE.Matrix4(), sph = new THREE.Sphere(), va = V(), lens = new THREE.PerspectiveCamera();
 
@@ -63,7 +64,7 @@ class Village {
   light(l, on) { if (l.on !== on) this.W.setLamp(l, on); }
   /** the hole an ice fisherman has cut, in front of him */
   holeAt(s) { const x = s.pos.x + Math.sin(s.ry) * 1.8, z = s.pos.z + Math.cos(s.ry) * 1.8; const y = (this.places.floor(x, z) ?? s.pos.y) + .01; if (!this.ice) this.ice = hole(this.G, x, y, z); else { this.ice.position.set(x, y, z); this.ice.updateMatrixWorld(true); } }
-  prop(name, bone, left) { let g = this.propLib.get(name); if (g === undefined && (name === 'bokken' || name === 'shovel')) this.propLib.set(name, g = name === 'shovel' ? shovel() : bokken()); if (g === undefined) { g = this.propSrc?.getObjectByName(name) ?? null; g?.traverse(o => { if (o.isMesh) o.material = actorMaterial(o.material); }); this.propLib.set(name, g); } if (!g || !bone) return null; const o = g.clone(); o.position.set(0, 0, 0); if (left) { o.position.set(0, .075, .026); o.quaternion.set(0, Math.SQRT1_2, Math.SQRT1_2, 0); } bone.add(o); return o; }
+  prop(name, bone, left) { let g = this.propLib.get(name); if (g === undefined && (name === 'bokken' || name === 'shovel')) this.propLib.set(name, g = name === 'shovel' ? shovel() : bokken()); if (g === undefined && (g = tool(name) ?? undefined)) this.propLib.set(name, g); if (g === undefined) { g = this.propSrc?.getObjectByName(name) ?? null; g?.traverse(o => { if (o.isMesh) o.material = actorMaterial(o.material); }); this.propLib.set(name, g); } if (!g || !bone) return null; const o = left ? fit(g.clone(), name) : g.clone(); o.position.set(0, 0, 0); if (left) { o.position.set(0, .075, .026); o.quaternion.set(0, Math.SQRT1_2, Math.SQRT1_2, 0); } bone.add(o); return o; }
   /** a shared line, not more often than every `gap` seconds */
   word(n, key, gap = 10) { if (this.G.now - (this.said[key] ?? -99) < gap) return; this.said[key] = this.G.now; n.say(key !== 'react' ? n.voice.any(key) : n.inside ? n.voice.draw('react') : n.voice.any(n.kid ? 'child_react' : 'adult_react')); }
 
