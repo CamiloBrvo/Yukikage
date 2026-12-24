@@ -4,7 +4,10 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { loadModel } from '../core/world.js';
 import { actorMaterial } from '../render/materials.js';
 import { Animator } from './animator.js';
-let meta = null; const loadMeta = () => meta ??= fetch(`${import.meta.env.BASE_URL}models/anims.json`).then(r => r.json()).catch(() => ({}));
+const STILL = new THREE.Quaternion();
+const metas = {}, loadMeta = (n = 'anims') => metas[n] ??= fetch(`${import.meta.env.BASE_URL}models/${n}.json`).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+/** loads another set of clips made for the same skeleton (public/models/<pack>.glb + .json) into an actor: await addClips(actor, 'anims_home') */
+export async function addClips(actor, pack) { const [g, m] = await Promise.all([loadModel(pack), loadMeta(pack)]); if (g?.animations?.length) actor.anim.add(g.animations, m); return !!g; }
 
 /** file: 'samurai' | 'figures' ; node: top-level node to use inside the file (default: the whole scene). Resolves to { root, bones, anim, katana, hat, setWeapon, show, standIn } */
 export async function makeActor(G, file, { node = null, tint = 0x8c2a22 } = {}) {
@@ -16,9 +19,13 @@ export async function makeActor(G, file, { node = null, tint = 0x8c2a22 } = {}) 
   const bones = {}; let katana = null, hat = null; body.traverse(o => { if (o.isBone) bones[o.name] = o; if (o.name === 'katana') katana = o; if (o.name === 'hat') hat = o; if (o.isMesh && !standIn) { o.material = actorMaterial(o.material); } if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
   if (!katana) { katana = new THREE.Group(); katana.name = 'katana'; const st = new THREE.MeshStandardMaterial({ color: 0xc8d0d8, metalness: .6, roughness: .3 }), dk = new THREE.MeshStandardMaterial({ color: 0x1d1a20 }); katana.add(new THREE.Mesh(new THREE.BoxGeometry(.008, .72, .03).translate(0, .48, 0), st), new THREE.Mesh(new THREE.BoxGeometry(.03, .26, .036).translate(0, -.02, 0), dk), new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .008, 14).translate(0, .11, 0), dk)); katana.traverse(o => { o.castShadow = true; }); }
   root.add(body); G.scene.add(root);
+  const goal = new THREE.Vector3(); let left = 0;
   const act = { root, body, bones, anim: new Animator(body, a?.animations ?? [], m), katana, hat, standIn, inHand: false,
     /** true: in the right hand; false: in the scabbard (guard at the mouth) */
-    setWeapon(hand) { this.inHand = hand; const b = hand ? bones.weapon_R : bones.saya; if (!b) { katana.visible = false; return; } b.add(katana); katana.position.set(0, hand ? 0 : -.115, 0); katana.quaternion.identity(); katana.scale.setScalar(1); },
+    setWeapon(hand) { this.inHand = hand; const b = hand ? bones.weapon_R : bones.saya; if (!b) { katana.visible = false; return; } goal.set(0, hand ? 0 : -.115, 0); const from = katana.parent;
+      if (from && from !== b && (from === bones.saya || from === bones.weapon_R) && root.visible) { root.updateWorldMatrix(true, true); b.attach(katana); left = katana.position.distanceTo(goal) < .45 ? .12 : 0; } else { b.add(katana); left = 0; }      // the blade keeps its place in the world and settles into the fist or the scabbard
+      katana.scale.setScalar(1); if (!left) { katana.position.copy(goal); katana.quaternion.identity(); } },
+    settle(dt) { if (left <= 0) return; if (katana.parent !== bones.saya && katana.parent !== bones.weapon_R) { left = 0; return; } const k = Math.min(1, dt / left); left -= dt; katana.position.lerp(goal, k); katana.quaternion.slerp(STILL, k); },
     show(v) { root.visible = v; }, dispose() { root.removeFromParent(); } };
-  act.setWeapon(false); return act;
+  act.anim.after = dt => act.settle(dt); act.setWeapon(false); return act;
 }

@@ -19,12 +19,22 @@ export class PlayerCamera {
     } else if (!climb) this.slipTo = 0;
     this.slip = this.first ? this.slipTo : damp(this.slip, this.slipTo, climb ? 7 : 3.5, dt); return Math.abs(this.slip) < .002 ? 0 : this.slip;
   }
+  // locked on: the lens stands to one side so that the hero never hides his opponent; it goes to the other side when a wall is in the way
+  duelSide(line, dt) {
+    const { P, G } = this, eye = V(P.pos.x, P.pos.y + 1.5, P.pos.z);
+    if ((this.duelT = (this.duelT ?? 0) - dt) <= 0) {
+      this.duelT = .15; const room = o => { const y = line + o, d = V(Math.sin(y) * 3 + Math.cos(y) * .56, .5, Math.cos(y) * 3 - Math.sin(y) * .56), l = d.length(); return G.world.col.raycast(eye, d.divideScalar(l), l, { terrain: true })?.distance ?? l; };
+      const r = room(.3), l = room(-.45), left = this.duelLeft ?? false, want = left ? !(r > 2.9 || r > l + .3) : r < 2.4 && l > r + .5;
+      this.duelN = want !== left ? (this.duelN ?? 0) + 1 : 0; if (this.duelN >= 3) { this.duelLeft = want; this.duelN = 0; }
+    }
+    return this.duelO = damp(this.duelO ?? .3, this.duelLeft ? -.45 : .3, 3, dt);
+  }
   update(dt) {
     const { G, P } = this, I = G.input, S = G.settings, cam = G.camera, sens = .0022 * (S.sensitivity ?? 1), mx = I.mx * sens, my = I.my * sens * .8 * (S.invertY ? -1 : 1); if (mx || my) this.idle = 0; else this.idle += dt;
     if (I.wheel) this.zoomTo = Math.min(1.9, Math.max(.55, this.zoomTo * Math.pow(1.13, Math.sign(I.wheel)))); this.zoom = damp(this.zoom, this.zoomTo, 9, dt);
     P.camYaw -= mx; P.camPitch += my;
     const T = P.lockTarget, tp = T?.pos ?? (T?.isVector3 ? T : null); this.lockK = damp(this.lockK, tp ? 1 : 0, 5, dt);
-    if (tp) { const dx = tp.x - P.pos.x, dz = tp.z - P.pos.z, d = Math.hypot(dx, dz); if (d > .3) P.camYaw += wrap(Math.atan2(-dx, -dz) - .16 - P.camYaw) * (1 - Math.exp(-(this.idle > .25 ? 6 : 1.5) * dt)); const want = Math.min(.5, Math.max(-.15, .2 - (tp.y - P.pos.y) / Math.max(2, d) * .6)); if (this.idle > .4) P.camPitch = damp(P.camPitch, want, 2.5, dt); }
+    if (tp) { const dx = tp.x - P.pos.x, dz = tp.z - P.pos.z, d = Math.hypot(dx, dz); if (d > .3) P.camYaw += wrap(Math.atan2(-dx, -dz) + this.duelSide(Math.atan2(-dx, -dz), dt) - P.camYaw) * (1 - Math.exp(-(this.idle > .25 ? 6 : 1.5) * dt)); const want = Math.min(.5, Math.max(-.15, .2 - (tp.y - P.pos.y) / Math.max(2, d) * .6)); if (this.idle > .4) P.camPitch = damp(P.camPitch, want, 2.5, dt); }
     else if (this.idle > 1.1 && P.speed > 2 && P.state === 'ground') { const side = -Math.sin(P.moveYaw - P.camYaw); P.camYaw -= side * Math.min(1, (this.idle - 1.1) * .8) * .55 * dt; }   // drifts behind the hero when the mouse rests
     P.camYaw = wrap(P.camYaw); P.camPitch = Math.min(1.25, Math.max(-.95, P.camPitch));
 

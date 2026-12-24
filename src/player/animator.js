@@ -5,6 +5,11 @@ export class Animator {
   /** root: Object3D that contains the bones; clips: AnimationClip[]; meta: anims.json { name: { duration, loop, speed, events:[{t,name}] } } (t in seconds) */
   constructor(root, clips, meta = {}) {
     this.mixer = new THREE.AnimationMixer(root); this.meta = meta; this.clips = new Map(); this.base = []; this.up = []; this.upperW = 0; this.onEvent = null; this.current = ''; this.upper = '';
+    this.add(clips);
+  }
+  /** more clips for the same skeleton (anims_home, anims_acts, anims_combat ...); names already known are replaced */
+  add(clips, meta = null) {
+    if (meta) this.meta = { ...this.meta, ...meta };
     for (const c of clips) { const lo = [], hi = []; for (const t of c.tracks) { const b = t.name.split('.')[0]; if (SPRUNG.test(b) || b === 'saya' || /\.scale$/.test(t.name)) continue; (LOWER.test(b) ? lo : hi).push(t); } this.clips.set(c.name, { lo: new THREE.AnimationClip(c.name + '#lo', c.duration, lo), hi: new THREE.AnimationClip(c.name + '#hi', c.duration, hi), dur: c.duration }); }
   }
   has(n) { return this.clips.has(n); }
@@ -40,6 +45,6 @@ export class Animator {
       if (!e.target && e.w <= 0) { for (const p of e.parts?.values() ?? []) for (const a of [p.lo, p.hi]) { a.stop(); if (p.clone) this.mixer.uncacheClip(a.getClip()); } for (const a of [e.lo, e.hi]) if (a) { a.stop(); if (e.clone) this.mixer.uncacheClip(a.getClip()); } L.splice(i, 1); } }
     const ease = w => w * w * (3 - 2 * w), sum = L => L.reduce((s, e) => s + ease(e.w), 0), sb = sum(this.base) || 1, su = sum(this.up), up = Math.min(1, su); this.upperW = up;
     for (const e of this.base) { const w = ease(e.w) / sb; if (e.parts) { let sw = 0; for (const p of e.parts.values()) sw += p.w; for (const p of e.parts.values()) { const k = w * p.w / (sw || 1); p.lo.time = p.hi.time = e.t * p.dur; p.lo.setEffectiveWeight(k); p.hi.setEffectiveWeight(k * (1 - up)); } continue; } e.lo.time = e.hi.time = e.t; e.lo.setEffectiveWeight(w); e.hi.setEffectiveWeight(w * (1 - up)); } for (const e of this.up) { e.hi.time = e.t; e.hi.setEffectiveWeight(ease(e.w) / Math.max(1, su)); }
-    this.mixer.update(0);
+    this.mixer.update(0); this.after?.(dt);
   }
 }
