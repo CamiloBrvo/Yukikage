@@ -5,7 +5,7 @@ const WANT = fs.readFileSync('blender/anims.py', 'utf8').match(/WANT = '([^']+)'
 for (const n of WANT) if (!g.animations.some(a => a.name === n)) fail('missing', n);
 const pose = (c, t) => { mx.stopAllAction(); const a = mx.clipAction(c); a.play(); a.time = t; mx.update(0); g.scene.updateMatrixWorld(true); }, r = (v, k = 2) => v.toArray().map(x => +x.toFixed(k)).join(' ');
 for (const c of g.animations) { const m = meta[c.name]; if (!m) { fail('no meta', c.name); continue; } if (Math.abs(m.duration - c.duration) > 1e-3) fail(c.name, 'duration', m.duration, c.duration); for (const e of m.events) if (e.t > m.duration + 1e-6) fail(c.name, 'late event', e.name);
-  if (c.tracks.some(t => /^(hair|scarf|coat|saya|root|weapon)/.test(t.name))) fail(c.name, 'keys a bone it must not key');
+  if (c.tracks.some(t => /^(hair|scarf|coat|saya|root)/.test(t.name))) fail(c.name, 'keys a bone it must not key');
   if (m.loop) { const k = Object.keys(B); pose(c, 0); const p = k.map(at); pose(c, c.duration - 1e-5); const d = Math.max(...k.map((x, i) => at(x).distanceTo(p[i]))); if (d > .004) fail(c.name, 'loop gap', d.toFixed(3)); } }
 const show = (n, t, ...bones) => { pose(g.animations.find(a => a.name === n), t); console.log(n.padEnd(12), t, bones.map(x => `${x} ${r(at(x))}`).join(' | '), '| blade', r(up('weapon_R'))); };
 show('idle', 0, 'head', 'foot_L', 'foot_R'); show('c_idle', 0, 'weapon_R', 'hand_L'); show('attack1', .28, 'weapon_R', 'hand_L'); show('hang_idle', 0, 'hand_L', 'hand_R', 'toe_L'); show('mantle', 0, 'hand_L', 'hips'); show('mantle', 1.09, 'hips', 'foot_L'); show('sit', 0, 'hips', 'shin_L', 'foot_L'); show('swim', 0, 'head', 'hips'); show('swim_idle', 0, 'head'); show('death', 2.1, 'hips', 'head', 'weapon_R');

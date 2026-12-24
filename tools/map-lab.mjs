@@ -1,0 +1,4 @@
+// The paper map alone, without the game: node tools/map-lab.mjs <name> "v=x,z,scale&all" ...   SIZE=1440x810 DPR=1.5   files: docs/shots/map_<name>.jpg
+import { chromium } from 'playwright-core';
+const [w, h] = (process.env.SIZE || '1440x810').split('x').map(Number), b = await chromium.launch({ channel: 'chrome', headless: true }), a = process.argv.slice(2);
+try { const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: +(process.env.DPR || 1.5) }); p.on('console', m => /error/.test(m.type()) && console.log(m.text())); p.on('pageerror', e => console.log(e.stack)); for (let i = 0; i < a.length; i += 2) { await p.goto(`http://localhost:5190/tools/map-lab.html?${a[i + 1]}`); await p.waitForFunction(() => window.done, null, { timeout: 30000 }); console.log(a[i], await p.title()); await p.screenshot({ path: `docs/shots/map_${a[i]}.jpg`, type: 'jpeg', quality: 88 }); } } finally { await b.close(); }

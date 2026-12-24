@@ -1,7 +1,8 @@
 // node tools/check-assets.mjs [file.glb ...]  checks exported models against src/core/catalog.js: names, sizes, budgets, attributes, broken triangles
 import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { getBounds } from '@gltf-transform/core'; import fs from 'node:fs'; import path from 'node:path';
+import { MeshoptDecoder } from 'meshoptimizer';
 import { CATALOG } from '../src/core/catalog.js';
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS), SHARED = [...fs.readFileSync('blender/common.py', 'utf8').matchAll(/'(\w+)': \('[0-9a-f]{6}', \d/g)].map(m => m[1]); let bad = 0; const fail = (...a) => { bad++; console.log('  FAIL', ...a); };
+await MeshoptDecoder.ready; const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }), SHARED = [...fs.readFileSync('blender/common.py', 'utf8').matchAll(/'(\w+)': \('[0-9a-f]{6}', \d/g)].map(m => m[1]); let bad = 0; const fail = (...a) => { bad++; console.log('  FAIL', ...a); };
 const files = process.argv.slice(2).length ? process.argv.slice(2).map(f => f.includes('/') ? f : `public/models/${f.replace(/\.glb$/, '')}.glb`) : fs.readdirSync('public/models').filter(f => f.endsWith('.glb')).map(f => 'public/models/' + f);
 for (const f of files) {
   const doc = await io.read(f), scene = doc.getRoot().listScenes()[0], tops = scene.listChildren(), names = new Set(tops.map(n => n.getName())), key = path.basename(f, '.glb'); console.log(`${f}  ${(fs.statSync(f).size / 1e6).toFixed(1)} MB, ${tops.length} nodes`);

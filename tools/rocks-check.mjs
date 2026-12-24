@@ -1,0 +1,17 @@
+// node tools/check-assets.mjs [file.glb ...]  checks exported models against src/core/catalog.js: names, sizes, budgets, attributes, broken triangles
+import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { getBounds } from '@gltf-transform/core'; import fs from 'node:fs'; import path from 'node:path';
+import { CATALOG } from '../src/core/catalog.js';
+import { MeshoptDecoder } from 'meshoptimizer'; await MeshoptDecoder.ready;
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }), SHARED = [...fs.readFileSync('blender/common.py', 'utf8').matchAll(/'(\w+)': \('[0-9a-f]{6}', \d/g)].map(m => m[1]); let bad = 0; const fail = (...a) => { bad++; console.log('  FAIL', ...a); };
+const files = process.argv.slice(2).length ? process.argv.slice(2).map(f => f.includes('/') ? f : `public/models/${f.replace(/\.glb$/, '')}.glb`) : fs.readdirSync('public/models').filter(f => f.endsWith('.glb')).map(f => 'public/models/' + f);
+for (const f of files) {
+  const doc = await io.read(f), scene = doc.getRoot().listScenes()[0], tops = scene.listChildren(), names = new Set(tops.map(n => n.getName())), key = path.basename(f, '.glb'); console.log(`${f}  ${(fs.statSync(f).size / 1e6).toFixed(1)} MB, ${tops.length} nodes`);
+  for (const [n, c] of Object.entries(CATALOG)) if (c.file === key) { if (!names.has(n)) fail('missing node', n); if (c.col === 'node' && !names.has(n + '_col')) fail('missing', n + '_col'); if (c.lod.length > 1 && !names.has(n + '_lod1')) fail('missing', n + '_lod1'); if (c.lod.length > 2 && !names.has(n + '_lod2')) fail('missing', n + '_lod2'); }
+  for (const t of tops) { let tris = 0, prims = 0; const mats = new Set(), nm = t.getName();
+    t.traverse(n => { const m = n.getMesh(); if (!m) return; for (const p of m.listPrimitives()) { prims++; const ix = p.getIndices(), pos = p.getAttribute('POSITION'), a = pos.getArray(), nr = p.getAttribute('NORMAL')?.getArray(), k = ix ? ix.getArray() : [...Array(pos.getCount()).keys()]; tris += k.length / 3; const mn = p.getMaterial()?.getName() ?? '(none)'; mats.add(mn);
+      if (a.some(v => !Number.isFinite(v)) || nr?.some(v => !Number.isFinite(v))) fail(nm, 'NaN in positions or normals'); if (!nm.endsWith('_col')) { if (!p.getAttribute('COLOR_0')) fail(nm, mn, 'has no COLOR_0'); if (SHARED.includes(mn) && !p.getAttribute('TEXCOORD_0')) fail(nm, mn, 'has no UVs'); if (SHARED.includes(mn) && p.getMaterial().getBaseColorTexture()) fail(nm, mn, 'shared material must not embed a texture'); }
+      let deg = 0; for (let i = 0; i < k.length; i += 3) { const [x, y, z] = [k[i] * 3, k[i + 1] * 3, k[i + 2] * 3], u = [a[y] - a[x], a[y + 1] - a[x + 1], a[y + 2] - a[x + 2]], v = [a[z] - a[x], a[z + 1] - a[x + 1], a[z + 2] - a[x + 2]]; if (Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) < 1e-9) deg++; } if (deg > k.length / 3 * .01 + 2) fail(nm, mn, deg, 'degenerate triangles'); } });
+    const b = getBounds(t), d = b.max.map((v, i) => +(v - b.min[i]).toFixed(2)), c = CATALOG[nm]; console.log(`  ${nm.padEnd(22)} ${String(tris).padStart(6)} tris ${prims} prims  ${d.join(' x ')} m  y0 ${b.min[1].toFixed(2)}  [${[...mats].join(' ')}]`);
+    if (c) d.forEach((v, i) => { if (v > c.size[i] * 1.3 + .3 || v < c.size[i] * .65 - .2) fail(nm, 'size', 'xyz'[i], v, 'expected about', c.size[i]); }); }
+}
+console.log(bad ? `${bad} problem(s)` : 'all good'); process.exit(bad ? 1 : 0);
