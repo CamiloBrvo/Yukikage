@@ -7,7 +7,12 @@ import { PATCHES } from './anims-patches.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), env = process.env, [cmd, ...rest] = process.argv.slice(2);
 /** served: vite has rewritten the imports, so patches of import lines are matched on their tail */
 function patched(file, t, served = false) { for (const p of PATCHES) { if (p.file !== file) continue; let { find, put } = p; if (served && p.imports) { t = p.served(t); continue; } const n = t.split(find).length - 1; if (n !== 1) throw new Error(`${file}: found ${n} times: ${find.slice(0, 90)}`); t = t.replace(find, () => put); } return t; }
-if (cmd === 'check' || cmd === 'apply') for (const f of new Set(PATCHES.map(p => p.file))) { const at = path.join(ROOT, f), t = patched(f, fs.readFileSync(at, 'utf8')); if (cmd === 'apply') fs.writeFileSync(at, t); console.log(f, 'ok'); }
+if (cmd === 'check' || cmd === 'apply') { // everything is patched in memory first: either all the files change, or none
+  const out = [...new Set(PATCHES.map(p => p.file))].map(f => [f, patched(f, fs.readFileSync(path.join(ROOT, f), 'utf8'))]), next = path.join(ROOT, 'tools/anims-next');
+  for (const [f, t] of out) { if (cmd === 'apply') fs.writeFileSync(path.join(ROOT, f), t); console.log(f, 'ok'); }
+  // the clip of the potter fits the seat of hand.js only: it goes live with the patches, not before
+  if (cmd === 'apply' && fs.existsSync(next)) for (const f of fs.readdirSync(next)) { const to = path.join(ROOT, 'public/models', f); fs.copyFileSync(path.join(next, f), to + '.new'); fs.renameSync(to + '.new', to); console.log('public/models/' + f, 'ok'); }
+}
 else if (cmd === 'print') { let n = 0; for (const p of PATCHES) console.log(`**${++n}. ${p.file}** ${p.why}\n\nFind (once):\n\`\`\`js\n${p.find}\n\`\`\`\nReplace with:\n\`\`\`js\n${p.put}\n\`\`\`\n`); }
 else if (cmd === 'run') await run();
 else console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').filter(l => l.startsWith('//')).join('\n'));
