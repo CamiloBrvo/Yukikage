@@ -123,4 +123,4 @@ def write(baked, folder=MODELS):
 if __name__ == '__main__':
     out = {}
     for n in MINE: b = bake(n); print('[clip]', report(n, b)); out[n] = b[1:]
-    K.save_memo(); write(out)
+    K.save_memo(); write(out, sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else MODELS)            # --out DIR: leaves the live files alone

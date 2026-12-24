@@ -79,7 +79,7 @@ def apply(g):
         for s in np.arange(3, Lq - 3, 1.0):
             p, u, nn = at(q, s); far_ = min([math.hypot(p[0] - a, p[1] - b) for a, b in stairs] + [99])
             f1, f2 = p - nn * 1.6, p - nn * 4.0
-            if onp(*p) < 2.6 or onp(*f2) < 1.6 or far_ < 9 or abs(h(*f2) - lo) > .35 or G.gap(*f1, 1.2, IG + ('terrace2', 'fill')) < 0 or G.gap(*f2, 1.2, IG + ('terrace2', 'fill')) < 0: continue
+            if onp(*p) < 2.6 or onp(*f2) < 3.2 or far_ < 9 or abs(h(*f2) - lo) > .35 or G.gap(*f1, 1.2, IG + ('terrace2', 'fill')) < 0 or G.gap(*f2, 1.2, IG + ('terrace2', 'fill')) < 0: continue
             v = onp(*p) + .02 * s
             if best is None or v < best[0]: best = (v, p, nn, f1, f2, u)
         if best and len(stairs) < 7:
@@ -167,7 +167,7 @@ def apply(g):
     def trail(kind, x, z, a, n, bend=.10):
         c = 0
         for _ in range(n):
-            if not (h(x, z) > .8 and float(G.bil(g['SLOPE'], x, z)) < 24 and onp(x, z) > 1.0 and G.gap(x, z, .25) > 0 and G.bil(G.UE, x, z) > 2 and G.bil(G.RIVERD, x, z) > 5): a += .5; x += math.sin(a) * .8; z += math.cos(a) * .8; continue
+            if not (h(x, z) > .8 and float(G.bil(g['SLOPE'], x, z)) < 24 and onp(x, z) > 1.0 and G.gap(x, z, .7) > 0 and G.bil(G.UE, x, z) > 2 and G.bil(G.RIVERD, x, z) > 5): a += .5; x += math.sin(a) * .8; z += math.cos(a) * .8; continue
             put(kind, x, z, a, 1.0, 1.0); o = OBJ[kind][-1]; o[1] = round(max(o[1], h(x, z) - .01) + .004, 3); c += 1; b = a + rnd.gauss(0, bend); x += (math.sin(a) + math.sin(b)) * .8; z += (math.cos(a) + math.cos(b)) * .8; a = b
         return c
     trail('tracks_deer_a', -72.4, 24.8, -.62, 13, .05); trail('tracks_hare_a', -86.0, 28.0, 1.25, 11, .16); trail('tracks_fox_a', -74.2, 34.2, -1.0, 8)
