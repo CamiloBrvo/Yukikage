@@ -72,22 +72,33 @@ const SETS = {
     o.step = t => { const k = Math.max(0, t - .667), split = t >= .667; o.log.visible = !split; for (const h of o.halves) { h.visible = split; const e = Math.min(1, k / .42), s = h.userData.s; h.position.set(s * (.02 + .30 * e), Math.max(.045, .434 + .55 * k * 1.4 - 4.6 * k * k), .84); h.rotation.z = -s * Math.min(1.5, e * 1.7); } }; return o;
   },
   /** a board with a radish on it, where the knife of 'cook_chop' comes down; h: height of the counter above the feet */
-  cook_chop(G, P, h) { const o = new THREE.Group(), y = h; put(o, box(.36, .022, .23), PALE(), 0, y + .011, .42); const d = put(o, cyl(.021, .026, .20, 12), WHITE(), .085, y + .046, .43, 0, 0, Math.PI / 2 + .04); d.name = 'radish'; for (let i = 0; i < 5; i++) put(o, cyl(.024, .024, .006, 12), WHITE(), -.055 - .017 * i, y + .036, .425 + .005 * (i % 2), 0, 0, 1.15); return o; },
+  cook_chop(G, P, h) { const o = new THREE.Group(), y = .80; put(o, box(.36, .024 + y - h, .23), PALE(), 0, (h + y + .024) / 2, .42); const d = put(o, cyl(.021, .026, .20, 12), WHITE(), .085, y + .046, .43, 0, 0, Math.PI / 2 + .04); d.name = 'radish'; for (let i = 0; i < 5; i++) put(o, cyl(.024, .024, .006, 12), WHITE(), -.055 - .017 * i, y + .036, .425 + .005 * (i % 2), 0, 0, 1.15); return o; },
   /** the step a brewer stands on, two boards high */
   stir_vat() { const o = new THREE.Group(); put(o, box(.62, .05, .46), PALE(), 0, -.025, 0); for (const x of [-.27, .27]) put(o, box(.06, STEP - .05, .40), WOOD(), x, -.025 - STEP / 2, 0); put(o, box(.62, .05, .22), PALE(), 0, -STEP * .52, -.33); for (const x of [-.27, .27]) put(o, box(.06, STEP * .48 - .05, .18), WOOD(), x, -STEP * .76, -.33); return o; },
 };
+/** the bowl on the wheel, wet and turning, over the one that belongs to the room */
+SETS.potter_wheel = () => {
+  const o = new THREE.Group(), w = o.turn = new THREE.Group(), m = paint('slip', { color: '#8f6250', roughness: .38, vertexColors: true }), shape = (p, e) => { const g = lathe(p, 40), P = g.attributes.position, C = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), y = P.getY(i), r = Math.hypot(x, z), t = Math.atan2(z, x), k = 1 + e * Math.sin(t + y * 26) / Math.max(r, .05); P.setX(i, x * k); P.setZ(i, z * k); const v = .84 + .16 * Math.sin(t * 2 + y * 60) + (Math.abs(t - .8) < .22 ? .28 : 0); C.set([v, v, v], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.computeVertexNormals(); return put(w, g, m); };
+  shape([[.104, .402], [.090, .430], [.098, .446], [.106, .461], [.121, .480], [.127, .490], [.151, .522], [.158, .540], [.166, .562], [.156, .570], [.141, .560], [.116, .502], [.001, .474]], .0016); shape([[.182, .384], [.182, .403], [.001, .4035]], 0); w.position.z = WHEEL; o.add(w); o.step = t => { w.rotation.y = t * 1.875 * Math.PI * 2; }; return o;
+};
+/** the potter sits on the middle of his box, the wheel between his knees */
+export const WHEEL = .43, SEAT = .27;
 /** how high the step of a vat is, and how far behind the place at its foot */
 export const STEP = .5, BACK = .27;
 const SOLID = { terrain: false };
 /** where a worker stands: at a vat that is higher than his chest he goes up on a step, away from the staves */
-export function stance(W, s, clip, to) { if (clip !== 'stir_vat' || !s.house) return to; s.tall ??= !!W.col.raycast(V(s.pos.x, s.pos.y + 1.12, s.pos.z), V(Math.sin(s.ry), 0, Math.cos(s.ry)), .7, SOLID); if (s.tall) { to.x -= Math.sin(s.ry) * BACK; to.z -= Math.cos(s.ry) * BACK; to.y += STEP; } return to; }
+export function stance(s, clip, to) { s.tall = clip === 'stir_vat' && s.use === 'vat' && /^storehouse/.test(s.house?.obj.name ?? ''); if (s.tall) { to.x -= Math.sin(s.ry) * BACK; to.z -= Math.cos(s.ry) * BACK; to.y += STEP; } if (clip === 'potter_wheel' && s.use === 'wheel') { to.x += Math.sin(s.ry) * SEAT; to.z += Math.cos(s.ry) * SEAT; to.y = s.pos.y; } return to; }
 /** height of the worktop .42 m in front, or null */
-function top(W, n) { const x = n.pos.x + Math.sin(n.yaw) * .42, z = n.pos.z + Math.cos(n.yaw) * .42, h = W.col.raycast(V(x, n.pos.y + 1.25, z), V(0, -1, 0), 1, SOLID); return h ? n.pos.y + 1.25 - h.distance - n.pos.y : null; }
+function top(W, p, ry) { const h = W.col.raycast(V(p.x + Math.sin(ry) * .42, p.y + 1.25, p.z + Math.cos(ry) * .42), V(0, -1, 0), 1, SOLID); return h ? 1.25 - h.distance : null; }
 /** each frame a worker is drawn; on = false takes it away */
 export function stage(n, on = true) {
-  const k = on && n.mode === 'at' && !n.slide && !n.mood && SETS[n.clip] ? n.clip : null; if (n.set && (n.set.kind !== k || n.set.at !== n.spot)) { n.set.o.removeFromParent(); n.set = null; } if (!k) return; const G = n.G;
-  if (!n.set) { let h = 0; if (k === 'stir_vat' && !n.spot?.tall) return; if (k === 'chop' && n.inside) return; if (k === 'cook_chop') { h = top(G.world, n); if (h === null || Math.abs(h - .80) > .10) { n.set = { kind: k, at: n.spot, o: new THREE.Group() }; return; } } const o = SETS[k](G, n.L.propSrc, h); o.position.copy(n.pos); o.rotation.y = n.spot?.ry ?? n.yaw; o.name = 'set_' + k; if (k === 'chop') { const x = n.pos.x + Math.sin(o.rotation.y) * .84, z = n.pos.z + Math.cos(o.rotation.y) * .84; o.position.y = Math.max(n.pos.y - .12, Math.min(n.pos.y + .06, G.world.height(x, z))); } G.scene.add(o); o.updateMatrixWorld(true); n.set = { kind: k, at: n.spot, o }; }
-  if (n.set.o.step) { const A = n.actor.anim; n.set.o.step(A.current === 'chop' ? A.top()?.t ?? 0 : 0); n.set.o.updateMatrixWorld(true); }
+  let k = on && n.mode === 'at' && n.spot && SETS[n.clip] ? n.clip : null; if (k === 'stir_vat' && !n.spot.tall || k === 'chop' && n.inside) k = null; const S = n.set; if (S && (S.kind !== k || S.at !== n.spot)) { S.o?.removeFromParent(); n.set = null; } if (!k) return;
+  if (!n.set) n.set = { kind: k, at: n.spot, o: null, wait: 0 }; const e = n.set;
+  if (!e.o) {
+    if (e.wait-- > 0) return; const G = n.G, ry = n.spot.ry ?? n.yaw, p = n.slide?.q ?? n.pos; let h = 0; if (k === 'cook_chop') { h = top(G.world, p, ry); if (h === null || h < .60 || h > .82) { e.wait = 40; return; } }
+    const o = e.o = SETS[k](G, n.L.propSrc, h); o.position.copy(p); o.rotation.y = ry; o.name = 'set_' + k; if (k === 'chop') o.position.y = Math.max(p.y - .12, Math.min(p.y + .06, G.world.height(p.x + Math.sin(ry) * .84, p.z + Math.cos(ry) * .84))); G.scene.add(o); o.updateMatrixWorld(true);
+  }
+  if (e.o.step) { const A = n.actor.anim; e.o.step(A.current === k ? A.top()?.t ?? 0 : 0); e.o.updateMatrixWorld(true); }
 }
 
 // ------------------------------------------------------------------ the quilt
@@ -98,12 +109,13 @@ function cotton(i) {
   const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 4); t.anisotropy = 4; return t;
 }
 // [from bone, to bone, radius at from, radius at to]
-const BODY = [['chest', 'hips', .125, .135], ['upperarm_L', 'upperarm_R', .085, .085], ['hips', 'shin_L', .105, .070], ['hips', 'shin_R', .105, .070], ['shin_L', 'foot_L', .062, .055], ['shin_R', 'foot_R', .062, .055], ['foot_L', 'toe_L', .055, .05], ['foot_R', 'toe_R', .055, .05]], MOST = .385;
+const BODY = [['chest', 'hips', .150, .135], ['upperarm_L', 'upperarm_R', .095, .095], ['upperarm_R', 'forearm_R', .075, .06], ['upperarm_L', 'forearm_L', .075, .06], ['hips', 'shin_L', .105, .070], ['hips', 'shin_R', .105, .070], ['shin_L', 'foot_L', .062, .055], ['shin_R', 'foot_R', .062, .055], ['foot_L', 'toe_L', .055, .05], ['foot_R', 'toe_R', .055, .05]], MOST = .45;
 /** a padded quilt laid on the body: it rests on shoulder, hip and legs, dips between them and lies flat on the mattress all round. From the chin to beyond the feet */
 export function quilt(G, i, bones, floor, size) {
   const at = n => V().setFromMatrixPosition(bones[n].matrixWorld), head = at('head'), hips = at('hips'), feet = at('foot_L').lerp(at('foot_R'), .5), d = hips.clone().sub(head).setY(0); if (d.lengthSq() < .01) return null; d.normalize(); const s = V(d.z, 0, -d.x), big = size > .85, w = big ? 1.22 : 1.0, l0 = .13 * size;
   const S = BODY.filter(e => bones[e[0]] && bones[e[1]]).map(([m, n, r0, r1]) => { const A = at(m), B = at(n), f = p => [p.clone().sub(head).dot(s), p.clone().sub(head).dot(d), p.y - floor]; return { a: f(A), b: f(B), r0: r0 * size, r1: r1 * size }; }), mid = (S[0].a[0] + S[0].b[0]) / 2 * .7, l = Math.max(.75, ...S.map(e => Math.max(e.a[1], e.b[1]))) + .20 - l0, N = 26, M = 34, H = new Float32Array((N + 1) * (M + 1));
   for (let j = 0; j <= M; j++) for (let k = 0; k <= N; k++) { const x = mid + (k / N - .5) * w, z = l0 + j / M * l; let h = 0; for (const { a: A, b: B, r0, r1 } of S) { const ex = B[0] - A[0], ez = B[1] - A[1], t = Math.min(1, Math.max(0, ((x - A[0]) * ex + (z - A[1]) * ez) / (ex * ex + ez * ez + 1e-6))), rr = r0 + (r1 - r0) * t, y = Math.min(MOST - .03, A[2] + (B[2] - A[2]) * t + rr * .92 + .012), e = Math.hypot(x - A[0] - ex * t, z - A[1] - ez * t), o = Math.max(0, e - rr * .55) / (rr * .45 + y * .62), v = o >= 1 ? 0 : y * (1 - o * o * (3 - 2 * o)); h = Math.max(h, v); } H[j * (N + 1) + k] = h; }
+  /* wider by a cell first, then smoothed: the cloth never sinks into the body */ { const O = H.slice(); for (let j = 0; j <= M; j++) for (let k = 0; k <= N; k++) for (const [y, x] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const J = j + y, K = k + x; if (J >= 0 && J <= M && K >= 0 && K <= N) H[j * (N + 1) + k] = Math.max(H[j * (N + 1) + k], O[J * (N + 1) + K]); } }
   for (let n = 0; n < 2; n++) { const O = H.slice(); for (let j = 0; j <= M; j++) for (let k = 0; k <= N; k++) { let t = 0, e = 0; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const J = j + y, K = k + x; if (J < 0 || J > M || K < 0 || K > N) continue; const v = (2 - Math.abs(x)) * (2 - Math.abs(y)); t += O[J * (N + 1) + K] * v; e += v; } H[j * (N + 1) + k] = t / e; } }
   const g = new THREE.PlaneGeometry(w, l, N, M); g.rotateX(-Math.PI / 2); const p = g.attributes.position; for (let j = 0; j <= M; j++) for (let k = 0; k <= N; k++) { const n = j * (N + 1) + k, u = k / N * 2 - 1, v = j / M, z = l0 + v * l, h = H[n], edge = Math.min(1, (1 - Math.abs(u)) * 9, (1 - v) * 12), puff = .030 * Math.abs(Math.sin((u * 2.5 + .5) * Math.PI) * Math.sin(v * 5 * Math.PI)) ** .5; p.setXYZ(n, mid + u * w / 2 + Math.sin(v * 9 + i) * .012 * Math.abs(u), h * Math.min(1, .35 + .65 * edge) + (.014 + puff * .55 + Math.sin(u * 8 + v * 13 + i) * .006) * edge + .008, z); }
   g.computeVertexNormals(); own.get(i)?.dispose(); own.set(i, g);
@@ -125,4 +137,11 @@ export function bare(g, L, { hat = true, shoes = true }) {
   h.setIndex(new THREE.BufferAttribute(o.slice(0, k), 1)); h.boundingSphere = g.boundingSphere; h.boundingBox = g.boundingBox; return u[key] = h;
 }
 /** the hat comes off under a roof (a guard on his feet keeps his), a cloth round the head only for the night; shoes stay on the earth floor: `raised` = the floor under him lies above the ground floor of the house */
-export function manners(n) { const h = n.spec?.hat ?? n.actor?.spec.hat ?? '', brim = /kasa|suge|jingasa|hood/.test(h), lie = n.posture(n.clip) === 'lie' && n.mode === 'at', o = n.inside ? n.spot?.house?.obj ?? n.L.houseAt(n.pos)?.obj : null; return { hat: !h || !(lie || (o && brim && !(n.guard && !n.low))), shoes: !(o && (lie || n.pos.y - o.pos.y > .42) && !n.spot?.tall) }; }
+export function manners(n) { const h = n.spec?.hat ?? n.actor?.spec.hat ?? '', brim = /kasa|suge|jingasa|hood/.test(h), lie = n.posture(n.clip) === 'lie' && n.mode === 'at', o = n.inside ? n.W.roomAt(c.copy(n.pos).setY(n.pos.y + .8))?.obj : null; return { hat: !h || !(lie || (o && brim && !(n.guard && !n.low))), shoes: !(o && (lie || n.pos.y - o.pos.y > .42) && !n.spot?.tall) }; }
+
+/** frees the variants of a joined geometry together with it */
+export const forget = g => { for (const v of Object.values(g.userData)) if (v?.isBufferGeometry) v.dispose(); g.dispose(); };
+
+// ------------------------------------------------------------------ a bed keeps its place on the floor
+/** o lies on the 1.0 x 2.0 m of a bed, or a knee's breadth beside it */
+export const onBed = (bed, o) => { const x = o.pos.x - bed.pos.x, z = o.pos.z - bed.pos.z, s = Math.sin(bed.ry), k = Math.cos(bed.ry); return Math.abs(o.pos.y - bed.pos.y) < 1 && Math.abs(x * k - z * s) < .64 && Math.abs(x * s + z * k) < 1.14; };

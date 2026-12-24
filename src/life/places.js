@@ -14,6 +14,7 @@ const LOOSE = { bath: ['onsen_pool_a', 'onsen_pool_b'], pier: ['jetty_a'], upper
 export class House {
   constructor(P, obj) {
     const W = P.W; Object.assign(this, { W, obj, rooms: W.rooms.filter(r => r.obj === obj), anchors: W.anchors.filter(a => a.obj === obj && /^anchor_(sit|work|bed|cook|pray|play|stand|pet)/.test(a.name)), lamps: W.lamps.filter(l => l.obj === obj && W.roomAt(l.pos)?.obj === obj), people: new Set(), dressed: null });
+    if (obj.name === 'dojo_a' && !this.anchors.some(a => /^anchor_bed/.test(a.name))) for (const [i, [x, z]] of [[6.5, -1.4], [6.5, .7], [6.5, 2.8], [-6.5, 3.6]].entries()) this.anchors.push({ name: 'anchor_bed_' + (i + 1), obj, pos: V(x, .78, z).applyMatrix4(obj.matrix), ry: obj.ry, half: V(1, 1, 1), extras: { use: 'futon' } });   // the dojo has no beds of its own
     this.pos = obj.pos; this.entry = this.findEntry();
   }
   /** the door one uses: { door, inn, out, yaw (outwards) }; a house without a leaf is entered through its widest opening */
