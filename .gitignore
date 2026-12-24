@@ -10,5 +10,8 @@ docs/refs
 docs/renders
 # working notes
 docs/*.md
+!docs/CREDITS.md
+# copies kept while a module is being rewritten
+src/*_wip
 # height caches, rebuilt by the scripts
 *.npy
