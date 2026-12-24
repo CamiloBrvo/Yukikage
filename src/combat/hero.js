@@ -38,7 +38,7 @@ export class Hero {
   /** out of breath: bent over the sword, the chest heaving, white puffs in the cold. On top of the clip, undone by Pose.restore */
   pant(dt) {
     const { P, C } = this, b = P.actor.bones, on = this.spent && !P.dead && !P.climbing && !P.inWater && !P.script && !P.roll && !this.cut; this.slump = damp(this.slump, on ? 1 : 0, on ? 6 : 9, dt); if (this.slump < .02 || !P.pose?.spin || !b.spine2) return; const s = this.slump, h = Math.sin(C.time * 8.5), r = V(Math.cos(P.yaw), 0, -Math.sin(P.yaw)), turn = (n, a) => b[n] && P.pose.spin(b[n], new Quaternion().setFromAxisAngle(r, a * s));
-    turn('spine2', .27 + .035 * h); turn('chest', .15 + .045 * h); turn('neck', -.05); turn('head', .06 - .03 * h); if ((this.puff -= dt) <= 0 && on) { this.puff = .74; const m = b.head.getWorldPosition(V()).addScaledVector(fwd(P.yaw), .17); for (let i = 0; i < 4; i++) C.fx.add(2, m, fwd(P.yaw).multiplyScalar(rand(.4, .8)).add(V(0, rand(-.1, .15), 0)), rand(.07, .13), rand(.5, .8), [.8, .88, 1, .26], { drag: 2.2 }); }
+    turn('spine2', .40 + .045 * h); turn('chest', .24 + .06 * h); turn('neck', -.08); turn('head', .02 - .04 * h); if ((this.puff -= dt) <= 0 && on) { this.puff = .74; const m = b.head.getWorldPosition(V()).addScaledVector(fwd(P.yaw), .17); for (let i = 0; i < 4; i++) C.fx.add(2, m, fwd(P.yaw).multiplyScalar(rand(.5, 1)).add(V(0, rand(-.1, .15), 0)), rand(.09, .17), rand(.55, .9), [.86, .92, 1, .38], { drag: 2.2 }); }
   }
   /** a cut out of a jump: the flight is bent towards the target, 1.8 m at the most */
   fly(dt) {
