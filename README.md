@@ -82,7 +82,7 @@ Le dossier [`assets/`](assets) contient tous les modèles en fichiers Blender, p
 
 ## Sous le capot
 
-Le jeu tourne dans le navigateur avec [Three.js](https://threejs.org) et des shaders GLSL. Tous les modèles, textures et sons sont originaux : les modèles et les textures sont générés par des scripts Python dans Blender, la musique et les bruitages par des scripts JavaScript.
+Le jeu tourne dans le navigateur avec [Three.js](https://threejs.org) et des shaders GLSL. Une partie des matières (bois, pierre, chaume, neige…) vient de scans libres de [Poly Haven](https://polyhaven.com) (CC0), listés dans [docs/CREDITS.md](docs/CREDITS.md). Les modèles, les autres textures et les sons sont originaux : les modèles et les textures sont générés par des scripts Python dans Blender, la musique et les bruitages par des scripts JavaScript.
 
 | Dossier | Contenu |
 |---|---|
