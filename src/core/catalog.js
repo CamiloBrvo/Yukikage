@@ -88,4 +88,5 @@ export const CATALOG = {
   tracks_hare_a: A('ground', [.3, .08, 1.5], [7, 28], 'none'), tracks_fox_a: A('ground', [.25, .08, 1.5], [7, 28], 'none'), tracks_deer_a: A('ground', [.35, .08, 1.5], [7, 28], 'none'),
 };
 // The 27 houses share 6 shells; what makes each one unique lives in these files as in_<house>_<n> (inside) and fa_<house>_<n> (outside), n = 1.. in the order of layout.objects[house]. See docs/INTERIORS.md
-export const DRESS = { files: ['interiors_a', 'interiors_b', 'interiors_c'], houses: ['machiya_a', 'machiya_b', 'machiya_c', 'minka_a', 'teahouse_a', 'storehouse_a'], fa: [15, 70], range: 22, through: 40 };
+// shut: other buildings that hide the far world when closed; they have barred windows, so 42 m around them stay drawn (world.js shutIn, CLOSED.open)
+export const DRESS = { files: ['interiors_a', 'interiors_b', 'interiors_c'], houses: ['machiya_a', 'machiya_b', 'machiya_c', 'minka_a', 'teahouse_a', 'storehouse_a'], shut: ['dojo_a'], fa: [15, 70], range: 22, through: 40 };

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export const SHADOW = { on: false, dir: new THREE.Vector3(0, 1, 0), center: new THREE.Vector3(), half: 70 };
 const HOUSE = /^(machiya|minka|teahouse|storehouse)_/;
 /** set while the lens stands in a house whose doors are all shut: nothing outside this sphere can be seen (x, y, z, radius) */
-export const CLOSED = { on: false, x: 0, y: 0, z: 0, r: 0 };
+export const CLOSED = { on: false, open: false, x: 0, y: 0, z: 0, r: 0 };
 /** shadow casters as bare geometries: one draw per kind of face instead of one per material. Cut-out leaves keep their own (they need their picture) */
 function merged(parts) {
   const plain = new Map(), out = []; for (const p of parts) { const m = p.material; if (!p.geometry.index || m.alphaTest > 0 || m.transparent) out.push(p); else { if (!plain.has(m.side)) plain.set(m.side, []); plain.get(m.side).push(p); } }

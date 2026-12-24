@@ -15,8 +15,9 @@ export class Governor {
   reset() { this.scale = 1; this.slow = this.fast = this.raised = 0; this.wait = 5; }
   /** ms: smoothed frame time. Returns 'scale' | 'down' | null */
   update(dt, ms, q, auto) {
-    if (this.wait > 0) { this.wait -= dt; return null; } if (ms > 20.5) { this.slow += dt; this.fast = 0; } else { this.slow = Math.max(0, this.slow - dt * 2); this.fast = ms < 17.6 ? this.fast + dt : 0; }
-    if (this.slow > 1.8) { this.slow = 0; this.wait = 1.5; if (this.scale > q.minScale + .01) { this.scale = Math.max(q.minScale, this.scale * .87); return 'scale'; } if (auto) { this.scale = 1; this.wait = 4; return 'down'; } }
-    if (this.fast > 18 && this.scale < 1 && this.raised < 2) { this.fast = 0; this.raised++; this.scale = Math.min(1, this.scale / .87); return 'scale'; } return null;
+    if (this.wait > 0) { this.wait -= dt; return null; } if (ms > (this.scale > q.minScale + .01 ? 18.2 : 20.5)) { this.slow += dt; this.fast = 0; }   // a little less resolution as soon as 60 images a second are missed; a lower level only when it is really slow
+    else { this.slow = Math.max(0, this.slow - dt * 2); this.fast = ms < 17.6 ? this.fast + dt : 0; }
+    if (this.slow > 1.8) { this.slow = 0; this.wait = 1.5; if (this.scale > q.minScale + .01) { this.scale = Math.max(q.minScale, this.scale * (ms > 24 ? .87 : .93)); return 'scale'; } if (auto) { this.scale = 1; this.wait = 4; return 'down'; } }
+    if (this.fast > 18 && this.scale < 1 && this.raised < 2) { this.fast = 0; this.raised++; this.scale = Math.min(1, this.scale / .93); return 'scale'; } return null;
   }
 }
