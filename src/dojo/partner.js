@@ -40,11 +40,16 @@ export class Partner extends Enemy {
 
   // ------------------------------------------------------------------ touches. Never 'flesh': no blood, no wound
   hit(o) {
-    if (this.mute || this.yielded) return null; const C = this.C, front = Math.abs(wrap(yawTo(this.pos, o.from) - this.yaw)) < 1.25, id = o.sure ? 'finisher' : C.hero?.cut?.id ?? '', plain = !o.sure && !o.heavy && !/^(counter|riposte|rise|iai)/.test(id);
+    if (this.mute || this.yielded) return null; if (this.turnsAside(o)) return 'block'; const C = this.C, front = Math.abs(wrap(yawTo(this.pos, o.from) - this.yaw)) < 1.25, id = o.sure ? 'finisher' : C.hero?.cut?.id ?? '', plain = !o.sure && !o.heavy && !/^(counter|riposte|rise|iai)/.test(id);
     if (!this.drill && plain) { // a duel: what he has decided goes through a light cut, and he reads the plain ones, the more so the better he is
       if (this.act?.armor && !(this.broken > 0)) { this.D.sound('hit_wood', this.pos, .5, 1.3); return 'block'; } if (!this.act && !this.blocking && front && !(this.broken > 0) && !(this.open > 0) && Math.random() < (this.k.read ?? 0)) this.setBlock(true); } if (this.blocking && front && !o.sure) { const r = super.hit({ ...o, dmg: 0 }); this.D.happen('guarded', { e: this, id, stance: o.stance, result: r }); return r; }
     const p = o.point ?? V(this.pos.x, this.pos.y + 1.15, this.pos.z), back = fwd(yawTo(o.from, this.pos)); if (o.dir) this.dir.copy(o.dir); this.hitT = 0; this.stopBlow(); this.setBlock(false); this.broken = 0; this.posture = Math.max(0, this.posture - .4); this.push.addScaledVector(back, o.heavy ? 4 : 2.6); this.do(o.heavy || o.sure ? 'stagger' : this.flinch(front), { fade: .05, speed: 1, dur: o.heavy || o.sure ? .95 : null });
     this.D.wood(p, back, o.heavy); C.stop(o.heavy ? .08 : .055); C.shake(o.heavy ? .08 : .05); this.D.happen('touch', { e: this, id, stance: o.stance, heavy: !!o.heavy }); return null;
+  }
+  /** a lesson where the hero has to wait (drill.turns): plain cuts glance off, and nothing the master has begun is stopped by them */
+  turnsAside(o) {
+    const id = this.C.hero?.cut?.id ?? ''; if (!this.drill?.turns || o.sure || o.heavy || /^(counter|riposte|rise|iai|heavy|leap)/.test(id) || this.open > 0 || this.broken > 0 || this.act?.name === 'stagger') return false;
+    if (!this.act) { this.setBlock(true); this.turnT = .35; } this.D.sound('hit_wood', this.pos, .6, 1.2); this.D.happen('guarded', { e: this, id, stance: o.stance, result: 'block' }); return true;
   }
   kicked(from) { if (this.mute) return null; const r = super.kicked(from); this.health = Infinity; this.D.happen('kicked', { e: this, result: r }); return r; }
   parried(perfect) { this.landed = true; super.parried(perfect); }
@@ -68,10 +73,10 @@ export class Partner extends Enemy {
 // ------------------------------------------------------------------ drills: how a partner behaves while one thing is being taught
 const near = (e, want, dt) => { const P = e.C.P, d = flatDist(e.pos, P.pos); e.wantYaw = yawTo(e.pos, P.pos); if (d > want + .35) e.walkTo(P.pos, d > 4 ? e.k.run : 1.7, want); else if (d < want - .55) e.walkAway(P.pos, 1.3); return d; };
 /** strikes in turn, at the pace of the lesson. o: { ids, gap, tempo, feint } read each time, so that a lesson can slow down */
-export const striker = o => (e, dt) => {
-  const S = e.D.ses, slow = S?.slow ?? 1; e.k = { ...e.base, tempo: (o.tempo ?? .7) * slow }; if (e.pause > 0) { e.pause -= dt; if (e.pause <= 0 && e.plan.length) { e.strike(); e.trick = 0; } return; } e.cd -= dt; const d = near(e, 1.95, dt); if (S?.rest || e.cd > 0 || d > 2.45 || Math.abs(wrap(e.wantYaw - e.yaw)) > .35) return;
+export const striker = o => Object.assign((e, dt) => {
+  if (e.turnT > 0 && (e.turnT -= dt) <= 0) e.setBlock(false); const S = e.D.ses, slow = S?.slow ?? 1; e.k = { ...e.base, tempo: (o.tempo ?? .7) * slow }; if (e.pause > 0) { e.pause -= dt; if (e.pause <= 0 && e.plan.length) { e.strike(); e.trick = 0; } return; } e.cd -= dt; const d = near(e, 1.95, dt); if (S?.rest || e.cd > 0 || d > 2.45 || Math.abs(wrap(e.wantYaw - e.yaw)) > .35) return;
   const id = o.ids[Math.floor(Math.random() * o.ids.length)]; e.plan = [id]; e.strike(); e.cd = (o.gap ?? 1.5) / slow; if (o.feint && Math.random() < o.feint && e.act) { e.plan = [id]; e.trick = Math.max(.1, e.act.at.swing - .1); }
-};
+}, { turns: true });
 /** keeps his guard up */
 export const guard = (e, dt) => { near(e, 1.75, dt); e.cd = 1; if (!(e.broken > 0) && !(e.open > 0)) { e.setBlock(true); e.blockT = 1; } };
 /** stands there, sword in hand */

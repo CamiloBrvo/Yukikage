@@ -36,5 +36,7 @@ export class Sheet {
   good(v) { this.line.classList.toggle('ok', v); }
   quiet() { this.line.classList.remove('on', 'ok'); this.sig = ''; }
   touches(name, me, him, max = 3) { const [a, c, b] = this.score.children, f = n => Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'in' : ''}"></i>`).join(''); a.innerHTML = f(me); b.innerHTML = f(him); c.textContent = name; this.score.classList.add('on'); }
+  /** under a menu or the map nothing of this shows */
+  veil(v) { this.root.classList.toggle('veil', v); }
   noScore() { this.score.classList.remove('on'); }
 }

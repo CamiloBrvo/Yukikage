@@ -1,13 +1,14 @@
 // The programme of the dojo: ten lessons made of steps, six duels, and the few words of the master. A step is one instruction, done with the hands; a miss slows the exercise down and the master shows the gesture again.
 //
 // lesson: { id, name, note, place (dojo.js PLACES), wood: wooden sword, armed, who (default: the master), last (his word), steps }
-// step: { keys, text | text(S), n, say, demo (clip shown), start(S), tick(S, dt), end(S), on: { event: (data, S) => 1 done once | 0 | -1 missed | { n } | [-1, 'why'] } }     S: the session of dojo.js
+// step: { keys, text | text(S), n, vain: said after three blows that count for nothing, say, demo (clip shown), start(S), tick(S, dt), end(S), on: { event: (data, S) => 1 done once | 0 | -1 missed | { n } | [-1, 'why'] } }     S: the session of dojo.js
 import { striker, guard, stand } from './partner.js';
 import { rand } from '../combat/util.js';
 const post = (test, why) => (d, S) => d.post === S.post ? test(d, S) : 0;
 const lock = S => { S.P.lockTarget = S.e; }, free = S => { S.P.lockTarget = null; };
 const teach = drill => S => { S.e.rise(drill); lock(S); };
 const missed = why => () => [-1, why];
+const NAME = { mid: 'moyenne', high: 'haute', low: 'basse' };
 const slip = d => d.dodged && !d.landed ? 1 : 0;
 
 export const LESSONS = [
@@ -24,26 +25,26 @@ export const LESSONS = [
     { keys: ['attack', 'attack', 'heavy'], text: 'Deux coups légers, puis le coup puissant', n: 1, say: 'Le troisième monte par-dessous. Aucune garde n’y tient.', demo: 'hv_rise', on: { post: post(d => d.id === 'rise' ? 1 : /^heavy/.test(d.id) ? [-1, 'Deux légers d’abord.'] : 0) } } ] },
 
   { id: 'garde', name: 'La garde et la parade', note: 'Contre le maître, au sabre de bois.', place: 'hall', wood: true, armed: true, window: 1.55, last: 'Vous regardez la lame. Regardez l’épaule.', steps: [
-    { keys: ['block'], text: 'Gardez la garde levée', n: 3, say: 'Je frappe lentement. Tenez.', start: teach(striker({ ids: ['cut'], gap: 1.5, tempo: .68 })), on: { block: () => 1, parry: () => 1, struck: missed('La garde, avant le coup.') } },
-    { keys: ['block'], text: 'Levez la garde à l’éclat, au dernier moment', n: 3, say: 'Baissez la garde. Ne la levez qu’à l’éclat.', demo: 'deflect_r', start: teach(striker({ ids: ['cut'], gap: 1.6, tempo: .7 })), on: { parry: () => 1, block: missed('Gardée trop tôt. Attendez l’éclat.'), struck: missed('Trop tard. Encore, plus lentement.') } },
-    { keys: ['block'], text: 'Une parade parfaite, quoi qu’il vienne', n: 2, say: 'Je change de coup. L’éclat, lui, ne change pas.', start: teach(striker({ ids: ['cut', 'over', 'back'], gap: 1.5, tempo: .74 })), on: { parry: d => d.perfect ? 1 : 0, block: missed('Plus tard.'), struck: missed('Plus tôt.') } },
-    { keys: ['block'], text: 'Il feint : sans éclat, ne bougez pas', n: 3, say: 'Je vais mentir un peu.', start: teach(striker({ ids: ['cut', 'over'], gap: 1.2, tempo: .76, feint: .55 })), on: { parry: () => 1, block: missed('Vous avez cru au mensonge.'), struck: missed('L’éclat, seulement l’éclat.') } } ] },
+    { keys: ['block'], text: 'Gardez la garde levée', n: 3, vain: 'Ne frappez pas. Levez la garde.', say: 'Je frappe lentement. Tenez.', start: teach(striker({ ids: ['cut'], gap: 1.5, tempo: .68 })), on: { block: () => 1, parry: () => 1, struck: missed('La garde, avant le coup.') } },
+    { keys: ['block'], text: 'Levez la garde à l’éclat, au dernier moment', n: 3, vain: 'Ne frappez pas. Levez la garde.', say: 'Baissez la garde. Ne la levez qu’à l’éclat.', demo: 'deflect_r', start: teach(striker({ ids: ['cut'], gap: 1.6, tempo: .7 })), on: { parry: () => 1, block: missed('Gardée trop tôt. Attendez l’éclat.'), struck: missed('Trop tard. Encore, plus lentement.') } },
+    { keys: ['block'], text: 'Une parade parfaite, quoi qu’il vienne', n: 2, vain: 'Ne frappez pas. Levez la garde.', say: 'Je change de coup. L’éclat, lui, ne change pas.', start: teach(striker({ ids: ['cut', 'over', 'back'], gap: 1.5, tempo: .74 })), on: { parry: d => d.perfect ? 1 : 0, block: missed('Plus tard.'), struck: missed('Plus tôt.') } },
+    { keys: ['block'], text: 'Il feint : sans éclat, ne bougez pas', n: 3, vain: 'Ne frappez pas. Levez la garde.', say: 'Je vais mentir un peu.', start: teach(striker({ ids: ['cut', 'over'], gap: 1.2, tempo: .76, feint: .55 })), on: { parry: () => 1, block: missed('Vous avez cru au mensonge.'), struck: missed('L’éclat, seulement l’éclat.') } } ] },
 
   { id: 'esquive', name: 'L’esquive', note: 'S’écarter, puis répondre.', place: 'hall', wood: true, armed: true, last: 'Le meilleur sabre est celui qui passe à côté.', steps: [
-    { keys: ['move', 'dodge'], text: 'Écartez-vous quand la lame part', n: 3, say: 'Un pas suffit. Deux, c’est de la peur.', demo: 'side_l', start: teach(striker({ ids: ['cut', 'over'], gap: 1.5, tempo: .7 })), on: { over: slip, struck: missed('Un peu plus tôt. De côté.') } },
-    { keys: ['dodge'], text: 'Éclat rouge : on ne pare pas, on s’écarte', n: 2, say: 'Rouge, la garde ne sert plus à rien.', start: teach(striker({ ids: ['red'], gap: 1.7, tempo: .76 })), on: { over: d => d.red ? slip(d) : 0, struck: missed('Rouge. Écartez-vous.') } },
-    { keys: ['dodge', 'attack'], text: 'Esquivez au plus près, puis frappez', n: 2, say: 'Laissez passer la lame contre vous. Le temps s’ouvre.', demo: 'dodge_counter', start: teach(striker({ ids: ['cut', 'over'], gap: 1.7, tempo: .7 })), on: { touch: d => d.id === 'counter' ? 1 : 0, struck: missed('Plus tôt d’un souffle.') } } ] },
+    { keys: ['move', 'dodge'], text: 'Écartez-vous quand la lame part', n: 3, vain: 'Ne frappez pas. Écartez-vous.', say: 'Un pas suffit. Deux, c’est de la peur.', demo: 'side_l', start: teach(striker({ ids: ['cut', 'over'], gap: 1.5, tempo: .7 })), on: { over: slip, struck: missed('Un peu plus tôt. De côté.') } },
+    { keys: ['dodge'], text: 'Éclat rouge : on ne pare pas, on s’écarte', n: 2, vain: 'Ne frappez pas. Écartez-vous.', say: 'Rouge, la garde ne sert plus à rien.', start: teach(striker({ ids: ['red'], gap: 1.7, tempo: .76 })), on: { over: d => d.red ? slip(d) : 0, struck: missed('Rouge. Écartez-vous.') } },
+    { keys: ['dodge', 'attack'], text: 'Esquivez au plus près, puis frappez', n: 2, vain: 'Esquivez d’abord. Frappez ensuite.', say: 'Laissez passer la lame contre vous. Le temps s’ouvre.', demo: 'dodge_counter', start: teach(striker({ ids: ['cut', 'over'], gap: 1.7, tempo: .7 })), on: { touch: d => d.id === 'counter' ? 1 : 0, struck: missed('Plus tôt d’un souffle.') } } ] },
 
   { id: 'gardes', name: 'Les trois gardes', note: 'Au milieu, haute, basse : à chacun la sienne.', place: 'hall', wood: true, armed: true, last: 'Trois gardes. La quatrième est de ne pas se battre.', steps: [
     { keys: ['stance'], text: 'Passez par les trois gardes', n: 3, say: 'Montrez-moi les trois.', start: S => { S.e.rise(stand); lock(S); }, on: { stance: () => 1 } },
-    ...[['bokken', 'mid', 'Contre le sabre : garde du milieu', 'Au sabre, le milieu.'], ['lance', 'low', 'Contre la lance : garde basse', 'La lance est longue. Passez dessous.'], ['masse', 'high', 'Contre la masse : garde haute', 'Lourd contre lourd. Montez.']].map(([w, s, text, say]) => {
-      const judge = (d, S) => d.stance !== s ? (S.wrong = S.t, [-1, 'Pas cette garde.']) : (d.e.unguard?.(.7), 1);
-      return { keys: ['stance', 'attack'], text, n: 3, say, start: S => { S.e.arm(w); S.e.rise(guard); lock(S); }, end: S => S.e.arm('bokken'), on: { guarded: judge, touch: judge } }; }) ] },
+    ...[['bokken', 'mid', 'Contre le sabre : garde moyenne', 'Au sabre, le milieu.'], ['lance', 'low', 'Contre la lance : garde basse', 'La lance est longue. Passez dessous.'], ['masse', 'high', 'Contre la masse : garde haute', 'Lourd contre lourd. Montez.']].map(([w, s, text, say]) => {
+      const judge = (d, S) => d.stance !== s ? (S.wrong = S.t, [-1, `Vous êtes en garde ${NAME[d.stance]}. Il faut la garde ${NAME[s]}.`]) : (d.e.unguard?.(.7), 1);
+      return { keys: ['stance', 'attack'], text: S => S.C.hero.stance === s ? text : `${text}. Vous : ${NAME[S.C.hero.stance]}`, n: 3, say, start: S => { S.e.arm(w); S.e.rise(guard); lock(S); }, end: S => S.e.arm('bokken'), on: { guarded: judge, touch: judge } }; }) ] },
 
   { id: 'riposte', name: 'La riposte et l’iaï', note: 'Répondre, dégainer, finir.', place: 'hall', wood: true, armed: true, window: 1.6, last: 'Finir, c’est aussi savoir s’arrêter à un doigt.', steps: [
-    { keys: ['block', 'attack'], text: 'Parade parfaite, baissez la garde, frappez', n: 2, say: 'Une parade sans réponse est une phrase sans verbe.', demo: 'riposte', tick: S => { const I = S.D.G.input; if (S.C.hero.riposteT > 0 && I.hit('attack') && I.is('block')) S.miss('Lâchez la garde, puis frappez.'); }, start: teach(striker({ ids: ['cut', 'over'], gap: 1.7, tempo: .7 })), on: { touch: d => d.id === 'riposte' ? 1 : 0, struck: missed('Encore. Je ralentis.') } },
-    { keys: S => S.P.armed ? ['draw'] : ['attack'], text: S => S.P.armed ? 'Rengainez d’abord' : 'Au fourreau, immobile : tenez, puis relâchez', n: 2, say: 'Le coup le plus rapide part du fourreau.', demo: 'iai_cut', start: S => { S.e.rise(stand); lock(S); }, on: { touch: d => d.id === 'iaiFull' ? 1 : d.id === 'iai' ? [-1, 'Laissez-le mûrir. L’éclat d’abord.'] : 0 } },
-    { keys: S => S.e.broken > 0 ? ['attack'] : ['heavy'], text: S => S.e.broken > 0 ? 'Maintenant : achevez le geste' : 'Frappez fort jusqu’à briser sa garde', n: 1, say: 'Brisez ma garde. Puis arrêtez-vous à un doigt.', start: S => { S.e.canCrack = true; S.e.rise(guard); lock(S); }, end: S => { S.e.canCrack = false; }, on: { touch: d => d.id === 'finisher' ? 1 : 0 } } ] },
+    { keys: ['block', 'attack'], text: 'Parade parfaite, puis frappez aussitôt', n: 2, vain: 'Parez d’abord. Frappez ensuite.', say: 'Une parade sans réponse est une phrase sans verbe.', demo: 'riposte', start: teach(striker({ ids: ['cut', 'over'], gap: 1.7, tempo: .7 })), on: { touch: d => d.id === 'riposte' ? 1 : 0, struck: missed('Encore. Je ralentis.') } },
+    { keys: S => S.P.armed ? ['draw'] : ['attack'], text: S => S.P.armed ? 'Rengainez d’abord' : 'Au fourreau, immobile : tenez, puis relâchez', n: 2, vain: 'Le sabre au fourreau, d’abord.', say: 'Le coup le plus rapide part du fourreau.', demo: 'iai_cut', start: S => { S.e.rise(stand); lock(S); }, on: { touch: d => d.id === 'iaiFull' ? 1 : d.id === 'iai' ? [-1, 'Laissez-le mûrir. L’éclat d’abord.'] : 0 } },
+    { keys: S => S.e.broken > 0 ? ['attack'] : ['heavy'], text: S => S.e.broken > 0 ? 'Maintenant : achevez le geste' : 'Frappez fort jusqu’à briser sa garde', n: 1, vain: 'Trop léger. La frappe lourde.', say: 'Brisez ma garde. Puis arrêtez-vous à un doigt.', start: S => { S.e.canCrack = true; S.e.rise(guard); lock(S); }, end: S => { S.e.canCrack = false; }, on: { touch: d => d.id === 'finisher' ? 1 : 0 } } ] },
 
   { id: 'tameshigiri', name: 'Tameshigiri', note: 'La vraie lame, sur la paille roulée.', place: 'mats', armed: true, last: 'La paille ne ment pas. Regardez la coupe.', steps: [
     { keys: ['attack'], text: 'Tranchez deux nattes', n: 2, say: 'La lame fait le travail. Ne la dérangez pas.', demo: 'la1', start: S => S.D.mats.forEach(m => m.renew()), on: { mat: d => d.cut ? 1 : d.id === 'kick' ? 0 : [-1, 'Elle a plié. Reprenez votre souffle.'] } },
@@ -56,8 +57,8 @@ export const LESSONS = [
     { keys: ['block', 'attack'], text: 'Comme vous voulez, mais toutes', n: 5, say: 'Plus vite, Shun.', start: S => { S.next = 1.2; }, tick: toss(1.35), on: { ball: d => /parry|block|cut|slip/.test(d.how) ? 1 : d.how === 'hit' ? [-1, 'Respirez entre deux.'] : 0 } } ] },
 
   { id: 'arc', name: 'L’arc', note: 'Dix-neuf mètres, trois cibles de paille.', place: 'range', bow: true, last: 'La flèche était partie avant vos doigts.', steps: [
-    { keys: ['attack'], text: 'Tenez pour bander, visez, relâchez', n: 1, say: 'Tenez. Ne lâchez pas la flèche : laissez-la partir.', on: { arrow: (d, S) => d.hit ? 1 : [-1, 'Elle tombe en chemin. Visez un peu plus haut.'] } },
-    { keys: ['attack'], text: 'Trois flèches dans la paille', n: 3, say: 'Encore trois. Respirez avant, pas pendant.', on: { arrow: d => d.hit ? 1 : [-1, 'Trois secondes, pas davantage : après, le bras tremble.'] } } ] },
+    { keys: ['attack'], text: 'Tenez pour bander, visez, relâchez', n: 1, say: 'Tenez. Ne lâchez pas la flèche : laissez-la partir.', on: { arrow: (d, S) => d.hit ? 1 : [-1, d.why ?? 'De peu. Encore.'] } },
+    { keys: ['attack'], text: 'Trois flèches dans la paille', n: 3, say: 'Encore trois. Respirez avant, pas pendant.', on: { arrow: d => d.hit ? 1 : [-1, d.why ?? 'De peu. Encore.'] } } ] },
 
   { id: 'calme', name: 'Le sabre au repos', note: 'Dégainer sans hâte, ranger sans bruit.', place: 'quiet', last: 'C’est la leçon la plus longue. Elle ne finit pas.', steps: [
     { keys: ['draw'], text: 'Dégainez', n: 1, say: 'Sans hâte. Personne ne vous attend.', on: { draw: () => 1 } },

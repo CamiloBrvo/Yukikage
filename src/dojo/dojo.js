@@ -15,11 +15,11 @@ import { LESSONS, DUELS, GOOD, AGAIN, HELLO, NIGHT, POINTER, GIFTS } from './les
 import { Sheet } from './sheet.js';
 import { Gifts, pole } from './gifts.js';
 const PI = Math.PI, any = l => l[Math.floor(Math.random() * l.length)], NEAR = 45;
-/** where things happen, in the axes of dojo.glb (y up, the front looks to +z): hero, partner and judge [x, z, yaw] ; keep: how far from `mid` one may walk before the lesson lets go ; ring: middle and half sizes */
+/** where things happen, in the axes of dojo.glb (y up, the front looks to +z): hero, partner and judge [x, z, yaw, the lens turned to the left by] ; keep: how far from `mid` one may walk before the lesson lets go ; ring: middle and half sizes */
 const PLACES = {
-  straw: { hero: [-3.9, 13.3, PI], him: [-1.9, 12.3, -2.2], mid: [-3.9, 12], keep: 6.5, target: 'straw' }, armour: { hero: [-6.2, 12.5, PI], him: [-8.1, 12.1, 2.2], mid: [-6.2, 11.6], keep: 6.5, target: 'armour' },
-  hall: { hero: [0, 2.4, PI], him: [0, -.6, 0], mid: [0, .75], keep: 7.4, inside: true, ring: { x: 0, z: .75, hx: 5.4, hz: 4.3 } }, square: { hero: [4.7, 11.6, PI / 2], him: [8.5, 11.6, -PI / 2], judge: [6.6, 8.3, 0], mid: [6.6, 11.6], keep: 9, ring: { x: 6.6, z: 11.6, hx: 4.4, hz: 2.6 } },
-  mats: { hero: [9.7, 6.4, PI / 2], him: [9.4, 8.7, 2.4], mid: [10.6, 4.6], keep: 8 }, balls: { hero: [3.3, 11.6, PI / 2], him: [9.9, 11.6, -PI / 2], judge: [6.6, 8.3, 0], mid: [6, 11.6], keep: 8.5 }, range: { hero: [-11.8, 13.2, PI], him: [-9.6, 13.0, -2.2], mid: [-11.8, 12.6], keep: 7 }, quiet: { hero: [0, 2.2, PI], him: [0, -1.4, 0], mid: [0, .75], keep: 7.4, inside: true },
+  straw: { hero: [-4.5, 13.1, PI - .34], him: [-1.9, 12.3, -2.2], mid: [-3.9, 12], keep: 6.5, target: 'straw' }, armour: { hero: [-6.2, 12.5, PI, .3], him: [-8.1, 12.1, 2.2], mid: [-6.2, 11.6], keep: 6.5, target: 'armour' },
+  hall: { hero: [0, 2, PI], him: [0, -.7, 0], mid: [0, .75], keep: 7.4, inside: true, ring: { x: 0, z: .75, hx: 5.4, hz: 4.3 } }, square: { hero: [5.3, 11.6, PI / 2], him: [8.3, 11.6, -PI / 2], judge: [6.6, 8.3, 0], mid: [6.6, 11.6], keep: 9, ring: { x: 6.6, z: 11.6, hx: 4.4, hz: 2.6 } },
+  mats: { hero: [11.7, 8.1, PI, .15], him: [9.5, 7.2, 1.9], mid: [10.6, 4.6], keep: 8 }, balls: { hero: [3.3, 11.6, PI / 2], him: [9.9, 11.6, -PI / 2], judge: [6.6, 8.3, 0], mid: [6, 11.6], keep: 8.5 }, range: { hero: [-11.8, 13.2, PI], him: [-9.6, 13.0, -2.2], mid: [-11.8, 12.6], keep: 7 }, quiet: { hero: [0, 2.2, PI], him: [0, -1.4, 0], mid: [0, .75], keep: 7.4, inside: true },
 };
 
 class Dojo {
@@ -50,12 +50,16 @@ class Dojo {
   // ------------------------------------------------------------------ the household
   person(id) { const n = (this.G.life?.npcs ?? []).find(n => n.id === id); if (n) return n; const own = this.own ??= new Map(); if (!own.has(id)) { const d = CAST.find(c => c.id === id); if (!d) return null; own.set(id, { id, name: d.name, label: d.label, pos: this.at(0, 1, 0), alone: true, attach() { if (this.asked) return; this.asked = true; import('../life/people-kit.js').then(m => m.makePerson(D.G, d.look, { lod: 2 })).then(a => { this.actor = a; }); } }); const D = this; } return own.get(id); }
   /** E on the master opens the list; all his other words stay his */
-  meet() { this.master = this.person('iwao'); const t = this.master?.target; if (!t) return; const run = t.run; const free = () => { const n = this.master; return !this.ses && !n.asleep && !n.slide && flatDist(n.pos, this.pos) < 26; }; t.verb = () => free() ? 'S’entraîner' : 'Parler'; t.run = P => { const n = this.master; if (!free()) return run(P); P.face?.(yawTo(P.pos, n.pos), .3); this.open(); }; }
+  meet() { this.master = this.person('iwao'); const t = this.master?.target; if (!t) return; const run = t.run; const free = () => { const n = this.master; return !this.ses && !n.asleep && !n.slide && flatDist(n.pos, this.pos) < 26; }; const w = t.weight ?? -.1; Object.defineProperty(t, 'weight', { configurable: true, get: () => free() ? w - .9 : w }); t.verb = () => free() ? 'S’entraîner' : 'Parler'; t.run = P => { const n = this.master; if (!free()) return run(P); P.face?.(yawTo(P.pos, n.pos), .3); this.open(); }; }
+
+  /** bandits about: he says so, instead of a drum that stays dumb */
+  refuse() { if (this.G.now - (this.noT ?? -9) > 3) { this.noT = this.G.now; this.say('Des bandits. La leçon attendra.', this.master, 3); } return false; }
+  asked() { const P = this.C.P, n = this.master; if (this.C.active && !this.ses && !P.dead && this.G.state === 'play' && this.G.input.hit('interact') && (flatDist(P.pos, this.drumAt) < 2.3 || (n && !n.asleep && flatDist(P.pos, n.pos) < 2.6)) && Math.abs(P.pos.y - this.pos.y) < 3) this.refuse(); }
 
   // ------------------------------------------------------------------ the list
-  open(at = null) {
-    const G = this.G, P = this.C.P, d = this.data; if (this.ses || this.busy || this.sheet.open || P.dead || this.C.active || G.state !== 'play') return false; P.cancelAction?.(); const bow = !!G.interact?.play?.hands?.can?.('bow'); d.noBow = !bow; const night = (G.sky?.hours ?? 12) < 4.6 || (G.sky?.hours ?? 12) > 21.4;
-    const rows = [...LESSONS.filter(l => !l.bow || bow).map(l => ({ id: l.id, name: l.name, note: l.note, done: d.done.includes(l.id) })), ...DUELS.map((l, i) => { const shut = i > 0 && !d.done.includes(DUELS[i - 1].id); return { id: l.id, name: l.name, note: shut ? `D’abord ${DUELS[i - 1].name}.` : l.note, done: d.done.includes(l.id), shut, rule: !i }; })];
+  open(at = null, lost = false) {
+    const G = this.G, P = this.C.P, d = this.data; if (this.C.active && !this.ses && !this.sheet.open) return this.refuse(); if (this.ses || this.busy || this.sheet.open || P.dead || this.C.active || G.state !== 'play') return false; P.cancelAction?.(); const bow = !!G.interact?.play?.hands?.can?.('bow'); d.noBow = !bow; const night = (G.sky?.hours ?? 12) < 4.6 || (G.sky?.hours ?? 12) > 21.4;
+    const rows = [...LESSONS.filter(l => !l.bow || bow).map(l => ({ id: l.id, name: l.name, note: l.note, done: d.done.includes(l.id) })), ...DUELS.map((l, i) => { const shut = i > 0 && !d.done.includes(DUELS[i - 1].id); return { id: l.id, name: l.name, note: shut ? `D’abord ${DUELS[i - 1].name}.` : lost && l.id === at ? advice(d) ?? l.note : l.note, done: d.done.includes(l.id), shut, rule: !i }; })];
     // while the list is open the cross of the gamepad belongs to it: cross down would open the map as well
     let i = at ? rows.findIndex(r => r.id === at) + 1 : rows.findIndex(r => !r.done); if (i < 0 || i >= rows.length) i = 0; this.hold = { enabled: G.input.enabled, unlock: G.input.onUnlock }; G.input.enabled = false; G.input.onUnlock = () => {}; if (G.ui) G.ui.openMap = () => {}; G.input.unlock(); if (!at && (!this.hi || G.now - this.hi > 240)) { this.hi = G.now; this.say(night ? NIGHT : any(HELLO)); }
     const shut = () => { if (G.ui) delete G.ui.openMap; G.input.enabled = this.hold.enabled; G.input.onUnlock = this.hold.unlock; this.hold = null; G.input.pressed.clear(); if (G.state === 'play') G.input.lock(); }; this.shut = () => { this.sheet.hide(); shut(); };
@@ -87,14 +91,27 @@ class Dojo {
     // the clock waits, blood and death stay outside, the level of the fight is the one of the exercise
     if (G.sky) G.sky.dayLength = 1e12; P.onHurt = (d, from, o) => this.hurt(d, from, o); this.cover(C.fx, 'ink', () => {}); this.cover(C, 'prompt', () => {}); G.events.emit('prompt', null); const emit = C.emit.bind(C); this.cover(C, 'emit', (n, d) => emit(n, n === 'hit' && d?.surface === 'flesh' ? { ...d, surface: 'wood', kill: false } : d)); Object.defineProperty(C, 'level', { configurable: true, get: () => this.level() }); this.undo.push(() => { delete C.level; });
     G.input.onUnlock = () => { if (G.state === 'play' && !G.test) this.quit('escape'); }; this.sheet.escape = () => this.quit('escape');
-    const [p, y] = this.spot(S.at.hero, S.at.inside); S.home = p; S.yaw = y; P.teleport(p.x, p.y + .02, p.z, y); P.camPitch = .1; P.camera.zoomTo = 1; H.setStance('mid', true); P.health = P.maxHealth; P.stamina = 1; H.posture = 0; this.weapon(!!(def.armed || S.duel), !!(def.wood || S.duel)); if (S.at.inside) for (const d of this.obj.doors) if (/^door_[12]$/.test(d.name) && !d.target) d.toggle?.(1);
-    S.cast.forEach((e, i) => { const x = S.extra.indexOf(e.person), [q, w] = x >= 0 ? this.aside(S.at, x) : this.spot(i ? S.at.judge : S.at.him, S.at.inside); e.stand(q, w); e.watch(); C.all.push(e); C.enemies.push(e); }); S.e = S.cast[0]; S.judge = S.cast[1] && !S.extra.includes(S.cast[1].person) ? S.cast[1] : S.e; if (S.duel) { S.mark = S.e.home.clone(); this.salute(); } else this.step(0); if (def.bow) { this.bow(true); if (play) { const snd = play.sound.bind(play); this.cover(play, 'sound', (n, ...r) => { if (n === 'bow_loose') S.shot = 2.2; return snd(n, ...r); }); } } S.phase = S.duel ? 'salute' : 'run'; G.input.enabled = true; G.input.pressed.clear(); this.boom();
+    this.guardKept(H); this.noTips(); const [p, y] = this.spot(S.at.hero, S.at.inside); S.home = p; S.yaw = y; P.teleport(p.x, p.y + .02, p.z, y); P.camYaw += S.at.hero[3] ?? 0; P.camPitch = .1; P.camera.zoomTo = 1; H.setStance('mid', true); P.health = P.maxHealth; P.stamina = 1; H.posture = 0; this.weapon(!!(def.armed || S.duel), !!(def.wood || S.duel)); if (S.at.inside) for (const d of this.obj.doors) if (/^door_[12]$/.test(d.name) && !d.target) d.toggle?.(1);
+    S.cast.forEach((e, i) => { const x = S.extra.indexOf(e.person), [q, w] = x >= 0 ? this.aside(S.at, x) : this.spot(i ? S.at.judge : S.at.him, S.at.inside); e.stand(q, w); e.watch(); C.all.push(e); C.enemies.push(e); }); S.e = S.cast[0]; S.judge = S.cast[1] && !S.extra.includes(S.cast[1].person) ? S.cast[1] : S.e; if (S.duel) { S.mark = S.e.home.clone(); this.salute(); } else this.step(0); if (def.bow) { this.bow(true); if (play) { const snd = play.sound.bind(play); this.cover(play, 'sound', (n, ...r) => { if (n === 'bow_loose') { S.shot = 1.4; S.loosed = true; S.why = this.wide(S); } return snd(n, ...r); }); } } S.phase = S.duel ? 'salute' : 'run'; G.input.enabled = true; G.input.pressed.clear(); this.boom();
   }
+  /** a blow pressed while the guard button is still down goes on: only a fresh press of the guard takes it back. For the time of an exercise; docs/DOJO.md "Patches" 1 does it for the whole game, then this may go */
+  guardKept(H) { const P = this.C.P, old = this.cover(H, 'doGuard', (I, dt) => { const c = H.cut; if (c && !c.fixed && !H.guard && !I.hit('block') && !(P.action?.t >= c.next)) { H.guardT += dt; H.guardOff += dt; return; } old.call(H, I, dt); }); }
+  /** the first-steps tips of the game wait until the exercise is over */
+  noTips() { const h = this.G.ui?.hud; if (!h?.hints) return; const old = this.cover(h, 'hints', (...a) => { if (h.tip) return old.apply(h, a); if (h.hint._on) { h.hint._on = false; h.hint.classList.remove('on'); } }); }
   /** the hero's sword: in the hand or not, steel or wood. The steel blade is only hidden: the fight goes on measuring it, and the wooden one is as long */
   weapon(hand, wood) {
     const P = this.C.P, k = P.actor.katana; if (wood !== !!this.wooden) { if (wood) { this.wooden = this.stick('bokken'); this.hidden = []; k.traverse(o => { if (o.isMesh) { this.hidden.push([o, o.layers.mask]); o.layers.mask = 0; } }); k.add(this.wooden); } else { this.wooden.removeFromParent(); this.wooden = null; for (const [o, m] of this.hidden) o.layers.mask = m; } } if (hand !== P.armed) { P.up?.finish(); P.drawing = false; P.armed = hand; P.actor.setWeapon(hand); this.C.hero.blade.reset(); }
   }
   bow(v) { const H = this.G.interact?.play?.hands; if (!H) return; if (v) { const P = this.C.P; this.weapon(false, false); this.bowIt = H.spawn('bow', P.pos.clone(), P.yaw, { noTarget: true }); if (this.bowIt) H.give(this.bowIt); } else if (this.bowIt) { this.G.interact.play.leave?.('dojo'); H.forget(this.bowIt); this.bowIt = null; } }
+  /** where the eye points, against the middle of the nearest target: metres to the right and upwards */
+  aimed(all = true) { const c = this.G.camera, o = c.getWorldPosition(V()), f = c.getWorldDirection(V()); let b = null; for (const T of this.butts ??= [2, 1, 3].map(i => this.W.anchors.find(a => a.obj === this.obj && a.name === 'anchor_target_' + i)?.pos).filter(Boolean)) { const d = V().copy(T).sub(o), h = Math.hypot(d.x, d.z), a = Math.atan2(d.x, d.z), w = Math.atan2(Math.sin(a - Math.atan2(f.x, f.z)), Math.cos(a - Math.atan2(f.x, f.z))), v = Math.asin(f.y) - Math.atan2(d.y, h), q = { yaw: w, pitch: v, x: w * h, y: v * h }; if (!b || Math.hypot(q.x, q.y) < Math.hypot(b.x, b.y)) b = q; if (!all) break; } return b; }
+  /** why this arrow will miss, in one sentence */
+  wide(S) { const q = this.aimed(); if (S.pull > 4.6) return 'Trop attendu. Le bras tremble après trois secondes.'; if (!q || Math.hypot(q.x, q.y) < .4) return null; return Math.abs(q.x) > Math.abs(q.y) ? q.x > 0 ? 'Trop à droite.' : 'Trop à gauche.' : q.y > 0 ? 'Trop haut.' : 'Trop bas. Visez la paille.'; }
+  /** until the player looks round himself, the eye rests on the middle target ; an arrow let go before the bow is bent gets its own word */
+  archer(S, dt) {
+    const I = this.G.input, P = S.P; if (I.mx || I.my || Math.abs(I.move.x) + Math.abs(I.move.y) > .3) S.hand = true; if (!S.hand) { const q = this.aimed(false); if (q) { const k = 1 - Math.exp(-14 * dt); P.camYaw += q.yaw * k; P.camPitch += q.pitch * k; } }
+    if (I.is('attack')) { if (!S.pulling) { S.pulling = true; S.pull = 0; S.loosed = false; } S.pull += dt; } else if (S.pulling) { S.pulling = false; S.gone = .3; } if (S.gone > 0 && (S.gone -= dt) <= 0 && !S.loosed && !(S.shot > 0) && S.pull > .12) this.miss('Trop tôt. Bandez jusqu’au bout.');
+  }
   level() { const S = this.ses, L = levelOf(this.G.settings), d = S?.def.level; return { ...L, hurt: 0, tokens: 1, health: 1, gap: 1, row: 1, more: 0, learn: 3, guard: 1, ...(d ?? { feint: 0, late: 0, wits: 0 }), window: Math.max(1, L.window) * (d ? d.window : (S?.def.window ?? 1.2) / (S?.slow ?? 1)) }; }
 
   /** everything back as it was. why: 'done' | 'escape' | 'walk' | 'danger' | 'reset' ... */
@@ -106,15 +123,18 @@ class Dojo {
   }
 
   // ------------------------------------------------------------------ a lesson
-  step(i) { const S = this.ses, s = S.steps = S.def.steps[i]; Object.assign(S, { i, n: 0, fails: 0, slow: S.slow < 1 ? Math.min(1, S.slow + .1) : 1, t: 0, rest: 0, over: false, moved: 0 }); s.start?.(S); if (S.e.state === 'fight') S.e.cd = 2.4; this.say(s.say); if (s.demo) this.later(.7, () => this.show()); this.emit('step', { i }); }
+  step(i) { const S = this.ses, s = S.steps = S.def.steps[i]; Object.assign(S, { i, n: 0, fails: 0, slow: S.slow < 1 ? Math.min(1, S.slow + .1) : 1, useless: 0, t: 0, rest: 0, over: false, moved: 0 }); s.start?.(S); if (S.e.state === 'fight') S.e.cd = 2.4; this.say(s.say); if (s.demo) this.later(.7, () => this.show()); this.emit('step', { i }); }
   /** the master does the gesture himself, without haste */
   show() { const S = this.ses, e = S?.judge, c = S?.steps?.demo; if (!c || !e || e.act || S.rest || !e.anim.has(c) || flatDist(e.pos, S.P.pos) < 1.2) return; const watch = e.state === 'watch'; if (watch) e.setArmed(true); e.do(c, { fade: .22, speed: .72, onEnd: () => { if (watch && e.state === 'watch') e.setArmed(false); } }); }
-  gain(v) { const S = this.ses; if (!S || S.rest || S.over || S.phase !== 'run') return; const max = S.steps.n ?? 1, n = v.n ?? S.n + v; if (n <= 0 || n === S.n) return; S.n = Math.min(max, n); this.sound('bamboo', S.P.pos, .4, 1.35 + S.n * .07); if (S.n < max) return; S.over = true; S.rest = 1.7; S.judge.nod(); this.sheet.good(true); if (S.i < S.def.steps.length - 1) this.say(any(GOOD), this.master, 1.4); }
+  gain(v) { const S = this.ses; if (!S || S.rest || S.over || S.phase !== 'run') return; const max = S.steps.n ?? 1, n = v.n ?? S.n + v; if (n <= 0 || n === S.n) return; S.n = Math.min(max, n); this.sound('bamboo', S.P.pos, .4, 1.35 + S.n * .07); this.line(S); if (S.n < max) return; S.over = true; S.rest = 1.7; S.judge.nod(); this.sheet.good(true); if (S.i < S.def.steps.length - 1) this.say(any(GOOD), this.master, 1.4); }
   miss(why) { const S = this.ses; if (!S || S.rest || S.phase !== 'run' || S.t - (S.missT ?? -9) < .8 && S.missI === S.i) return; S.missT = S.t; S.missI = S.i; S.fails++; S.slow = Math.max(.58, S.slow * .88); this.say(why ?? any(AGAIN), this.master, 2.6); if (S.fails % 2 === 0) this.later(.5, () => this.show()); if (S.e.state === 'fight') S.e.cd = Math.max(S.e.cd, 1.6); }
   /** something happened in the exercise: the step decides what it is worth */
   happen(name, d = {}) {
-    const S = this.ses; if (!S) return; if (S.duel) return this.point(name, d); if (S.phase !== 'run' || S.rest) return; const f = S.steps.on[name]; if (!f) return; const r = f(d, S); if (Array.isArray(r)) return this.miss(r[1]); if (r === -1) return this.miss(); if (r) this.gain(r);
+    const S = this.ses; if (!S) return; if (S.duel) return this.point(name, d); if (S.phase !== 'run' || S.rest) return; const f = S.steps.on[name]; if (!f && !/^(guarded|touch)$/.test(name)) return; const r = f?.(d, S); if (!r && S.steps.vain && /^(guarded|touch)$/.test(name) && !/^(counter|riposte|finisher|heavy|kick)/.test(d.id ?? '')) return this.vain(); if (Array.isArray(r)) return this.miss(r[1]); if (r === -1) return this.miss(); if (r) this.gain(r);
   }
+  /** blows that this step does not ask for: after three of them he says what he wants, without slowing down or stopping */
+  vain() { const S = this.ses; S.useless = (S.useless ?? 0) + 1; if (S.useless < 3 || S.all - (S.vainT ?? -9) < 4) return; S.useless = 0; S.vainT = S.all; S.fails++; this.say(S.steps.vain, this.master, 2.6); }
+  line(S) { const s = S.steps, f = v => typeof v === 'function' ? v(S) : v; this.sheet.tell(f(s.keys), f(s.text), S.n, s.n ?? 1, S.all < 9); }
   finish() {
     const S = this.ses, d = this.data, first = !d.done.includes(S.def.id); S.phase = 'bow'; S.rest = 0; S.wait = 3.2; if (first) d.done.push(S.def.id); S.e.watch(); S.P.lockTarget = null; if (S.def.bow) this.bow(false); this.bows(); this.say(S.def.last, this.master, 3.2); this.gift(); this.boom(); this.sheet.quiet(); this.emit('done'); this.save();
   }
@@ -126,17 +146,22 @@ class Dojo {
   salute() { const S = this.ses; S.wait = 3.1; this.say(S.def.hello, S.e.person, 3); this.sheet.touches(S.e.person.label, 0, 0); this.bows(); }
   fightOn() { const S = this.ses; S.phase = 'fight'; S.hush = 0; S.e.rise(null); S.e.cd = rand(.7, 1.3); S.P.lockTarget = S.e; }
   point(name, d) {
-    const S = this.ses; if (S.phase !== 'fight') return; if (name === 'touch' && d.e === S.e) this.touch(true); else if (name === 'struck') this.touch(false); else if (name === 'out') this.touch(d.e === 'hero' ? false : true, true);
+    const S = this.ses; if (S.phase !== 'fight') return; if (name === 'touch' && d.e === S.e) this.touch(true); else if (name === 'struck') this.touch(false); else if (name === 'out') d.e === 'hero' && !S.strayed ? this.stray() : this.touch(d.e !== 'hero', true);
   }
+  /** the first step over the edge costs nothing */
+  stray() { const S = this.ses; S.strayed = true; this.say('Vous êtes sorti. La prochaine fois, c’est une touche.', this.master, 3); this.halt(S, 'pause', .9, true); this.emit('stray'); }
+  halt(S, phase, wait, out) { S.e.mute = true; S.phase = phase; S.wait = wait; S.out = out; S.e.drill = apart(S.mark); S.apart = 0; S.e.plan = []; S.e.pause = 0; }
   touch(mine, out = false) {
-    const S = this.ses; mine ? S.me++ : S.him++; this.sheet.touches(S.e.person.label, S.me, S.him); this.emit('touch', { me: S.me, him: S.him, out }); S.judge.nod(); this.sound('clap', S.judge.pos, .9); if (out) this.say(mine ? 'Hors du carré.' : 'Vous êtes sorti du carré.', this.master, 2); const end = S.me >= 3 || S.him >= 3; S.e.mute = true; S.phase = end ? 'last' : 'pause'; S.wait = end ? 1.5 : out ? .9 : 1.9; S.out = out; S.e.drill = apart(S.mark); S.apart = 0; S.e.plan = []; S.e.pause = 0; if (S.def.rage && S.me + S.him >= 2 && S.e.phase === 1 && !end) S.angry = true;
+    const S = this.ses; mine ? S.me++ : S.him++; this.sheet.touches(S.e.person.label, S.me, S.him); this.emit('touch', { me: S.me, him: S.him, out }); S.judge.nod(); this.sound('clap', S.judge.pos, .9); if (out) this.say(mine ? 'Hors du carré.' : 'Vous êtes sorti du carré.', this.master, 2); const end = S.me >= 3 || S.him >= 3; this.halt(S, end ? 'last' : 'pause', end ? 1.5 : out ? .9 : 1.9, out); if (S.def.rage && S.me + S.him >= 2 && S.e.phase === 1 && !end) S.angry = true;
   }
   won() {
     const S = this.ses, d = this.data, win = S.me >= 3, first = win && !d.done.includes(S.def.id); S.phase = 'bow'; S.wait = 3.6; S.win = win; win ? d.won++ : d.lost++; if (first) d.done.push(S.def.id); S.e.watch(); S.P.lockTarget = null; this.bows(); this.say(win ? S.def.win : S.def.lose, S.e.person, 3.6); if (win) this.gift(); this.boom(); this.emit(win ? 'won' : 'lost', { me: S.me, him: S.him }); this.save();
   }
+  /** one word before the edge, which lies behind the camera when one steps back */
+  edge(S) { const l = this.local(S.P.pos), R = S.ring, m = Math.min(R.hx - Math.abs(l.x - R.x), R.hz - Math.abs(l.z - R.z)) + .3; if (m > 1.9) S.near = false; else if (m < 1.35 && !S.near && S.all - (S.edgeT ?? -9) > 5) { S.near = true; S.edgeT = S.all; this.say('Le bord.', this.master, 1.4); } }
   duel(dt) {
-    const S = this.ses; if (S.phase === 'fight') { for (const [who, p] of [['hero', S.P.pos], ['him', S.e.pos]]) { const l = this.local(p), R = S.ring; if (Math.abs(l.x - R.x) > R.hx + .3 || Math.abs(l.z - R.z) > R.hz + .3) { this.happen('out', { e: who }); break; } } if (S.phase === 'fight' && !S.P.lockTarget && S.t < 1) S.P.lockTarget = S.e; return; }
-    if ((S.wait -= dt) > 0) return; if (S.phase === 'pause' && !S.out && flatDist(S.P.pos, S.e.pos) < 2.5) { if ((S.apart += dt) < 1.6) return; S.out = true; } if (S.phase === 'salute') { this.say('Commencez.', this.master, 1.2); this.weapon(true, true); return this.fightOn(); }
+    const S = this.ses; if (S.phase === 'fight') { this.edge(S); for (const [who, p] of [['hero', S.P.pos], ['him', S.e.pos]]) { const l = this.local(p), R = S.ring; if (Math.abs(l.x - R.x) > R.hx + .3 || Math.abs(l.z - R.z) > R.hz + .3) { this.happen('out', { e: who }); break; } } if (S.phase === 'fight' && !S.P.lockTarget && S.t < 1) S.P.lockTarget = S.e; return; }
+    if ((S.wait -= dt) > 0) return; if (S.phase === 'pause' && !S.out && flatDist(S.P.pos, S.e.pos) < 2.5) { if ((S.apart += dt) < 1.6) return; S.out = true; } if (S.phase === 'salute') { this.say('Trois touches. Commencez.', this.master, 2.2); this.weapon(true, true); return this.fightOn(); }
     if (S.phase === 'pause') { if (S.out) { S.out = false; S.wait = 9; const back = () => { if (this.ses !== S) return; S.P.teleport(S.home.x, S.home.y + .02, S.home.z, S.yaw); S.e.pos.copy(S.mark); S.e.yaw = S.e.wantYaw = yawTo(S.mark, S.home); S.e.act = null; S.wait = .7; }; this.dip(back); return; } this.fightOn(); if (S.angry) { S.angry = false; S.e.rage(); } return; }
     if (S.phase === 'last') this.won();
   }
@@ -151,7 +176,7 @@ class Dojo {
     const E = this.G.events, C = this.C; E.on('hit', d => { const p = d.target?.post; if (!p) return; const c = C.hero.cut, id = c?.id ?? ''; p.struck(id, !!d.heavy, !!c?.tired); if (this.ses) this.happen('post', { post: p, id, heavy: d.heavy }); });
     E.on('parry', d => { if (d.enemy?.dojo) this.happen('parry', d); }); E.on('block', d => { if (d.who === C.P && this.ses?.e) { this.ses.e.landed = true; this.happen('block', d); } }); E.on('stance', d => this.happen('stance', d)); E.on('draw', d => { if (!d.who) this.happen('draw', d); }); E.on('sheathe', d => { if (!d.who) this.happen('sheathe', d); }); E.on('noto', d => this.happen('noto', d)); E.on('swing', d => { if (d.who === C.P && !d.kick) this.happen('cut', d); });
     E.on('act', d => { const S = this.ses; if (d.id === 'arc' && S?.def.bow && typeof d.data?.off === 'number') { S.shot = 0; this.happen('arrow', { hit: true, off: d.data.off }); } });
-    E.on('death', () => { const d = this.data; if (this.ses) this.quit('death'); else if (!d.told && !d.done.length) d.fallen = true; }); E.on('state', ({ to }) => { if (to === 'title' || to === 'dead') { if (this.hold) this.shut(); this.quit(to, true); } else if (to === 'pause' && this.ses && this.G.input.usingPad) setTimeout(() => { if (this.ses && this.G.state === 'pause') { this.quit('escape'); this.G.resume(); } }, 0); });
+    E.on('death', () => { const d = this.data; if (this.ses) this.quit('death'); else if (!d.told && !d.done.length) d.fallen = true; }); E.on('state', ({ to }) => { this.sheet.veil(to !== 'play'); if (to === 'title' || to === 'dead') { if (this.hold) this.shut(); this.quit(to, true); } else if (to === 'pause' && this.ses && this.G.input.usingPad && !this.G.ui?.wantMap) setTimeout(() => { if (this.ses && this.G.state === 'pause') { this.quit('escape'); this.G.resume(); } }, 0); });
   }
   /** after the first fall elsewhere, the next villager one speaks to knows about it */
   hint() { const d = this.data, L = this.G.life; if (!d.fallen || d.told || !L) { if (this.told) this.untell(); return; } for (const n of L.active) if (!n.kid && n.d.home !== 'dojo' && !(this.told ??= new Map()).has(n)) { this.told.set(n, n.voice); const v = Object.create(n.voice); v.next = () => { d.told = true; this.untell(); this.save(); return POINTER; }; n.voice = v; } }
@@ -160,15 +185,18 @@ class Dojo {
   // ------------------------------------------------------------------ frame
   update(dt) {
     const t0 = performance.now(), P = this.C?.P; if (!P) return; if (this.timers.length) for (const t of this.timers.slice()) if ((t[0] -= dt) <= 0) { const i = this.timers.indexOf(t); if (i >= 0) { this.timers.splice(i, 1); if (!t[2] || t[2] === this.ses) t[1](); } }
-    if (this.sheet.open) { this.sheet.pads(); if (this.C.active && this.hold) this.shut(); } if ((this.slowT -= dt) < 0) { this.slowT = 1; this.near = flatDist(P.pos, this.pos) < NEAR; this.hint(); } if (this.near) for (const p of this.posts) p.update(dt); if (this.balls.list.length) this.balls.update(dt); if (this.ses) this.run(dt); const ms = performance.now() - t0; this.stats.ms += (ms - this.stats.ms) * .05;
+    if (this.near && this.C.active) this.asked(); if (this.sheet.open) { this.sheet.pads(); if (this.C.active && this.hold) this.shut(); } if ((this.slowT -= dt) < 0) { this.slowT = 1; this.near = flatDist(P.pos, this.pos) < NEAR; this.hint(); } if (this.near) for (const p of this.posts) p.update(dt); if (this.balls.list.length) this.balls.update(dt); if (this.ses) this.run(dt); const ms = performance.now() - t0; this.stats.ms += (ms - this.stats.ms) * .05;
   }
   run(dt) {
     const S = this.ses, P = S.P, H = S.C.hero; if (S.phase === 'load') return; S.t += dt; S.all += dt; H.blood = false; H.noto.quiet = 0; H.noto.tipT = 0; if (!S.duel) H.lockWait = 1; P.health = P.maxHealth;
-    if (S.C.enemies.some(e => !e.dojo && e.aware && e.far < 25)) return this.quit('danger'); const l = this.local(P.pos); if (S.phase !== 'pause' && Math.hypot(l.x - S.at.mid[0], l.z - S.at.mid[1]) > S.at.keep) { if (S.phase === 'fight') return this.happen('out', { e: 'hero' }); this.say('La porte reste ouverte.', this.master, 2.4); return this.quit('walk'); }
-    if (S.phase === 'bow') { if ((S.wait -= dt) <= 0) { const id = S.def.id, why = S.duel ? S.win ? 'won' : 'lost' : 'done'; this.quit(why); this.open(S.duel && !S.win ? null : id); } return; } if (S.duel) return this.duel(dt);
-    if (S.shot > 0 && (S.shot -= dt) <= 0) this.happen('arrow', { hit: false }); const s = S.steps; if (S.rest > 0) { if ((S.rest -= dt) <= 0) { this.sheet.good(false); s.end?.(S); const e = S.e; if (e.state === 'fight') { e.stopBlow(); if (e.act && !e.broken) e.act = null; } if (S.i + 1 < S.def.steps.length) this.step(S.i + 1); else this.finish(); } return; } s.tick?.(S, dt); if (this.ses !== S || S.phase !== 'run') return;
-    const f = v => typeof v === 'function' ? v(S) : v; this.sheet.tell(f(s.keys), f(s.text), S.n, s.n ?? 1, S.all < 9);
+    if (S.C.enemies.some(e => !e.dojo && e.aware && e.far < 25)) { this.refuse(); return this.quit('danger'); } const l = this.local(P.pos); if (S.phase !== 'pause' && Math.hypot(l.x - S.at.mid[0], l.z - S.at.mid[1]) > S.at.keep) { if (S.phase === 'fight') return this.happen('out', { e: 'hero' }); this.say('La porte reste ouverte.', this.master, 2.4); return this.quit('walk'); }
+    if (S.phase === 'bow') { if ((S.wait -= dt) <= 0) { const id = S.def.id, why = S.duel ? S.win ? 'won' : 'lost' : 'done'; this.quit(why); this.open(id, S.duel && !S.win); } return; } if (S.duel) return this.duel(dt);
+    if (S.shot > 0 && (S.shot -= dt) <= 0) this.happen('arrow', { hit: false, why: S.why }); if (S.def.bow) this.archer(S, dt); const s = S.steps; if (S.rest > 0) { if ((S.rest -= dt) <= 0) { this.sheet.good(false); s.end?.(S); const e = S.e; if (e.state === 'fight') { e.stopBlow(); if (e.act && !e.broken) e.act = null; } if (S.i + 1 < S.def.steps.length) this.step(S.i + 1); else this.finish(); } return; } s.tick?.(S, dt); if (this.ses !== S || S.phase !== 'run') return;
+    this.line(S);
   }
 }
+
+/** after a lost duel: the lesson that would have helped, if it has not been done */
+function advice(d) { const l = ['garde', 'esquive', 'riposte'].map(i => LESSONS.find(l => l.id === i)).find(l => !d.done.includes(l.id)); return l ? `Encore ? « ${l.name} » vous aiderait.` : null; }
 
 export async function create(G) { const o = G.combat?.hero && G.world?.objects.find(o => o.name === 'dojo_a'); return o ? new Dojo(G, o).init() : null; }
