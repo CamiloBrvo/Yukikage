@@ -181,4 +181,7 @@ def apply(g):
             d = float(G.bil(hn, o[0], o[2])) - h0(o[0], o[2])
             if abs(d) > .02: o[1] = round(o[1] + d, 3); mv += 1
     for n, x, z in (('sled_a', -19.2, 93.0), ('sled_a', 3.5, 123.4), ('baskets_a', 295, 97.2), ('baskets_a', -61.8, 149.6)): OBJ[n] = [o for o in OBJ[n] if math.hypot(o[0] - x, o[2] - z) > .6]
+    for n, k in (('log_snow_a', 1.2), ('bough_a', .8)):                                           # a trunk that a steep bank swallows is not worth placing
+        w_, d_ = SIZE[n][0], SIZE[n][2]; first = len(OBJ[n]) - log.get(n, 0)
+        OBJ[n] = [o for i, o in enumerate(OBJ[n]) if i < first or min(o[1] + math.tan(o[6]) * a * w_ * o[4] - math.tan(o[5]) * b * d_ * o[4] - G.bil(hn, *world(o[0], o[2], o[3], a * w_ * o[4], b * d_ * o[4])) for a in (-.4, 0, .4) for b in (-.4, .4)) > -k]
     print(f'  open snow: {len(SPOT)} spots, {len(DR)} drifts, moved with the ground {mv} |', {k: v for k, v in sorted(log.items())})
