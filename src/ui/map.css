@@ -47,7 +47,8 @@
 @font-face { font-family: Shippori; font-weight: 700; font-display: swap; unicode-range: U+9DFA; src: url(@fontsource/shippori-mincho/files/shippori-mincho-65-700-normal.woff2) format('woff2'); }
 @font-face { font-family: Shippori; font-weight: 700; font-display: swap; unicode-range: U+9F8D; src: url(@fontsource/shippori-mincho/files/shippori-mincho-92-700-normal.woff2) format('woff2'); }
 
-.p-map { inset: 0; left: 0; display: grid; place-items: center; transform: scale(.985); }
+.panel.p-map { inset: 0; }   /* stronger than .panel, whatever the order of the style sheets */
+.p-map { display: grid; place-items: center; transform: scale(.985); }
 .sheet { position: relative; display: grid; grid-template-columns: 17.5rem minmax(0, 1fr); width: min(95vw, 172vh); height: min(91vh, 74vw); color: var(--sumi); }
 .sheet::before { content: ''; position: absolute; inset: 1.2rem .8rem -.6rem; background: rgb(4 10 20 / .6); filter: blur(1.6rem); }
 .washi { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(150 140 112 / .2), transparent 5%, transparent 95%, rgb(150 140 112 / .2)), linear-gradient(rgb(150 140 112 / .16), transparent 7%, transparent 93%, rgb(150 140 112 / .2)), var(--paper) url(img/washi.webp) center/50rem; }

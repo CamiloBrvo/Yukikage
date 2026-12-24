@@ -33,13 +33,15 @@ class UI {
       this.played = true; this.leaving = null; G.start(); if (P && !calm.matches && !P.dead) this.arrive(P); });
   }
   arrive(P) { const back = V(-Math.sin(P.yaw), .5, -Math.cos(P.yaw)).normalize(), eye = V(P.pos.x, P.pos.y + 1.6, P.pos.z), hit = this.G.world.col.raycast(eye, back, 21), d = hit ? Math.max(0, hit.distance - .6) : 21; if (d < 4) return; this.crane = { t: 0, dur: 4.6, from: eye.clone().addScaledVector(back, d), side: V(Math.cos(P.yaw), 0, -Math.sin(P.yaw)).multiplyScalar(d * .12), at: V(P.pos.x, P.pos.y + 1.3, P.pos.z) }; }
+  /** a narrow window (phone held upright) turns the title view towards the pavilion, which would be cut off */
+  aim(l, p) { const o = this.G.world.layout.objects.pavilion_lake?.[0], k = Math.min(1, Math.max(0, (1.35 - this.G.camera.aspect) / .7)) * .8; if (!o || !k) return l; const d = V(o[0], 0, o[2]).sub(p).setY(0).normalize().multiplyScalar(Math.hypot(l.x - p.x, l.z - p.z)).add(p); l.x += (d.x - l.x) * k; l.z += (d.z - l.z) * k; return l; }
   resume(keep) { const { G } = this; if (G.state !== 'pause') return; if (keep && G.input.locked) G.setState('play'); else G.resume(); }
   quit() { this.dip(() => { this.G.quit(); }); }
   openMap() { const { G } = this; if (G.state !== 'play' || this.crane || G.player?.dead || this.dipping) return; this.mapSeen = this.wantMap = true; G.setState('pause'); G.events.emit('ui', { name: 'map' }); }
   // ------------------------------------------------------------------ frame
   update(dt) {
     const { G } = this, W = G.world; this.menu.update(dt); if (!W || !G.ready) return;
-    if (G.state === 'title') { this.t += dt; const m = W.layout.menu, t = calm.matches ? 0 : this.t, a = Math.sin(t * .045), go = this.leaving != null ? Math.pow((this.t - this.leaving) / .7, 2) * 5 : 0; if (m) { const p = V(...m.pos), l = V(...m.look), f = l.clone().sub(p).setY(0).normalize(), s = V(-f.z, 0, f.x); p.addScaledVector(s, a * 3.4).addScaledVector(f, go + Math.sin(t * .031) * 1.6); p.y += .25 + Math.sin(t * .06) * .22; l.addScaledVector(s, a * 1.4 - 15); G.freeCam = { pos: p.toArray(), look: l.toArray() }; } return; }
+    if (G.state === 'title') { this.t += dt; const m = W.layout.menu, t = calm.matches ? 0 : this.t, a = Math.sin(t * .045), go = this.leaving != null ? Math.pow((this.t - this.leaving) / .7, 2) * 5 : 0; if (m) { const p = V(...m.pos), l = this.aim(V(...m.look), p), f = l.clone().sub(p).setY(0).normalize(), s = V(-f.z, 0, f.x); p.addScaledVector(s, a * 3.4).addScaledVector(f, go + Math.sin(t * .031) * 1.6); p.y += .25 + Math.sin(t * .06) * .22; l.addScaledVector(s, a * 1.4 - 15); G.freeCam = { pos: p.toArray(), look: l.toArray() }; } return; }
     if (G.state === 'pause') { if (this.menu.panel === 'pause' && (this.nowT = (this.nowT ?? 0) + dt) > 1) { this.nowT = 0; this.menu.now(); } return; } if (G.state !== 'play') return;
     if (G.settings.weather !== 'auto' && G.weather) { if (G.weather.name !== G.settings.weather) G.weather.force(G.settings.weather); G.weather.timer = 1e3; }
     const free = !G.test && !G.input.locked && !G.input.usingPad && !this.crane; this.freeT = free ? (this.freeT ?? 0) + dt : 0; if (this.freeT > 1.2) this.hud.say(this.hud.toast, 'Cliquez pour reprendre la vue', 'toastT', .4);   // the browser refused to hold the mouse

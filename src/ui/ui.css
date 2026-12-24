@@ -7,10 +7,10 @@
 @font-face { font-family: Zen; font-weight: 400; font-display: swap; src: url(@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-latin-400-normal.woff2) format('woff2'); }
 @font-face { font-family: Zen; font-weight: 500; font-display: swap; src: url(@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-latin-500-normal.woff2) format('woff2'); }
 
-html { font-size: clamp(13.5px, min(1.2vw, 2.15vh), 30px); }   /* everything scales with the window */
+html { font-size: clamp(13.5px, min(1.2vw, 2.15vh), 30px); }   /* everything scales with the window; same line in index.html */
 #ui {
   --night: #0e1b31; --deep: 14 27 49; --dusk: #2b4a73; --shade: #a9bfda; --snow: #eef4fa; --red: #c2301f; --lantern: #ffab4d; --paper: #dcdcd2; --sumi: #1c2634;
-  --title: Shippori, 'Hiragino Mincho ProN', serif; --text: Zen, 'Hiragino Sans', system-ui, sans-serif; --left: clamp(2.4rem, 7.5vw, 9rem); --th: 44vh; --ease: cubic-bezier(.22, .7, .2, 1);
+  --title: Shippori, 'Hiragino Mincho ProN', serif; --text: Zen, 'Hiragino Sans', system-ui, sans-serif; --left: clamp(2.4rem, 7.5vw, 9rem); --ease: cubic-bezier(.22, .7, .2, 1);
   position: fixed; inset: 0; overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none; color: var(--snow);
   font: 400 1rem/1.5 var(--text); -webkit-font-smoothing: antialiased;
 }
@@ -27,7 +27,7 @@ html { font-size: clamp(13.5px, min(1.2vw, 2.15vh), 30px); }   /* everything sca
 
 /* ------------------------------------------------------------------ opening picture and title
    The picture itself is public/ui/opening.js; its first lines of style are in index.html. data-opening: ink (it paints itself), pass (it opens onto the valley), done. */
-.mark { transition: opacity .5s ease, transform 1s var(--ease), color .32s ease .38s; } #ui:not([data-opening=ink]) .mark { color: var(--snow); } .mark h1 { font-family: var(--title); } #ui:not([data-opening=ink]) .mark h1 span { text-shadow: 0 0 .7em rgb(var(--deep) / .6); }
+.mark { transition: opacity .5s ease, transform 1s var(--ease), color .3s ease .28s; } #ui:not([data-opening=ink]) .mark { color: var(--snow); } .mark h1 { font-family: var(--title); } #ui:not([data-opening=ink]) .mark h1 span { text-shadow: 0 0 .7em rgb(var(--deep) / .6); }
 #ui:not([data-opening=ink]) .mark::before { content: ''; position: absolute; z-index: -1; inset: -12vh -14vh -10vh -20vh; background: radial-gradient(closest-side, rgb(var(--deep) / .46), rgb(var(--deep) / .2) 60%, transparent); }
 #ui:not([data-opening=ink]) .seal { opacity: 1; }
 .ink { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -39,7 +39,7 @@ html { font-size: clamp(13.5px, min(1.2vw, 2.15vh), 30px); }   /* everything sca
 .panel { position: absolute; left: var(--left); visibility: hidden; opacity: 0; transform: translateX(-.8rem); transition: opacity .28s ease, transform .45s var(--ease), visibility 0s .3s; }
 .panel.on { visibility: visible; opacity: 1; transform: none; pointer-events: auto; transition: opacity .28s ease, transform .45s var(--ease), visibility 0s; }
 .panel h2 { font: 700 2.7rem/1.1 var(--title); letter-spacing: .03em; margin-bottom: 1.5rem; }
-.p-title { top: 62.5vh; } .p-title.on { transition-delay: .25s, .25s, 0s; } [data-opening=pass] .p-title.on { transition-delay: .36s, .36s, 0s; } .p-pause, .p-settings, .p-controls { top: 50%; translate: 0 -50%; }
+.p-title { top: calc(var(--mt) + var(--th) + 9.5vh); } .p-title.on { transition-delay: .25s, .25s, 0s; } [data-opening=pass] .p-title.on { transition-delay: .26s, .26s, 0s; } .p-pause, .p-settings, .p-controls { top: 50%; translate: 0 -50%; }
 .menu button { position: relative; display: block; min-width: 15rem; padding: .34rem 3.4rem .42rem 0; font: 500 1.42rem/1.35 var(--title); letter-spacing: .015em; cursor: pointer; outline: none; transition: padding .3s var(--ease), color .2s; isolation: isolate; text-shadow: 0 0 .7em rgb(var(--deep) / .7); }
 .menu button::before { content: ''; position: absolute; z-index: -1; inset: -.08rem -.4rem -.08rem -1.3rem; background: var(--red); -webkit-mask: url(img/dab.webp) center/100% 100% no-repeat; mask: url(img/dab.webp) center/100% 100% no-repeat; clip-path: inset(0 100% 0 0); transition: clip-path .32s var(--ease); }
 .menu button:focus { padding-left: .35rem; } .menu button:focus::before { clip-path: inset(0); }
