@@ -27,8 +27,8 @@ const PROPS = { dummy_a: [.34, 1.75, 'straw'], barrel_a: [.42, .95, 'wood'], cra
 class Combat {
   constructor(G) { this.G = G; this.P = G.player; this.col = G.world.col; this.time = 0; this.dt = 0; this.fx = new FX(G); this.enemies = []; this.all = []; this.active = false; this.calm = 9; this.tokens = new Set(); this.grantT = -9; this.stopT = 0; this.slowT = 0; this.slowK = 1; this.props = []; this.lit = []; this.litT = 0; this.shown = null; this.deathT = -1; this.safe = null; this.blocking = false; this.hint = null; this.arrows = new Arrows(this); this.shotT = -9; this.archer = null; G.settings.difficulty ??= 'normal'; G.settings.autoSheathe ??= true; }
   get level() { return levelOf(this.G.settings); }
-  /** 0 in a duel, .7 against two, 1.1 against three, 1.6 against four or more (archers and men who gave up do not count) */
-  get press() { const n = this.enemies.filter(x => x.aware && !x.dead && !x.yielded && !x.cowed && x.far < 12 && x.role !== 'bow').length; return n < 2 ? 0 : n < 3 ? .7 : n < 4 ? 1.1 : 1.6; }
+  /** 0 in a duel, .7 against two, 1.1 against three, 1.6 against four, 2.1 beyond (archers and men who gave up do not count) */
+  get press() { const n = this.enemies.filter(x => x.aware && !x.dead && !x.yielded && !x.cowed && x.far < 12 && x.role !== 'bow').length; return n < 2 ? 0 : n < 3 ? .7 : n < 4 ? 1.1 : n < 5 ? 1.6 : 2.1; }
   /** the wits of one man: whole in a duel, less in a pack */
   get wits() { const L = this.level; return L.wits * lerp(1, L.pack, Math.min(1, this.press)); }
   get stance() { return this.hero?.stance ?? 'mid'; }
