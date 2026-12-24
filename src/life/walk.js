@@ -37,7 +37,7 @@ export class Walker {
   end(ok) { const d = this.done; this.stop(); d?.(ok); }
   get moving() { return !!this.path; }
   update(dt, v) {
-    if (this.job) { for (let k = 0; k < 3 && this.job; k++) { const r = this.job.next(); if (r.done) { this.job = null; if (r.value) this.path = r.value.slice(1); else return this.end(false); } } }
+    if (this.job) { for (let k = this.quota?.() ?? 3; k > 0 && this.job; k--) { const r = this.job.next(); if (r.done) { this.job = null; if (r.value) this.path = r.value.slice(1); else return this.end(false); } } }
     let go = 0; if (this.path) {
       const p = this.path[0], d = flat(p, this.pos), last = this.path.length === 1; if (d < (last ? .12 : .35)) { this.path.shift(); if (!this.path.length) { this.speed = 0; return this.end(true); } }
       else { this.want = yawTo(this.pos, p); const off = Math.abs(wrap(this.want - this.yaw)); go = off > 1.2 ? 0 : v * (1 - .5 * off) * (last ? clamp(d / .5, .35, 1) : 1); }
