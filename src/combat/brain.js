@@ -55,6 +55,8 @@ export class Brain {
     }
     if (this.armed && this.far < 40) { const s = this.blade.tick(); if (this.swinging && this.ribbon && !a?.blow?.body) this.ribbon.push(s, dt); if (this.hot && !this.hot.done) { if (this.hot.body) this.C.strikeBody(this, this.hot); else this.C.strikePlayer(this, s, this.hot); } } if (this.cool) { this.hot = null; this.cool = false; this.swinging = false; }
   }
+  /** the player cuts at this one out of a jump. The first one surprises; whoever sees it again within ten seconds reads it: he slips away or catches it on a firm guard, and answers */
+  leapt() { const t = this.C.time; this.airs = t - (this.airT ?? -99) < 10 ? this.airs + 1 : 1; this.airT = t; const read = this.airs >= 2; if (read) { this.reactT = 0; this.airRead = t; } this.react(!read, read ? 1 : 0); }
   /** the player starts a cut at this one. low: at the legs */
   react(heavy, sure = 0, low = false) {
     if (this.dead || !this.aware || this.act || this.pair || this.reactT > 0 || !this.armed || this.drawing || this.broken > 0 || this.open > 0) return; this.reactT = .45; this.pause = 0; const k = this.k, L = this.C.level, G = k.guard * L.guard, r = Math.random() * (sure ? k.slip + G + .001 : 1), tired = (this.posture > .8 ? .4 : 1) * (this.wind < .3 ? .6 : 1), pressed = this.hitsTaken >= 2 ? .45 * this.C.wits : (this.C.hero?.combo ?? 0) > 2 ? .15 : 0, can = k.guard > 0;
