@@ -17,7 +17,7 @@ function merged(parts) {
 /** writes 16 numbers of b (from j) into a (from k); true when something was different */
 const put16 = (a, k, b, j) => { let d = false; for (let i = 0; i < 16; i++) { const v = b[j + i]; if (a[k + i] !== v) { a[k + i] = v; d = true; } } return d; };
 const CELL = 64;
-const FLAT = /^(grass|fern|flower|pebbles|stepstone)/, TREE = /^(pine|cedar|bare|maple|persimmon|plum|bamboo)/, dyn = (a, n) => new THREE.InstancedBufferAttribute(a, n).setUsage(THREE.DynamicDrawUsage), RT = new THREE.Vector3(), UP = new THREE.Vector3();
+const FLAT = /^(grass|fern|flower|pebbles|stepstone|tracks_|stubble)/, TREE = /^(pine|cedar|bare|maple|persimmon|plum|bamboo)/, dyn = (a, n) => new THREE.InstancedBufferAttribute(a, n).setUsage(THREE.DynamicDrawUsage), RT = new THREE.Vector3(), UP = new THREE.Vector3();
 const send = (b, n) => { b.clearUpdateRanges(); b.addUpdateRange(0, n); b.needsUpdate = true; };
 export class Pool {
   /** lods: [[{geometry, material}], ...] ; list: [Matrix4] ; ranges: distances where each LOD ends (the last one hides the object) */
