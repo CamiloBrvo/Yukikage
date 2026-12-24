@@ -1,6 +1,7 @@
 // Vegetation, try-out in the running game WITHOUT touching published files: node tools/veg-ab.mjs <out folder> <name> "<spec>" ...   (specs as in shot.mjs)
 // env: TREES=/x/trees.glb PLANTS=/x/plants.glb serve these instead of the published ones; MAPLE=x,z,scale swaps the pale cherry behind the koi garden (plum_cherry near 91.4, 91.6) for a red maple; URL=http://localhost:5191
 // NOVEIL=1 turns off the fading of plants in front of the hero (ambient.js)
+// ";perf=1" measures frame times instead of taking a picture
 // "walk:x,z,yaw,seconds" walks forward and takes a picture every second and prints which plants are faded
 import { chromium } from 'playwright-core'; import fs from 'node:fs';
 const [dir, ...args] = process.argv.slice(2), E = process.env; fs.mkdirSync(dir, { recursive: true });
@@ -15,6 +16,7 @@ try {
     await p.evaluate(([head, opt]) => { const G = window.__game, W = G.world; if (G.state !== 'play') G.start(); const [k, v] = head.split(':'), n = v.split(',').map(Number); if (k === 'player' || k === 'walk') { G.freeCam = null; G.player.teleport(n[0], undefined, n[1]); G.player.yaw = n[2]; G.player.camYaw = n[2] + Math.PI; } else G.freeCam = { pos: [n[0], n[1] + W.height(n[0], n[2]), n[2]], look: [n[3], n[4] + W.height(n[3], n[5]), n[5]] }; G.sky.setHours(+(opt.h ?? 10)); G.weather.force(opt.w ?? 'clear', true); }, [head, opt]);
     if (head.startsWith('walk:')) { const T = +head.split(',')[3]; await p.evaluate(() => { const G = window.__game; G.input.keys?.add?.('KeyW'); }); const R = [];
       await p.keyboard.down('KeyW'); for (let t = 0; t < T * 4; t++) { await p.waitForTimeout(250); R.push(await p.evaluate(() => { const G = window.__game, v = G.life?.ambient?.veil ?? G.life?.amb?.veil, on = v ? [...v.on].map(([o, e]) => `${o.name}#${o.i}:${e.k.toFixed(2)}`) : null; return { x: +G.player.pos.x.toFixed(1), z: +G.player.pos.z.toFixed(1), veil: on }; })); if (t % 4 === 3) await p.screenshot({ path: `${dir}/${name}_${(t + 1) / 4}.jpg`, type: 'jpeg', quality: 86 }); } await p.keyboard.up('KeyW'); console.log(name, JSON.stringify(R)); }
+    else if (opt.perf) { await p.waitForTimeout(3000); console.log(name, await p.evaluate(async () => { const G = window.__game, t = []; let l = performance.now(); for (let i = 0; i < 240; i++) { await new Promise(requestAnimationFrame); const n = performance.now(); t.push(n - l); l = n; } t.sort((a, b) => a - b); const r = G.renderer.info.render; return `median ${t[120].toFixed(1)} p95 ${t[228].toFixed(1)} ms, calls ${r.calls}, ${(r.triangles / 1e6).toFixed(3)} M tris, veil ${(G.life.ambient.veil.ms).toFixed(3)} ms`; })); }
     else { await p.waitForTimeout(+(opt.wait || 1500)); await p.screenshot({ path: `${dir}/${name}.jpg`, type: 'jpeg', quality: 88 }); } }
   console.log(await p.evaluate(() => { const G = window.__game, r = G.renderer.info.render; return `fps ${G.fps.toFixed(1)} calls ${r.calls} tris ${(r.triangles / 1e6).toFixed(2)}M`; }));
 } finally { await b.close(); }
