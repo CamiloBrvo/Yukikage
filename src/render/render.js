@@ -12,6 +12,7 @@ import { Trails } from './trails.js';
 import { Water } from './water.js';
 import { backdrop } from './backdrop.js';
 import { Post } from './post.js';
+import { Look } from './look.js';
 import * as mats from './materials.js';
 import { Rain } from './rain.js';
 import { Leaves } from './leaves.js';
@@ -39,10 +40,10 @@ export async function create(G) {
   const r = G.renderer, W = G.world; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; G.camera.layers.enable(2); setTextureLimits(G.quality.tex ?? 2048, Math.min(8, r.capabilities.getMaxAnisotropy()));
   const sky = G.sky = new Sky(G), post = new Post(r, G.scene, G.camera, sky.sun), weather = G.weather = new Weather(G, post.overlay); await texturesReady(); const maps = new MapWindow(G); maps.now(0, 48); U.uWater.value = W.water; for (const c of W.chunks) c.mesh.renderOrder = 10; U.uDim = { value: 0 };
   const rain = new Rain(G, post.overlay, mats), leaves = new Leaves(G, mats);
-  const lights = new Lights(G, post.overlay), trails = new Trails(G), water = new Water(G), river = buildRivers(G), far = backdrop(G), gov = new Governor(), focus = new Focus(G, post.lens); let adapt = 0, keyK = 0, keyL = null; const comp = post.mComp.uniforms, march = post.mMarch.uniforms; let scale = 1, inside = 0, first = true, tier = G.quality.name;
+  const lights = new Lights(G, post.overlay), trails = new Trails(G), water = new Water(G), river = buildRivers(G), far = backdrop(G), gov = new Governor(), focus = new Focus(G, post.lens), look = post.look = new Look(G, post); let adapt = 0, keyK = 0, keyL = null; const comp = post.mComp.uniforms, march = post.mMarch.uniforms; let scale = 1, inside = 0, first = true, tier = G.quality.name;
   const setTier = name => { Object.assign(G.quality, QUAL[name]); tier = name; const s = sky.sun.shadow; if (s.mapSize.x !== G.quality.shadow) { s.mapSize.set(G.quality.shadow, G.quality.shadow); s.map?.dispose(); s.map = null; } post.steps = G.quality.steps; post.ao = G.quality.ao; R.lensOk = !!G.quality.lens; setAlphaToCoverage(G.quality.msaa > 0); };
   const R = {
-    rain, leaves, sky, weather, lights, trails, water, post, focus, backdrop: far, governor: gov, maps, get scale() { return scale; }, set scale(v) { scale = v; this.resize(); },
+    rain, leaves, sky, weather, lights, trails, water, post, focus, look, backdrop: far, governor: gov, maps, get scale() { return scale; }, set scale(v) { scale = v; this.resize(); },
     /** functions called after the last pass, with the finished image on screen and post.shared.tDepth still valid (the day sign of ui/minimap.js) */
     after: [],
     resize() { const s = r.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(16, Math.round(s.x * scale)), h = Math.max(16, Math.round(s.y * scale)); if (post.w === w && post.h === h && post.ms === G.quality.msaa) return; post.setSize(w, h, G.quality.msaa); post.ms = G.quality.msaa; water.setSize(w, h, G.quality.mirror ?? 0); weather.u.uPx.value = 1 / h; },
@@ -50,7 +51,7 @@ export async function create(G) {
       U.uTime.value += dt; const p = G.player?.pos ?? G.camera.position, room = G.player?.room ?? (G.player ? W.roomAt(chest.copy(p).setY(p.y + 1)) : null); if (G.freeCam) { G.camera.position.set(...G.freeCam.pos); }
       weather.update(dt, G.camera, !!room); rain.update(dt, G.camera); leaves.update(dt, G.camera); sky.update(dt, weather.v); U.uDim.value = Math.max(sky.duskK * .75, weather.v.cloud * .30); U.uPlayer.value.copy(p); maps.update(G.freeCam ? G.camera.position : p); lights.update(dt); water.update(dt); trails.update(dt, p); const cr = W.roomAt(G.camera.position); inside = first ? (cr ? 1 : 0) : damp(inside, cr ? 1 : 0, 3.5, dt); adapt = first ? inside : damp(adapt, inside, inside > adapt ? .9 : 1.5, dt); first = false;
       const n = U.uNight.value; U.uRoomAmb.value.setRGB(.088 + .050 * (1 - n), .066 + .046 * (1 - n), .058 + .046 * (1 - n)).multiplyScalar(1 - .26 * n); const f = post.mFinal.uniforms; f.uExp.value = sky.exposure * (1 + inside * .14) * (1 + clamp(adapt - inside, -.6, .8) * (sky.isDay ? .55 * (1 - weather.v.sun * .5) : .12)); f.uDusk.value = sky.duskK * (1 - weather.v.cloud * .4); f.uIn.value = inside; post.mMarch.uniforms.uShaft.value = (.36 + weather.v.haze * .85) * (1 - weather.v.sun * .75) * (sky.isDay ? 1 : .55) * (1 - inside * .4);
-      this.keyLight(dt, p, room, cr, n); focus.update(dt, inside); post.lensOn = this.lensOk && G.settings.dof !== false;
+      this.keyLight(dt, p, room, cr, n); focus.update(dt, inside); look.update(dt, inside); post.lensOn = this.lensOk && G.settings.dof !== false;
       const out = !CLOSED.on; if (far.visible !== out) { far.visible = out; water.show(out); river.visible = out; }                 // behind closed doors nothing of the valley is drawn
       const L = SHADOW; const c = G.freeCam ? chest.set(...G.freeCam.look).sub(G.camera.position).setY(0).normalize().multiplyScalar(38).add(G.camera.position) : chest.set(0, 0, -1).transformDirection(G.camera.matrixWorld).setY(0).normalize().multiplyScalar(room ? 0 : 20).add(p); sky.follow(c); L.on = true; L.dir.copy(sky.lightDir); L.center.copy(sky.center); L.half = sky.half;
     },
