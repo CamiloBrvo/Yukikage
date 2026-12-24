@@ -10,8 +10,8 @@ const wave = seed => { const r = seeded(seed), k = Array.from({ length: 256 }, r
 const SUMI = '#1b2331', RED = '#bf3120', RED_D = '#8e2118', SNOW = '#f5f2ea', SHADE = '#a9bccd', CREAM = '#e8dcc0';
 // real progress k of the loader -> share of the picture; the table follows the measured time of each step, so that the brush moves evenly
 const STEPS = [[0, 0], [.02, .06], [.085, .09], [.17, .15], [.24, .21], [.42, .3], [.6, .38], [.68, .44], [.807, .5], [.98, .72], [1, .965]];
-const SLOW = [0, .06, .09, .15, .23, .41, .60, .63, .67, .91, .965];   // the same steps when the network is slow: most of the picture is then painted by the download itself
-const hour = (i, z) => mix(STEPS[i][1], SLOW[i], z), share = (k, z = 0) => { for (let i = 1; i < STEPS.length; i++) if (k <= STEPS[i][0]) return mix(hour(i - 1, z), hour(i, z), (k - STEPS[i - 1][0]) / (STEPS[i][0] - STEPS[i - 1][0])); return .965; }, after = (k, z = 0) => { const i = STEPS.findIndex(q => q[0] > k + 1e-4); return i < 0 ? .965 : hour(i, z); };
+const SLOW = [0, .06, .09, .15, .23, .41, .60, .63, .67, .80, .965];   // the same steps when the network is slow: most of the picture is then painted by the download itself
+const hour = (i, z) => mix(STEPS[i][1], SLOW[i], z), share = (k, z = 0) => { for (let i = 1; i < STEPS.length; i++) if (k <= STEPS[i][0]) return mix(hour(i - 1, z), hour(i, z), (k - STEPS[i - 1][0]) / (STEPS[i][0] - STEPS[i - 1][0])); return .965; }, after = (k, z = 0) => { const i = STEPS.findIndex(q => q[0] > k + 1e-4); return i < 0 ? .965 : mix(hour(i, z), .965, k > .9 ? z : 0); };
 
 // ------------------------------------------------------------------ shaders
 const HEAD = `#version 300 es
@@ -298,7 +298,7 @@ in vec2 a; uniform vec4 R; out vec2 p; void main(){ p = R.xy + a * R.zw; gl_Posi
     if (dead || !L.at) return; worst = Math.max(worst * .98, dt); time += dt; since += dt; if (queue.length) { const n = queue.shift(); n === 'sprites' ? paintSprites() : build(layers[n]); if (isReady && queue.length) { const q = queue.shift(); q === 'sprites' ? paintSprites() : build(layers[q]); } }
     if (titleT) started += dt; const e = calm ? 1 : .9;
     // the share that is shown: never backwards, never still; it creeps towards the next known step and only the finished game brings it to 1
-    if (!failed && !fixed && !queue.length | shown < .3) { const a = share(k, slow), aim = isReady ? 1 : a + (after(k, slow) - a) * .92 * since / (since + 2.6), top = isReady ? 2.6 : .34, want = cl((aim - shown) * (isReady ? 13 : 2.6), 0, top) + (isReady && shown < 1 ? .4 : 0); vel += (want - vel) * Math.min(1, dt * (isReady ? 22 : 5)); shown = Math.min(isReady ? 1 : .985, shown + vel * dt); }
+    if (!failed && !fixed && !queue.length | shown < .3) { const a = share(k, slow), aim = isReady ? 1 : a + (after(k, slow) - a) * .92 * since / (since + 2.6 + 9 * slow), top = isReady ? 2.6 : .34, want = cl((aim - shown) * (isReady ? 13 : 2.6), 0, top) + (isReady && shown < 1 ? .4 : 0); vel += (want - vel) * Math.min(1, dt * (isReady ? 22 : 5)); shown = Math.min(isReady ? 1 : .985, shown + vel * dt); }
     const step0 = walked; walked = Math.max(walked, shown); const v = (walked - step0) / dt * L.len / (L.tall * .80), there = walked > .984 || failed && wash >= 1 || fixed && walked >= 1; pace += (v - pace) * Math.min(1, dt * 5);
     // he never stands before the gate: when the load is slow he trudges, with short steps, one every second and a half at least
     phase += dt * (there ? v : Math.max(v, .33)); still += ((there ? 1 : 0) - still) * Math.min(1, dt * 6); if (failed) wash = Math.min(1, wash + dt / (calm ? .4 : 1.3));
