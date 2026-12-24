@@ -10,7 +10,7 @@ const CHAINS = [
 ];
 // [from bone, to bone, radius at from, radius at to]
 const LIMBS = [['thigh_L', 'shin_L', .105, .075], ['thigh_R', 'shin_R', .105, .075], ['shin_L', 'foot_L', .075, .055], ['shin_R', 'foot_R', .075, .055], ['hips', 'chest', .13, .15], ['chest', 'head', .15, .09]];
-const BACK = .172, bk = V(), sd = V();                                             // the scarf tails stay this far behind the axis of the torso: closer, their ends sink into the belt and stick out as white shards
+const BACK = .172, bk = V(), sd = V(), across = V();                                             // the scarf tails stay this far behind the axis of the torso: closer, their ends sink into the belt and stick out as white shards
 const SAYA = .74, SWAY = .10;                                                  // length below the mouth of the scabbard; how far it may swing (rad)
 
 export class Springs {
@@ -25,7 +25,7 @@ export class Springs {
   update(dt, wind) {
     if (!this.joints.length || dt <= 0) return; dt = Math.min(dt, .05); this.t += dt; const root = this.actor.root, t = this.t; root.updateMatrixWorld(true); root.getWorldPosition(a); if (a.distanceTo(this.prev) > 3) this.first = true; this.prev.copy(a); const floor = this.floor ?? a.y;
     for (const l of this.limbs) { l.pa.setFromMatrixPosition(l.a.matrixWorld); l.pb.setFromMatrixPosition(l.b.matrixWorld); }
-    if (this.back) bk.copy(this.back).applyQuaternion(this.chest.getWorldQuaternion(q));
+    if (this.torso) { bk.copy(this.back).applyQuaternion(this.chest.getWorldQuaternion(q)); across.copy(this.torso.pb).sub(this.torso.pa).cross(bk).normalize(); }
     // gusts: slow swells with a sharp rise, small flutter on top
     const swell = Math.max(0, Math.sin(t * .53) * .6 + Math.sin(t * .91 + 2) * .4) ** 2, gust = .62 + 1.15 * swell + .16 * Math.sin(t * 2.3 + 1), n = Math.max(1, Math.ceil(dt / .017)), h = dt / n; if (this.saya) this.scabbard(dt, floor);
     for (const j of this.joints) {
@@ -45,7 +45,8 @@ export class Springs {
     const x = j.p.x, y = j.p.y, z = j.p.z;
     if (j.coat || j.scarf) for (const l of this.limbs) { if (j.scarf ? !l.body : l.head) continue; c.copy(l.pb).sub(l.pa); const k = Math.min(1, Math.max(0, w.copy(j.p).sub(l.pa).dot(c) / c.lengthSq())); c.multiplyScalar(k).add(l.pa); const r = l.ra + (l.rb - l.ra) * k + .025; w.copy(j.p).sub(c); const m = w.length(); if (m < r && m > 1e-4) j.p.addScaledVector(w, (r - m) / m); }
     w.copy(j.p).sub(o); const l = w.length() || 1; w.divideScalar(l); const ang = Math.acos(Math.min(1, Math.max(-1, w.dot(rest)))); const max = j.i && j.ch.fold || j.ch.max; if (ang > max) { c.copy(rest).multiplyScalar(Math.sin(ang - max)).addScaledVector(w, Math.sin(max)).normalize(); w.copy(c); }
-    if (j.scarf && this.torso) this.behind(w, o, j.len);
+    // both tails hang on the same bones, 10 cm to each side: a joint that swings sideways lifts one of them and crumples it against the belt, pale side up. The swing is made at the neck, the lower joints mostly bend front to back
+    if (j.scarf && this.torso) { const r = rest.dot(across), s = w.dot(across) - r, most = j.i ? .10 : .38; if (Math.abs(s) > most) w.addScaledVector(across, Math.sign(s) * most - s).normalize(); this.behind(w, o, j.len); }
     lay(w, o.y, j.len, floor + (j.scarf ? .03 : .022)); j.p.copy(o).addScaledVector(w, j.len); c.set(j.p.x - x, j.p.y - y, j.p.z - z); if (c.lengthSq() > 1e-8) { const m = c.length(); c.divideScalar(m); const vn = j.v.dot(c); if (vn < 0) j.v.addScaledVector(c, -vn); if (j.p.y < floor + .05) { j.v.x *= .8; j.v.z *= .8; } }
   }
   /** turns direction w of a scarf joint (at o, length l) away from the back while its end is behind the torso; past the flanks it is free */
