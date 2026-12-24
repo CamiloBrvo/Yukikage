@@ -84,7 +84,7 @@ def apply(g):
             if best is None or v < best[0]: best = (v, p, nn, f1, f2, u)
         if best and len(stairs) < 7:
             _, p, nn, f1, f2, u_ = best; a = math.atan2(-nn[0], -nn[1]); stairs.append(tuple(p)); put('steps_c', *f1, a, 1.0, y=lo + .98, book=(1.3, 1.3)); put('steps_c', *f2, a, 1.0, y=lo, book=(1.3, 1.3))
-            dx, dz = X[w] - p[0], Z[w] - p[1]; out_ = -(dx * nn[0] + dz * nn[1]); lat = np.abs(dx * u_[0] + dz * u_[1]); H[w] = np.where((out_ > -.6) & (out_ < 6.5) & (lat < 4.5), np.maximum(H[w], lo + 2 - np.clip((out_ - .35) / 2.45, 0, 2) - .10 - .95 * np.maximum(lat - 1.7, 0)), H[w])      # the logs lie on a bank of earth
+            dx, dz = X[w] - p[0], Z[w] - p[1]; out_ = -(dx * nn[0] + dz * nn[1]); lat = np.abs(dx * u_[0] + dz * u_[1]); H[w] = np.where((out_ > -.6) & (out_ < 6.5) & (lat < 4.5), lerp(H[w], np.maximum(H[w], lo + 2 - np.clip((out_ - .35) / 2.45, 0, 2) - .10 - .95 * np.maximum(lat - 1.7, 0)), sm(1.2, 2.4, PDm[w])), H[w])      # the logs lie on a bank of earth
             OBJ['dyke_a'] = [o for o in OBJ['dyke_a'] if math.hypot(o[0] - p[0], o[2] - p[1]) > 2.0]
     commit()
     for lo, q in LINES:                                                                          # dykes across, then rows of stubble along the edge

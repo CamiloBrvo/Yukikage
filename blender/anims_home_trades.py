@@ -18,12 +18,13 @@ def polish(t, T_=8.4):
 home('polish', 8.4, polish, R='cloth', L='blade', posture='seiza', events=[(.1, 'rub'), (1.3, 'rub'), (2.55, 'rub')])
 
 PW = P(LMB, hp=(0, -.25, -.480), hr=(12, 0, 0), sp=(20, 0, 0), hd=(38, 0, 0), fl=(.27, .16, 0, 26, 0, 0, 0), fr=(-.27, .16, 0, -26, 0, 0, 0), kl=(20,), kr=(20,))
+WHEEL = .43
 def potter_wheel(t, T_=9.6):
-    """centres the clay, opens it with the thumbs, pulls the wall up twice, wets the right hand, looks at the lip"""
-    z = curve([(0, .565), (1.6, .550), (2.4, .565), (4.0, .665), (4.5, .575), (6.1, .690), (6.7, .690), (9.0, .570)], t, T_); g = curve([(0, .070), (1.6, .062), (2.6, .080), (4.0, .072), (4.6, .088), (6.1, .078), (6.8, .10), (8.8, .075)], t, T_); w = plateau(t, 6.5, 8.9, .55); k = math.sin(2 * PI * 1.9 * t) * .0025; u = t / T_
-    h_ = lambda S, dz=0.: H(S, ((1 if S == 'L' else -1) * (g + k), .335, z + dz), (1, .05, -.12), (.30, .90, -.05), .34, (.80, -.35, -.5)); p = P(PW, hd=(38 - 9 * w, 0, 4 * sn(u)), sp=(20 - 40 * (z - .60) * .8, 0, 2 * sn(u, 1, .2)), **h_('L'), **h_('R', .012))
-    wet = P(p, sp=(19, -8, 0), hd=(33, -18, 0), **H('R', (-.37, .26, .53), (0, 0, -1), (.2, .85, -.45), .30, (.8, -.3, -.4))); return alive(mix(p, wet, plateau(t, 6.6, 8.6, .75)), u, 3, .8, .5)
-home('potter_wheel', 9.6, potter_wheel, both='clay', seat=.35, posture='seat', events=[(.1, 'wheel'), (4.8, 'wheel'), (7.5, 'water')], scene=[('box', (0, -.28, .31), (.16, .13, .03), 'wood'), ('rod', (0, .34, .0), (0, .34, .47), .06, 'wood'), ('rod', (0, .34, .48), (0, .34, .505), .15, 'grey'), ('ball', (0, .335, .575), .065, 'wood'), ('rod', (-.37, .32, .0), (-.37, .32, .46), .07, 'black')])
+    """palms on the wall of the bowl, its foot twice pressed, the wall drawn up to the lip twice; rests the left hand on the knee and looks at the lip. Wheel .43 in front of the root (WHEEL in src/life/hand.js)"""
+    z = curve([(0, .492), (1.6, .478), (2.4, .490), (4.0, .540), (4.5, .496), (6.1, .548), (6.7, .548), (9.0, .496)], t, T_); g = float(np.interp(z, [.46, .52, .56], [.106, .151, .166])) + .010; w = plateau(t, 6.5, 8.9, .55); k = math.sin(2 * PI * 1.875 * t) * .0015; u = t / T_
+    h_ = lambda S, f=0.: H(S, ((1 if S == 'L' else -1) * (g + k), WHEEL + f, z), (1, .12, .42), (.12, .90, -.32), .30, (.86, -.25, -.45)); p = P(PW, hd=(40 - 8 * w, 0, 4 * sn(u)), sp=(31 - 60 * (z - .51), 0, 1.5 * sn(u, 1, .2)), **h_('L', -.012), **h_('R', -.012))
+    wet = P(p, sp=(33, 9, 0), hd=(33, 20, 0), **H('L', (.33, .20, .615), (0, 0, -1), (.2, .90, -.25), .34, (.8, -.3, -.4))); return alive(mix(p, wet, plateau(t, 6.6, 8.6, .75)), u, 3, .5, .3)
+home('potter_wheel', 9.6, potter_wheel, both='clay', seat=.35, posture='seat', events=[(.1, 'wheel'), (4.8, 'wheel'), (7.5, 'cloth')], scene=[('box', (0, -.28, .31), (.16, .13, .03), 'wood'), ('rod', (0, .43, .0), (0, .43, .37), .05, 'wood'), ('rod', (0, .43, .375), (0, .43, .40), .175, 'grey'), ('rod', (0, .43, .42), (0, .43, .55), .12, 'wood'), ('rod', (.36, .17, .0), (.36, .17, .17), .11, 'black')])
 
 GC = A((.050, .150, .610))
 def glue_brush(t, T_=9.):
