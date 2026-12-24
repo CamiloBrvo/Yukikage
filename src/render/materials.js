@@ -95,7 +95,7 @@ ${GUST}vec3 windOffset(vec3 w, float k){ float g = .26+1.30*gustAt(w.xz, uWindDi
   o += vec3(sin(uTime*5.3+w.x*9.+w.y*7.), sin(uTime*6.1+w.z*8.), cos(uTime*4.7+w.z*9.))*.010*g*uWind; vec3 d = w-uPlayer; d.y -= .5; float r = length(d); o += d/max(r,.1)*.3*smoothstep(1.1,.2,r); return o*k; }
 `;
 const CLIP = (leaf, actor, rad) => /* glsl */`
-{ float dn = ign2(gl_FragCoord.xy); if (vFade < 1. && (vFade >= 0. ? dn > vFade : dn < -vFade)) discard;
+{ float dn = ign2(gl_FragCoord.xy); ${leaf ? 'if (vFade < 1. && (vFade >= 0. ? dn > vFade : dn < -vFade)) discard;' : `if (vFade < 1.) { float ft = smoothstep(.38,.62,abs(vFade)), fn = smoothstep(.22,.78, vnoise(gl_FragCoord.xy*.085)*.70+vnoise(gl_FragCoord.xy*.21+7.)*.30); if (vFade >= 0. ? fn >= ft : fn < ft) discard; }      // solid things change model in soft patches and within a few steps: a fine screen pattern reads as wire netting to whoever stands still there`}
   if (uMirror < .5) { vec3 cd = vWPos-cameraPosition; float cl = length(cd); ${actor ? 'if (dn > smoothstep(.30,.62,cl)*1.02) discard;' : `
   if (uFocus.w > .5) { vec3 a = uFocus.xyz-cameraPosition; float L = length(a); a /= L; float t = dot(cd,a), r = length(cd-a*t); float k = smoothstep(${(rad * .5).toFixed(2)},${rad.toFixed(2)}, r + max(0.,t-(L-1.1))*2.5 + max(0.,.0-t)*9.); ${leaf ? 'k = min(k, smoothstep(.5,1.5,cl));' : ''} if (dn > k*1.02) discard; }`} } }
 `;
@@ -162,25 +162,45 @@ float sparkle(vec3 P, vec3 N, vec3 V, vec3 L){ float d = length(P-cameraPosition
   vec3 m = normalize(N+vec3(a-.5,(g-.77)*.9,b-.5)*2.4), h = normalize(L+V); return smoothstep(.975,.998,dot(m,h))*smoothstep(.34,.05,length(f))*smoothstep(22.,8.,d); }
 `;
 
+// red lacquer. vColor carries two hints: bluish = worn down to the bare wood ; brown (green far above red, never below blue) = boards to walk on, laid along U
+const LACQUER = /* glsl */`
+#if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
+{
+#ifdef USE_MAP
+  vec2 lU = vMapUv;
+#else
+  vec2 lU = vWPos.xz*.5;
+#endif
+  vec3 vc = vColor.rgb; float flat1 = step(.8, normalize(vWN).y), board = step(vc.b, vc.g)*smoothstep(1.65,1.95, vc.g/max(vc.r,.002)), px = length(fwidth(lU))*2.;
+  if (board > .5) { vec2 q = vec2(lU.x*.45, lU.y*7.); float row = floor(q.y), qx = q.x+h21(vec2(row,3.7)), tn = h21(vec2(row,floor(qx))+.5), fx = fract(qx), fy = fract(q.y), gap = min(min(fx,1.-fx)*4.44, min(fy,1.-fy)*.286);      // boards 29 cm wide, 4.4 m long
+    float line = (1.-smoothstep(.0018,.0018+px,gap))*min(1.,.006/px), soft = 1.-smoothstep(.0,.035,gap), grain = clamp(diffuseColor.r/.40,.45,1.35), big = vnoise(vLo*1.1+4.)*.6+vnoise(vLo*vec2(1.3,5.))*.4;
+    vec3 c = mix(vec3(.112,.034,.019), vec3(.085,.030,.019), tn)*(.90+.20*h21(vec2(row,floor(qx))+9.1))*mix(1.,grain,.30)*(.90+.20*big);
+    float walk = flat1*smoothstep(1.45,.25, abs(vLo.x)+(big-.5)*1.3)*(.75+.25*tn); c = mix(c, vec3(.165,.077,.043)*mix(1.,grain,.35), walk*.80);                                       // feet wear the colour off between the door and the altar, nowhere else
+    diffuseColor.rgb = c*vc.g*1.08*(1.-.72*line)*(1.-.16*soft); }
+  else { vec2 a = flat1 > .5 ? lU.yx*vec2(92.,8.) : vec2((vWPos.x+vWPos.z)*46.,vWPos.y*4.), b = flat1 > .5 ? lU.yx*vec2(220.,26.) : vec2((vWPos.x-vWPos.z)*110.,vWPos.y*13.); float up = vnoise(a)*.6+vnoise(b)*.4, bare = smoothstep(.12,.20,(vc.b-vc.r)*(1.25-up*1.5));
+    diffuseColor.rgb = mix(diffuseColor.rgb*(vc+.42*(1.-max(vc.r,max(vc.g,vc.b)))), vec3(.150,.122,.098)*(.55+.9*up), bare*.85); } }
+#endif
+diffuseColor.rgb *= .90+.20*vRnd;`;
+
 /** builds the shader of one material. o: { wind, leaf, actor, dust, terrain, water... } */
 function patch(mat, o) {
   const { wind = false, leaf = 0, actor = false, dust = 1, snow = false, glow = 0, shoji = false, terrain = false, orm = null, rim = 0, rad = .5, rough = .85, metal = 0, clip = true, tint = !actor, det = null, foot = null, two = 0, cls = '', ice = false, name = '' } = o; mat.userData.o = o; const D = det ? 1 : 0, own = { uRough: v(rough), uMet: v(metal), uDet: v(V3(...(det ?? [0, 1, 0]))), uFoot: v(new THREE.Vector4(...(foot ?? [0, 0, 0, 0]))) }, F = foot && foot.some(x => x > 0) && !actor;
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, own, { tOrm: { value: mat.userData.orm ?? null }, tGC, tGN }); const hasOrm = !!mat.userData.orm;
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${NOISE}${wind ? WIND + 'attribute float _wind;' : ''}\nvarying vec3 vWPos, vWN; varying float vFade, vRnd; ${cls ? 'varying vec3 vOPos, vONor;' : ''}\n#ifdef USE_INSTANCING\nattribute float aFade;\n#endif`)
-      .replace('#include <project_vertex>', /* glsl */`vFade = 1.; vRnd = .5; ${cls ? 'vOPos = position;\n#ifdef USE_SKINNING\nvOPos *= length((bindMatrixInverse*(skinMatrix*(bindMatrix*vec4(1.,0.,0.,0.)))).xyz);\n#endif\nvOPos *= length(modelMatrix[0].xyz); vONor = normal;' : ''} vec4 wPos4 = vec4(transformed,1.);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${NOISE}${wind ? WIND + 'attribute float _wind;' : ''}\nvarying vec3 vWPos, vWN; varying float vFade, vRnd; ${cls ? 'varying vec3 vOPos, vONor;' : ''}${o.lacquer ? 'varying vec2 vLo;' : ''}\n#ifdef USE_INSTANCING\nattribute float aFade;\n#endif`)
+      .replace('#include <project_vertex>', /* glsl */`vFade = 1.; vRnd = .5; ${o.lacquer ? 'vLo = position.xz;' : ''} ${cls ? 'vOPos = position;\n#ifdef USE_SKINNING\nvOPos *= length((bindMatrixInverse*(skinMatrix*(bindMatrix*vec4(1.,0.,0.,0.)))).xyz);\n#endif\nvOPos *= length(modelMatrix[0].xyz); vONor = normal;' : ''} vec4 wPos4 = vec4(transformed,1.);
         #ifdef USE_INSTANCING
         vFade = aFade; wPos4 = instanceMatrix*wPos4; vRnd = h21(floor(instanceMatrix[3].xz*7.));${o.lacquer ? '\n#ifdef USE_MAP\nvMapUv += vec2(vRnd*7.3,vRnd*3.1);\n#endif\n#ifdef USE_NORMALMAP\nvNormalMapUv += vec2(vRnd*7.3,vRnd*3.1);\n#endif' : ''}
         #endif
         wPos4 = modelMatrix*wPos4; ${wind ? 'wPos4.xyz += windOffset(wPos4.xyz, _wind);' : ''} vWPos = wPos4.xyz; vWN = (vec4(transformedNormal,0.)*viewMatrix).xyz; vec4 mvPosition = viewMatrix*wPos4; gl_Position = projectionMatrix*mvPosition;`);
     let f = s.fragmentShader; const swap = (a, b) => { if (!f.includes(a)) console.warn('[materials] missing', a); f = f.replace(a, () => b); };
-    swap('#include <common>', `#include <common>\n${FRAG}${glow || shoji ? WASHI : ''}${SPARKLE}${PERTURB}${cls ? 'varying vec3 vOPos, vONor;' : ''}${hasOrm ? 'uniform sampler2D tOrm;' : ''}${terrain ? 'uniform highp sampler2DArray tGC, tGN; uniform sampler2D tTrail; uniform vec4 uTrail;' : ''}`);
+    swap('#include <common>', `#include <common>\n${FRAG}${glow || shoji ? WASHI : ''}${SPARKLE}${PERTURB}${cls ? 'varying vec3 vOPos, vONor;' : ''}${o.lacquer ? 'varying vec2 vLo;' : ''}${hasOrm ? 'uniform sampler2D tOrm;' : ''}${terrain ? 'uniform highp sampler2DArray tGC, tGN; uniform sampler2D tTrail; uniform vec4 uTrail;' : ''}`);
     swap('#include <lights_lambert_pars_fragment>', `${actor ? '#define BODY' : ''}\n${{ skin: '#define K_SKIN', cloth: '#define K_CLOTH', fur: '#define K_CLOTH', hair: '#define K_HAIR' }[cls] ?? ''}\n#define HAIR_OFF ${cls === 'hair' ? '.12' : '1.'}\n${LIGHTING}`);
     if (leaf) swap('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));          // cards keep the bent normal of their crown on both faces
     if (two) f = f.replace('#include <map_fragment>', `#include <map_fragment>\n#ifdef USE_MAP\nvec2 uv2 = mat2(.8,.6,-.6,.8)*vMapUv*.417+.37; float bk2 = smoothstep(.30,.70, vnoise(vWPos.xz*.37+vWPos.y*vec2(.31,.23)));\n{ vec3 c1 = texture2D(map,vMapUv).rgb; diffuseColor.rgb *= mix(vec3(1.), texture2D(map,uv2).rgb/max(c1,vec3(.02)), bk2*${two === 2 ? '.85' : '.6'}); }\n#endif`);
     swap('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nfloat gAO = 1.;' + (clip && !terrain ? CLIP(leaf, actor, rad) : ''));
     if (leaf) f = f.replace('#include <map_fragment>', '#include <map_fragment>\n#ifdef USE_MAP\n{ vec2 du = fwidth(vMapUv)*512.; diffuseColor.a *= 1.+max(0.,log2(max(du.x,du.y)))*.22; }\n#endif');
-    if (o.lacquer) f = f.replace('#include <color_fragment>', '#if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)\n{ vec3 vc = vColor.rgb; float up = vnoise(vec2((vWPos.x+vWPos.z)*46.,vWPos.y*4.))*.6+vnoise(vec2((vWPos.x-vWPos.z)*110.,vWPos.y*13.))*.4, bare = smoothstep(.12,.20,(vc.b-vc.r)*(1.25-up*1.5)); diffuseColor.rgb = mix(diffuseColor.rgb*(vc+.42*(1.-max(vc.r,max(vc.g,vc.b)))), vec3(.150,.122,.098)*(.55+.9*up), bare*.85); }\n#endif\ndiffuseColor.rgb *= .90+.20*vRnd;'); else if (tint) f = f.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= .90+.20*vRnd;');
+    if (o.lacquer) f = f.replace('#include <color_fragment>', LACQUER); else if (tint) f = f.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= .90+.20*vRnd;');
     if (terrain) f = f.replace('#include <color_fragment>', '');
     swap('#include <normal_fragment_maps>', /* glsl */`vec3 sN = normalize(normal);\n#include <normal_fragment_maps>
       vec3 gN = (vec4(sN,0.)*viewMatrix).xyz, wN = (vec4(normal,0.)*viewMatrix).xyz; gRoom = inRoom(vWPos,gN); vec2 sh = shelter(vWPos+vec3(gN.x*.45,.35,gN.z*.45)); gVis = sh.y; gRough = uRough; gSpec = mix(.04,.55,uMet); gBack = ${leaf ? (leaf * .5).toFixed(2) : '0.'}; gWrap = ${leaf ? '.4' : snow ? '.32' : actor ? '.12' : '.05'};
