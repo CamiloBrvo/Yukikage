@@ -184,7 +184,7 @@ diffuseColor.rgb *= .90+.20*vRnd;`;
 
 /** builds the shader of one material. o: { wind, leaf, actor, dust, terrain, water... } */
 function patch(mat, o) {
-  const { wind = false, leaf = 0, actor = false, dust = 1, snow = false, glow = 0, shoji = false, terrain = false, orm = null, rim = 0, rad = .5, rough = .85, metal = 0, clip = true, tint = !actor, det = null, foot = null, two = 0, cls = '', ice = false, name = '' } = o; mat.userData.o = o; const D = det ? 1 : 0, own = { uRough: v(rough), uMet: v(metal), uDet: v(V3(...(det ?? [0, 1, 0]))), uFoot: v(new THREE.Vector4(...(foot ?? [0, 0, 0, 0]))) }, F = foot && foot.some(x => x > 0) && !actor;
+  const { wind = false, leaf = 0, actor = false, dust = 1, snow = false, glow = 0, shoji = false, terrain = false, orm = null, rim = 0, rad = .5, rough = .85, metal = 0, clip = true, tint = !actor, det = null, foot = null, two = 0, cls = '', ice = false, fall = false, name = '' } = o; mat.userData.o = o; const D = det ? 1 : 0, own = { uRough: v(rough), uMet: v(metal), uDet: v(V3(...(det ?? [0, 1, 0]))), uFoot: v(new THREE.Vector4(...(foot ?? [0, 0, 0, 0]))) }, F = foot && foot.some(x => x > 0) && !actor;
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, own, { tOrm: { value: mat.userData.orm ?? null }, tGC, tGN }); const hasOrm = !!mat.userData.orm;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${NOISE}${wind ? WIND + 'attribute float _wind;' : ''}\nvarying vec3 vWPos, vWN; varying float vFade, vRnd; ${cls ? 'varying vec3 vOPos, vONor;' : ''}${o.lacquer ? 'varying vec2 vLo;' : ''}\n#ifdef USE_INSTANCING\nattribute float aFade;\n#endif`)
@@ -211,7 +211,7 @@ function patch(mat, o) {
       ${cls === 'hair' ? HAIR_T : ''}
       ${F ? FOOTING : ''}
       ${terrain ? TERRAIN : ''}
-      ${snow ? `gSnow = 1.; gRough = .9; diffuseColor.rgb *= ${SNOW_C}*1.10;` : ''}
+      ${snow ? `gRoom *= 1.-sh.x; gSnow = 1.; gRough = .9; diffuseColor.rgb *= ${SNOW_C}*1.10;   /* snow under the open sky is never in a room: the box of an attic sticks out through a steep roof */ ` : ''}
       ${dust && !terrain && !snow && !glow ? /* glsl */`{ float n = vnoise(vWPos.xz*.9+vWPos.y*.6)*.6+vnoise(vWPos.xz*3.7+3.)*.28+vnoise(vWPos.zx*13.)*.12; ${actor ? 'float am = uBody*.9;' : 'float am = uSnow;'}
         ${actor || leaf ? 'float ed = 0.;' : 'vec3 fn = fwidth(gN); float ln = length(fn), ed = max(smoothstep(12.,40.,ln/(length(fwidth(vWPos))+1e-5)), smoothstep(.10,.45,ln));                 // rounded edges stay bare: no white pixel lines'}
         float sw = smoothstep(.0,.34, gN.y*.92+wN.y*.12+n*.40+(.5-gH)*.42-1.14+am*${leaf ? '.80' : '.72'})*sh.x*(1.-gRoom)*smoothstep(0.,.15,am)*${dust.toFixed(2)}*(1.-ed);
@@ -222,11 +222,12 @@ function patch(mat, o) {
     const em = glow ? /* glsl */`{ vec3 l0; float n0, n1; lampAt(vWPos,0.,l0,n0); lampAt(vWPos,1.,l0,n1); float on = smoothstep(.55,.85,max(n0,n1)); float fk = ${glow === 2 ? 'uFlick*(.85+.3*vnoise(vWPos.xz*9.+vec2(0.,uTime*3.)+vWPos.y*5.))' : '1.'}; vec3 V = normalize(cameraPosition-vWPos); float fc = .55+.45*abs(dot(normalize(wN),V)), dk = max(max(uNight,uDim),gRoom*.8); ${glow === 2 ? '' : `vec3 pc = diffuseColor.rgb;\n#ifdef USE_MAP\npc *= washi(vMapUv,texture2D(map,vMapUv).g)/vec3(.811,.737,.590);\n#endif\noutgoingLight = mix(outgoingLight*${glow === 1 ? 'vec3(.80,2.35,9.4)' : 'vec3(1.)'}, outgoingLight*.35, on*dk); on *= smoothstep(.02,.55,dk); pc *= mix(vec3(1.,.80,.62), vec3(1.), fc);`}
         outgoingLight = ${glow === 2 ? 'outgoingLight*.35 + diffuseColor.rgb*6.5*fk*mix(.42,1.,uNight)*on*fc' : 'outgoingLight + pc*1.85*mix(.45,1.,dk)*on*fc'}; }`
       : shoji ? /* glsl */`{ vec3 l0; float n0; vec3 li = lampAt(vWPos-gN*.45, 1., l0, n0); \n#ifdef USE_MAP\nli *= washi(vMapUv,texture2D(map,vMapUv).g); l0 = uSky*washi(vMapUv,texture2D(map,vMapUv).g);\n#else\nl0 = uSky;\n#endif\noutgoingLight += diffuseColor.rgb*(li*.10*(1.-gRoom) + l0*.55*gRoom*(1.-uNight*.7)); }` : ice ? /* glsl */`{ vec3 V = normalize(cameraPosition-vWPos); float t1 = vWPos.x*19.+vWPos.z*15., vein = vnoise(vec2(t1, vWPos.y*2.6)), fine1 = vnoise(vec2(t1*3.1, vWPos.y*9.)), bub = smoothstep(.72,.95,vnoise(vec2(t1*2., vWPos.y*21.))); vec3 n = normalize(normalize(wN)+vec3(vein-.5,(fine1-.5)*.5,.5-vein)*.55), r2 = refract(-V,n,.77); float nv = saturate(dot(n,V)), fr = pow(1.-nv,3.); vec3 env = texture2D(tSky, skyUV(vec3(r2.x,abs(r2.y)*.8+.1,r2.z)), 2.).rgb*gVis, h = normalize(uSunDir+V);
-        outgoingLight = mix(outgoingLight*(.35+.6*vein), env*diffuseColor.rgb*vec3(.80,.95,1.05)*(.45+.75*vein), .55)+(uSky*(fr*.65+bub*.20))*gVis+reflectedLight.directDiffuse*(fr*.8+bub*.3)+uSunCol*pow(saturate(dot(n,h)),180.)*1.2*saturate(dot(reflectedLight.directDiffuse,vec3(2.))); }` : '';
+        outgoingLight = mix(outgoingLight*(.35+.6*vein), env*diffuseColor.rgb*vec3(.80,.95,1.05)*(.45+.75*vein), .55)+(uSky*(fr*.65+bub*.20))*gVis+reflectedLight.directDiffuse*(fr*.8+bub*.3)+uSunCol*pow(saturate(dot(n,h)),180.)*1.2*saturate(dot(reflectedLight.directDiffuse,vec3(2.))); }`
+      : fall ? /* glsl */`{ float aa = length(cameraPosition-vWPos)*.0011, x = vWPos.x+vWPos.z*.7, y = vWPos.y*.55+uTime*4.2, s = vnoise(vec2(x*4.,y*.45))*.40+vnoise(vec2(x*11.+3.,y*.9))*.36+mix(.5,vnoise(vec2(x*29.+7.,y*1.8)),smoothstep(.035,.012,aa))*.24; if (s < .41) discard; outgoingLight *= mix(vec3(.30,.46,.58), vec3(.92,.97,1.), smoothstep(.41,.68,s)); }      // the thread of water that still runs over the frozen fall: strands, the ice shows between them` : '';
     f = f.replace('#include <aomap_fragment>', ''); swap('#include <opaque_fragment>', FINISH(rim, em) + '\n#include <opaque_fragment>'); f = f.replace('#include <fog_fragment>', '');
     s.fragmentShader = f;
   };
-  const key = JSON.stringify([wind, leaf, actor, dust, snow, glow, shoji, terrain, rim, rad, clip, tint, !!o.lacquer, D, !!F, two, cls, ice]); mat.customProgramCacheKey = () => key + !!mat.userData.orm; return mat;
+  const key = JSON.stringify([wind, leaf, actor, dust, snow, glow, shoji, terrain, rim, rad, clip, tint, !!o.lacquer, D, !!F, two, cls, ice, fall]); mat.customProgramCacheKey = () => key + !!mat.userData.orm; return mat;
 }
 
 // fine layer of the shared sets, read along their own uv
@@ -275,7 +276,7 @@ float pM = smoothstep(.22,.55, vr+(mid-.5)*.22), pv = smoothstep(.84,.95, vr+(mi
 if (dc < 45.) { vec2 wo = vec2(vnoise(q*1.7+3.)-.5, vnoise(q*1.7+21.)-.5)*1.3; vec2 a1 = shelter(vWPos+vec3(wo.x,.35,wo.y)), a2 = shelter(vWPos+vec3(-wo.y*.8,.35,wo.x*.8)); sh.x = sh.x*.25+a1.x*.4+a2.x*.35; }      // ragged edge of the dry strip under the eaves
 vec4 gd = groundAt(q); float st = abs(gd.y), sw = gd.z*smoothstep(4.6,3.6,st), jt = (mid-.5)*.9+(big-.5)*.8, trod = sw*smoothstep(3.1,1.7,st+jt), track = trod*exp(-pow((st-.74+(big-.5)*.12)/.17,2.));           // the street: trodden middle, two cart tracks
 float edge = smoothstep(uWater-.02,uWater+.30,vWPos.y+(mid-.5)*.14), cov = .92+.35*deep-.22*wood*mid, bh = .5;                    // how much snow lies here, 0..1 ; relief of what is under it
-float lee = 0.; if (dc < 70.) { vec2 ou = (q-uAreaC)/${AREA}.+.5; float hb = texture2D(tOcc,ou).b-vWPos.y; lee = smoothstep(.06,.9,hb)*sh.x*step(-.6,texture2D(tOcc,ou).r*-1.+vWPos.y+.4); }      // drifts gather against whatever stands here
+float lee = 0.; if (dc < 70.) { vec2 ou = (q-uAreaC)/${AREA}.+.5; float hb = texture2D(tOcc,ou).b-vWPos.y; lee = smoothstep(.06,.9,hb)*sh.x*smoothstep(.40,.72,gN.y)*step(-.6,texture2D(tOcc,ou).r*-1.+vWPos.y+.4); }      // drifts gather against whatever stands here, but not on a wall of rock
 vec4 snC = TG(tGC,q,.21,0.), snC2 = TG(tGC,q.yx,.047,0.), snN = TG(tGN,q,.21,0.); vec3 base = vec3(.2), bN = vec3(.5,.5,1.); float bR = .9;
 float pC = smoothstep(.26,.86, vColor.r+(mid-.5)*.30+(big-.5)*.16);
 if (pM > 0. || rM > 0. || edge < 1. || cov*mix(.42,1.,sh.x)+(mid-.5)*.30 < .75) { float ly = wood > .50+.2*mid && vColor.r < .10 ? 2. : 1.; vec4 c = TG(tGC,q,.30,ly); base = c.rgb*(ly > 1.5 ? vec3(1.) : vec3(.86,.94,1.04)); bh = c.a; vec4 n = TG(tGN,q,.30,ly); bN = n.xyw; bR = n.z; }
@@ -318,6 +319,7 @@ function build(src, name, { wind = false, actor = false }) {
     m = leaf ? L({ ...maps, side: THREE.DoubleSide, alphaTest: .42, alphaToCoverage: a2c, color: src.color?.clone() ?? 0xffffff }, { leaf: 1, rad: 1.0, dust: .45 }) : L({ ...maps, color: src.color?.clone() ?? 0xffffff, side: /hair|fur|cloth/.test(name) ? THREE.DoubleSide : base.side, alphaTest: src.alphaTest || (src.transparent ? .4 : 0) }, { rough: /skin/.test(name) ? .55 : .85, dust: /skin/.test(name) ? 0 : 1, cls: name.split('_')[0] });
     if (src.roughnessMap && src.map) m.userData.orm = src.roughnessMap; return m; }
   const pal = PAL[name], color = pal ? new THREE.Color('#' + pal) : src.color?.isColor ? src.color.clone() : new THREE.Color(0x8d8f94), metal = /^metal/.test(name) ? 1 : 0;
+  if (name === 'water_fall') return L({ color }, { fall: true, rough: .35, dust: 0 });
   if (name === 'ice') return L({ color }, { ice: true, rough: .12, dust: .25 });
   m = L({ color, ...(pal ? {} : { map: src.map ?? null, normalMap: src.normalMap ?? null }) }, { lacquer: name === 'wood_red', snow: name === 'snow_cap', shoji: /^(shoji|paper_washi)$/.test(name), det: DET[name] ?? null, foot: pal || name === 'metal_steel' ? FOOT(name) : null, two: pal && !src.isStandIn ? TWO[name] ?? 0 : 0, metal, rough: ROUGH[name] ?? .85, leaf: name === 'leaf_standin' ? .5 : 0, rad: name === 'leaf_standin' ? 1 : .5 });
   if (name === 'bark_sugi' && src.map) waiting.push(shared('bark_a').then(t => { if (!t.map) return; const own = q => { if (!q) return null; q = q.clone(); q.repeat.set(.5, 1); q.needsUpdate = true; return q; }; m.map = own(t.map); m.normalMap = own(t.normalMap); m.normalScale.set(1, -1); m.userData.orm = t.orm; m.color.setRGB(5.4, 4.1, 3.5); m.needsUpdate = true; }));
