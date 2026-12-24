@@ -1,4 +1,4 @@
-/* Interface of Yukikage. One idea carries it: a single brush stroke. It fills while the game loads, underlines the title,
+/* Interface of Yukikage. One idea carries it: a single brush stroke. It writes the title,
    marks the chosen line of a menu, holds the health of the hero and writes the names of places. Everything else stays quiet. */
 @font-face { font-family: Shippori; font-weight: 500; font-display: block; src: url(@fontsource/shippori-mincho/files/shippori-mincho-latin-500-normal.woff2) format('woff2'); }
 @font-face { font-family: Shippori; font-weight: 700; font-display: block; src: url(@fontsource/shippori-mincho/files/shippori-mincho-latin-700-normal.woff2) format('woff2'); }
@@ -10,7 +10,7 @@
 html { font-size: clamp(13.5px, min(1.2vw, 2.15vh), 30px); }   /* everything scales with the window */
 #ui {
   --night: #0e1b31; --deep: 14 27 49; --dusk: #2b4a73; --shade: #a9bfda; --snow: #eef4fa; --red: #c2301f; --lantern: #ffab4d; --paper: #dcdcd2; --sumi: #1c2634;
-  --title: Shippori, 'Hiragino Mincho ProN', serif; --text: Zen, 'Hiragino Sans', system-ui, sans-serif; --left: clamp(2.4rem, 7.5vw, 9rem); --ease: cubic-bezier(.22, .7, .2, 1);
+  --title: Shippori, 'Hiragino Mincho ProN', serif; --text: Zen, 'Hiragino Sans', system-ui, sans-serif; --left: clamp(2.4rem, 7.5vw, 9rem); --th: 44vh; --ease: cubic-bezier(.22, .7, .2, 1);
   position: fixed; inset: 0; overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none; color: var(--snow);
   font: 400 1rem/1.5 var(--text); -webkit-font-smoothing: antialiased;
 }
@@ -18,29 +18,28 @@ html { font-size: clamp(13.5px, min(1.2vw, 2.15vh), 30px); }   /* everything sca
 :where(#ui *) { box-sizing: border-box; } #ui [hidden] { display: none !important; }
 
 /* ------------------------------------------------------------------ night, snow, veil */
-.night { position: absolute; inset: 0; background: linear-gradient(#0b1629, #142541 62%, #1f3557); transition: opacity 1.6s ease; }
-#ui:not([data-screen=loading]) .night { opacity: 0; } #ui.dip .night { opacity: 1; transition-duration: .65s; } #ui:not([data-screen=loading]):not(.dip) .flakes { display: none; }
+.night { position: absolute; inset: 0; opacity: 0; background: linear-gradient(#0b1629, #142541 62%, #1f3557); transition: opacity 1.6s ease; }
+#ui.dip .night { opacity: 1; transition-duration: .65s; } #ui:not(.dip) .flakes { display: none; }
 .flakes i { position: absolute; top: -3%; width: var(--s); height: var(--s); border-radius: 50%; background: #e9f0f7; animation: fall linear infinite; will-change: transform; }
 @keyframes fall { to { transform: translate3d(var(--x), 108vh, 0); } }
 .shade { position: absolute; inset: 0; opacity: 0; transition: opacity .45s ease; background: linear-gradient(90deg, rgb(var(--deep) / .9), rgb(var(--deep) / .74) 34%, rgb(var(--deep) / .3) 62%, rgb(var(--deep) / .12)); }
 [data-screen=title] .shade { opacity: .62; transition-duration: 1.8s; } [data-screen=title][data-panel=settings] .shade, [data-screen=title][data-panel=controls] .shade, [data-screen=pause] .shade { opacity: 1; } [data-screen=pause][data-panel=map] .shade { background: rgb(var(--deep) / .55); }
 
-/* ------------------------------------------------------------------ title */
-.mark { position: absolute; left: var(--left); top: 31vh; transition: opacity .5s ease, transform 1s var(--ease); }
-.mark h1 { position: relative; display: flex; align-items: flex-end; gap: .22em; font: 700 clamp(3rem, 5.4em, 9rem)/1 var(--title); letter-spacing: .055em; text-shadow: 0 0 .5em rgb(var(--deep) / .55); }
-.seal { position: relative; display: grid; place-items: center; align-content: center; width: .52em; height: .98em; margin-bottom: .1em; background: var(--red); -webkit-mask: url(img/seal.webp) center/100% 100%; mask: url(img/seal.webp) center/100% 100%; font-style: normal; letter-spacing: 0; text-shadow: none; }
-.seal b { font-size: .37em; line-height: 1.1; font-weight: 700; }
-.ink { width: min(33rem, 62vw); height: 1.15rem; margin: 1rem 0 0 -.3rem; -webkit-mask: url(img/stroke.webp) left/100% 100% no-repeat; mask: url(img/stroke.webp) left/100% 100% no-repeat; background: rgb(169 191 218 / .16); transition: background 1s; }
-.ink > div { width: 100%; height: 100%; overflow: hidden; transform: translateX(calc((var(--k, 0) - 1) * 100%)); transition: transform .7s var(--ease); } .ink > div > div { height: 100%; background: var(--snow); }
-#ui:not([data-screen=loading]) .ink { background: none; }
-.status { margin-top: .9rem !important; color: var(--shade); transition: opacity .5s; } .failed .status { color: var(--snow); max-width: 30rem; } .failed .ink > div > div { background: var(--red); } #ui:not([data-screen=loading]) .status { opacity: 0; }
+/* ------------------------------------------------------------------ opening picture and title
+   The picture itself is public/ui/opening.js; its first lines of style are in index.html. data-opening: ink (it paints itself), pass (it opens onto the valley), done. */
+.mark { transition: opacity .5s ease, transform 1s var(--ease), color .32s ease .38s; } #ui:not([data-opening=ink]) .mark { color: var(--snow); } .mark h1 { font-family: var(--title); } #ui:not([data-opening=ink]) .mark h1 span { text-shadow: 0 0 .7em rgb(var(--deep) / .6); }
+#ui:not([data-opening=ink]) .mark::before { content: ''; position: absolute; z-index: -1; inset: -12vh -14vh -10vh -20vh; background: radial-gradient(closest-side, rgb(var(--deep) / .46), rgb(var(--deep) / .2) 60%, transparent); }
+#ui:not([data-opening=ink]) .seal { opacity: 1; }
+.ink { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.status { transition: opacity .7s ease; } #ui:not([data-opening=ink]) .status { opacity: 0; transition-duration: .3s; } .failed .status { padding-left: 1rem; border-left: .22rem solid var(--red); max-width: 32rem; }
+#ui[data-opening=ink] .panel { opacity: 0; transition: none; } #ui[data-opening=ink] .shade { transition: none; }
 #ui:not([data-screen=title]):not([data-screen=loading]) .mark, [data-screen=title]:is([data-panel=settings], [data-panel=controls]) .mark { opacity: 0; } #ui.dip[data-screen=title] .mark { opacity: 0; transform: translateX(1.5rem); }
 
 /* ------------------------------------------------------------------ menus */
 .panel { position: absolute; left: var(--left); visibility: hidden; opacity: 0; transform: translateX(-.8rem); transition: opacity .28s ease, transform .45s var(--ease), visibility 0s .3s; }
 .panel.on { visibility: visible; opacity: 1; transform: none; pointer-events: auto; transition: opacity .28s ease, transform .45s var(--ease), visibility 0s; }
 .panel h2 { font: 700 2.7rem/1.1 var(--title); letter-spacing: .03em; margin-bottom: 1.5rem; }
-.p-title { top: calc(31vh + max(3rem, 5.4em) + 4.4rem); } .p-title.on { transition-delay: .25s, .25s, 0s; } .p-pause, .p-settings, .p-controls { top: 50%; translate: 0 -50%; }
+.p-title { top: 62.5vh; } .p-title.on { transition-delay: .25s, .25s, 0s; } [data-opening=pass] .p-title.on { transition-delay: .36s, .36s, 0s; } .p-pause, .p-settings, .p-controls { top: 50%; translate: 0 -50%; }
 .menu button { position: relative; display: block; min-width: 15rem; padding: .34rem 3.4rem .42rem 0; font: 500 1.42rem/1.35 var(--title); letter-spacing: .015em; cursor: pointer; outline: none; transition: padding .3s var(--ease), color .2s; isolation: isolate; text-shadow: 0 0 .7em rgb(var(--deep) / .7); }
 .menu button::before { content: ''; position: absolute; z-index: -1; inset: -.08rem -.4rem -.08rem -1.3rem; background: var(--red); -webkit-mask: url(img/dab.webp) center/100% 100% no-repeat; mask: url(img/dab.webp) center/100% 100% no-repeat; clip-path: inset(0 100% 0 0); transition: clip-path .32s var(--ease); }
 .menu button:focus { padding-left: .35rem; } .menu button:focus::before { clip-path: inset(0); }
@@ -55,11 +54,6 @@ html { font-size: clamp(13.5px, min(1.2vw, 2.15vh), 30px); }   /* everything sca
 
 .keys { display: grid; grid-template-columns: auto auto auto; gap: .42rem 2.6rem; align-items: center; } .keys > span:nth-child(3n+1) { min-width: 12rem; } .keys .head { color: var(--shade); font-size: .88em; }
 .k { display: inline-grid; place-items: center; min-width: 1.75em; height: 1.75em; padding: 0 .45em .06em; margin-right: .22em; border-radius: .28em; background: var(--snow); color: var(--night); font: 500 .86em/1 var(--text); box-shadow: 0 .14em 0 #8fa9c9; white-space: nowrap; } .k.pad { border-radius: 1em; } .k svg { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 1.6; }
-
-/* ------------------------------------------------------------------ map */
-.p-map { inset: 0; display: grid; place-items: center; transform: scale(.985); } .paper { position: relative; height: min(88vh, 92vw); aspect-ratio: 1; background: var(--paper) url(img/washi.webp) center/50rem; color: var(--sumi); box-shadow: 0 1.4rem 4rem rgb(5 11 22 / .55); }
-.paper canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .place { position: absolute; transform: translate(-50%, -50%); font: 700 1.02rem/1.05 var(--title); text-align: center; white-space: nowrap; text-shadow: 0 0 .22em #e4e4da, 0 0 .22em #e4e4da, 0 0 .3em #e4e4da, 0 0 .5em #e4e4da, 0 0 .5em #e4e4da; }
-.here { position: absolute; width: 1.5rem; height: 1.5rem; margin: -.75rem; filter: drop-shadow(0 0 .2rem #e4e4da); } .here path { fill: var(--red); } .paper .hintline { position: absolute; right: 1.6rem; bottom: 1.2rem; font-size: .9rem; } .paper .k { background: var(--sumi); color: var(--paper); box-shadow: none; } .north { position: absolute; right: 1.7rem; top: 1.3rem; width: 1.3rem; text-align: center; font: 700 1rem/1 var(--title); } .north svg { display: block; width: 100%; fill: var(--sumi); margin-bottom: .25rem; }
 
 /* ------------------------------------------------------------------ in the game */
 .hud { position: absolute; inset: 0; opacity: 0; transition: opacity .5s; } [data-screen=play] .hud { opacity: 1; } #ui.quiet .hud > :not(.region) { opacity: 0 !important; }
@@ -84,7 +78,7 @@ html { font-size: clamp(13.5px, min(1.2vw, 2.15vh), 30px); }   /* everything sca
 .wound { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 52%, rgb(120 18 14 / .5)); }
 .fallen { position: absolute; inset: 0; background: linear-gradient(rgb(var(--deep) / .5), rgb(9 17 32 / .92)); transition-duration: 1.6s; } .fallen > div { position: absolute; left: var(--left); top: 38vh; } .fallen h2 { font: 500 3.5rem/1.1 var(--title); } .fallen i { display: block; width: min(24rem, 60vw); height: 1rem; margin: .6rem 0 1.1rem; background: var(--red); -webkit-mask: url(img/stroke.webp) left/100% 100% no-repeat; mask: url(img/stroke.webp) left/100% 100% no-repeat; } .fallen .k { margin: 0 .5rem 0 0; } .fallen p + p { margin-top: 1.2rem; }
 
-@media (max-width: 1100px) { .mark { top: 24vh; } .p-title { top: calc(24vh + max(3rem, 5.4em) + 4rem); } }
+@media (max-height: 480px) and (orientation: landscape) { .p-title { top: 24vh; left: calc(var(--left) + var(--th) * .5074 + 5.5rem); } }
 @media (prefers-reduced-motion: reduce) { .flakes i { animation: none; top: calc(var(--s) * 13); } #ui *, #ui *::before { transition-duration: .01s !important; } .region.on i { animation: none; } }
 [data-screen=title]:is([data-panel=settings], [data-panel=controls]) .shade, [data-screen=pause]:is([data-panel=settings], [data-panel=controls]) .shade { background: linear-gradient(90deg, rgb(var(--deep) / .92), rgb(var(--deep) / .84) 40%, rgb(var(--deep) / .4) 68%, rgb(var(--deep) / .16)); }
 .dip .panel { opacity: 0 !important; }

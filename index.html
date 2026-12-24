@@ -1,29 +1,69 @@
 <!doctype html>
 <html lang="fr">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0e1b31">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e9e3d3">
 <title>Yukikage</title>
 <meta name="description" content="Un samouraï errant, un village de montagne et la neige.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='4' fill='%23b8291c'/%3E%3Cpath d='M7 9h18M16 9v15M10 14l3 2M22 14l-3 2M9 24h14' stroke='%23e9f0f7' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<style>html,body{margin:0;height:100%;background:#0e1b31;overflow:hidden}#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}</style>
-<link rel="stylesheet" href="/src/ui/ui.css">
+<style>
+/* The first picture stands on these lines alone: they must not wait for ui.css, for a font or for the game. The rest of the interface is in src/ui/ui.css. */
+html,body{margin:0;height:100%;background:#0e1b31;overflow:hidden}#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+#ui{position:fixed;inset:0;overflow:hidden;--th:44vh;--left:clamp(2.4rem,7.5vw,9rem)}
+.picture{position:absolute;inset:0;background:#e6dfcf}.picture canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.picture.live{background:none}
+.night{position:absolute;inset:0;opacity:0}
+.mark{position:absolute;left:var(--left);top:9vh;color:#1b2331}.mark h1{margin:0;font:700 2.9vh/1 Shippori,'Hiragino Mincho ProN',serif}
+.glyphs{display:block;width:calc(var(--th)*.5074);height:var(--th);background:currentColor;-webkit-mask:url(/ui/opening-title.webp) 0 0/100% 100% no-repeat;mask:url(/ui/opening-title.webp) 0 0/100% 100% no-repeat}[data-opening=ink] .glyphs{opacity:0}[data-opening=ink].plain .glyphs{opacity:1}
+.mark h1 span{display:block;width:calc(var(--th)*.5074);margin-top:1.6vh;text-align:center;letter-spacing:.17em;text-indent:.17em}
+.seal{position:absolute;left:calc(var(--th)*.5074 + .8vh);top:calc(var(--th) - 7.4vh);width:6.2vh;height:6.2vh;opacity:0}
+.status{position:absolute;left:var(--left);bottom:6.2vh;margin:0;max-width:min(27rem,80vw);color:#1b2331;font:500 max(1.1rem,15px)/1.5 Shippori,'Hiragino Mincho ProN',serif;text-wrap:balance}
+</style>
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="Vue du jeu"></canvas>
-<div id="ui" data-screen="loading">
+<div id="ui" data-screen="loading" data-opening="ink">
+  <div class="picture" aria-hidden="true"></div>
   <div class="night"><div class="flakes" aria-hidden="true"></div></div>
-  <header class="mark">
-    <h1><span>YUKIKAGE</span><i class="seal" lang="ja" aria-label="Yukikage"><b>雪</b><b>影</b></i></h1>
-    <div class="ink" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100"><div><div></div></div></div>
-    <p class="status" role="status">La neige tombe sur la vallée…</p>
-  </header>
+  <header class="mark"><h1 aria-label="Yukikage"><i class="glyphs" lang="ja"></i><span>YUKIKAGE</span></h1>
+    <svg class="seal" viewBox="0 0 64 64" aria-hidden="true"><path fill="#bf3120" d="M5 4.5 21 3l18 1 19.500-.6 1.800 17L59.500 40l.9 19.300L42 60.700l-19-.9-18.600.8L3 43l1.300-20z"/><g fill="none" stroke="#f3eee2" stroke-linecap="round"><path stroke-width="3.300" d="M32 13.500V50.500M16 22.700 48 41.300M48 22.700 16 41.300"/><path stroke-width="2.700" d="m27 16.500 5 5 5-5M27 47.500l5-5 5 5M16.300 28.200l6.800-1.700-1.900-6.900M47.700 35.800l-6.800 1.700 1.900 6.900M47.700 28.200l-6.800-1.700 1.900-6.900M16.300 35.800l6.800 1.700-1.900 6.900"/></g></svg></header>
+  <p class="status" role="status">Un homme marche. La neige efface ses pas.</p>
+  <div class="ink" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100"></div>
 </div>
 <script>
-  // Runs before the game: the first snowflakes, and a plain message if the page cannot start at all.
-  (function () { var f = document.querySelector('.flakes'), s = ''; for (var i = 0; i < 46; i++) { var z = Math.random(), d = 9 + (1 - z) * 16; s += '<i style="left:' + (Math.random() * 104 - 2).toFixed(1) + '%;--s:' + (2 + z * z * 7).toFixed(1) + 'px;--x:' + ((Math.random() - .35) * 22).toFixed(1) + 'vw;opacity:' + (.2 + z * .6).toFixed(2) + ';animation-duration:' + d.toFixed(1) + 's;animation-delay:-' + (Math.random() * d).toFixed(1) + 's"></i>'; } f.innerHTML = s;
-    window.__fatal = function (t) { var u = document.getElementById('ui'); if (u.dataset.screen !== 'loading') return; u.classList.add('failed'); document.querySelector('.status').textContent = t; };
-    addEventListener('error', function (e) { if (e.message) window.__fatal(/webgl/i.test(e.message) ? 'Ce navigateur ne peut pas afficher la 3D. Activez l’accélération matérielle, puis rechargez la page.' : 'Le jeu n’a pas pu démarrer. Rechargez la page pour réessayer.'); }); })();
+// Runs before the game. Starts the opening picture (public/ui/opening.js, in a worker), changes the line of text, and says it plainly if the page cannot start.
+// window.__opening: progress(k 0..1) from the loader, ready(onOpen, onStamp) when the game can be played, close() at once.
+(function () {
+  var ui = document.getElementById('ui'), box = ui.querySelector('.picture'), line = ui.querySelector('.status'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, test = /[?&]test\b/.test(location.search), send = null, worker = null, cv = null, k = 0, isReady = false, over = false, onOpen, onStamp, guard;
+  var s = ''; for (var i = 0; i < 46; i++) { var z = Math.random(), d = 9 + (1 - z) * 16; s += '<i style="left:' + (Math.random() * 104 - 2).toFixed(1) + '%;--s:' + (2 + z * z * 7).toFixed(1) + 'px;--x:' + ((Math.random() - .35) * 22).toFixed(1) + 'vw;opacity:' + (.2 + z * .6).toFixed(2) + ';animation-duration:' + d.toFixed(1) + 's;animation-delay:-' + (Math.random() * d).toFixed(1) + 's"></i>'; } ui.querySelector('.flakes').innerHTML = s;
+
+  function size() { var r = ui.querySelector('.glyphs').getBoundingClientRect(), h = innerHeight || 1; var q = ui.querySelector('.seal').getBoundingClientRect(); return [innerWidth || 1, h, devicePixelRatio || 1, [r.left, r.top, r.width, r.height, q.left, q.top, q.width, q.height].map(function (v) { return v / h; })]; }
+  function opened() { if (ui.dataset.opening !== 'ink') return; ui.dataset.opening = 'pass'; if (send) requestAnimationFrame(function () { send && send({ go: 1 }); }); if (onOpen) onOpen(); }
+  function end() { if (over) return; over = true; clearTimeout(guard); clearInterval(talk); removeEventListener('resize', fit); opened(); ui.dataset.opening = 'done'; if (worker) worker.terminate(); box.remove(); line.remove(); }
+  function heard(m) { if (m.first) box.classList.add('live'); if (m.plain) ui.classList.add('plain'); if (m.stamp && onStamp) onStamp(); if (m.open) opened(); if (m.done) end(); if (m.stats) window.__opening.last = m.stats; if (m.error) { console.warn('[opening]', m.error); send = null; box.classList.remove('live'); if (cv) cv.remove(); ui.classList.add('plain'); if (isReady) end(); } }
+  function fit() { if (send) send({ size: size() }); }
+  function begin() {
+    var m = { base: new URL('ui/', document.baseURI).href, size: size(), calm: calm, seal: [].map.call(ui.querySelectorAll('.seal path'), function (e) { return [e.getAttribute('d'), +e.getAttribute('stroke-width')]; }), trace: /[?&]trace\b/.test(location.search) }; cv = document.createElement('canvas'); box.append(cv);
+    if (window.Worker && cv.transferControlToOffscreen) try { worker = new Worker(m.base + 'opening.js'); m.canvas = cv.transferControlToOffscreen(); worker.onmessage = function (e) { heard(e.data); }; worker.onerror = function (e) { e.preventDefault(); heard({ error: e.message }); }; send = function (x) { worker.postMessage(x); }; worker.postMessage(m, [m.canvas]); return; } catch (e) { heard({ error: String(e) }); return; }
+    var t = document.createElement('script'), late = []; send = function (x) { late.push(x); }; t.src = m.base + 'opening.js'; t.onload = function () { try { send = window.__openingStart(cv, m, heard); late.forEach(function (x) { send(x); }); } catch (e) { heard({ error: String(e) }); } }; document.head.append(t);
+  }
+  addEventListener('resize', fit); if (test) ui.classList.add('plain'); else begin();
+
+  // one line, seldom changed; the keys named here are the same on every keyboard
+  var LINES = ['Un homme marche. La neige efface ses pas.', 'La lame qui reste au fourreau a déjà gagné.', 'Derrière chaque porte du village, quelqu’un veille près du feu. Touche\u00a0E pour entrer.', 'Un mur n’arrête personne\u00a0: sautez contre lui avec Espace, et grimpez jusqu’aux toits.', 'Clic droit au dernier instant\u00a0: le sabre ennemi glisse, sa garde s’ouvre.', 'Rangez votre sabre avec R avant de saluer les villageois.', 'Perdu dans la brume\u00a0? M déplie la carte de la vallée.', 'La cloche du soir, puis plus rien. Il neige.'], n = 0, seen = 0;
+  try { seen = +localStorage.getItem('yukikage.opening') || 0; localStorage.setItem('yukikage.opening', seen + 1); } catch (e) { /* private mode */ }
+  n = seen % LINES.length; line.textContent = LINES[n];
+  var talk = setInterval(function () { if (isReady || ui.classList.contains('failed')) return; line.style.opacity = 0; setTimeout(function () { if (isReady || ui.classList.contains('failed')) return; n = (n + 1) % LINES.length; line.textContent = LINES[n]; line.style.opacity = ''; }, 700); }, 7500);
+
+  window.__opening = {
+    progress: function (v) { k = Math.max(k, v); if (send) send({ k: k }); },
+    ready: function (open, stamp) { if (ui.classList.contains('failed')) return; isReady = true; onOpen = open; onStamp = stamp; if (test || !send) return end(); send({ ready: 1 }); guard = setTimeout(end, 6000); },
+    close: function () { if (over) return; opened(); if (send) { send({ close: 1 }); clearTimeout(guard); guard = setTimeout(end, 700); } else end(); },
+    send: function (m) { if (send) send(m); }
+  };
+  window.__fatal = function (t) { if (ui.dataset.screen !== 'loading') return; ui.classList.add('failed'); line.style.opacity = ''; line.textContent = t; if (send) send({ fail: 1 }); };
+  addEventListener('error', function (e) { if (e.message) window.__fatal(/webgl/i.test(e.message) ? 'Ce navigateur ne peut pas afficher la 3D. Activez l’accélération matérielle, puis rechargez la page.' : 'Le jeu n’a pas pu démarrer. Rechargez la page pour réessayer.'); });
+})();
 </script>
+<link rel="stylesheet" href="/src/ui/ui.css">
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

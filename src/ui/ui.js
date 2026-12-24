@@ -9,24 +9,25 @@ import { Save } from './save.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), calm = matchMedia('(prefers-reduced-motion: reduce)');
 class UI {
   constructor(G) {
-    this.G = G; this.root = document.getElementById('ui'); this.save = new Save(G); this.hud = new Hud(this); this.shade(); this.menu = new Menu(this); this.t = 0; this.crane = null; this.region = null; this.regT = 0; const E = G.events, bar = this.root.querySelector('.ink');
-    E.on('progress', ({ k }) => { bar.style.setProperty('--k', k); bar.setAttribute('aria-valuenow', Math.round(k * 100)); }); E.on('fatal', () => window.__fatal?.('Le jeu n’a pas pu démarrer. Rechargez la page pour réessayer.'));
+    this.G = G; this.root = document.getElementById('ui'); this.save = new Save(G); this.hud = new Hud(this); this.shade(); this.menu = new Menu(this); this.t = 0; this.crane = null; this.region = null; this.regT = 0; const E = G.events, bar = this.root.querySelector('.ink'), O = window.__opening;
+    E.on('progress', ({ k }) => { O?.progress(k); bar.setAttribute('aria-valuenow', Math.round(k * 100)); }); E.on('fatal', () => window.__fatal?.('Le jeu n’a pas pu démarrer. Rechargez la page pour réessayer.'));
     E.on('ready', () => this.ready()); E.on('state', s => this.state(s)); E.on('settings', () => this.apply()); addEventListener('pagehide', () => { if (this.live()) this.save.write(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && this.live()) { this.save.write(); if (G.state === 'play' && !G.test) G.pause(); } });
   }
-  shade() { const s = document.createElement('div'); s.className = 'shade'; this.root.querySelector('.night').after(s); }
+  shade() { const s = document.createElement('div'); s.className = 'shade'; this.root.prepend(s); }   // under the opening picture and the night
   live() { return this.started && !this.G.player?.dead; }
   ready() { const { G } = this, d = this.save.data; this.apply(); if (G.settings.weather !== 'auto') G.weather?.force(G.settings.weather, true); if (d.hours != null && !G.test) G.sky?.setHours(d.hours); if (G.sky && d.day) G.sky.day = d.day; }
   apply() { const { G } = this, S = G.settings; if (G.sky) G.sky.dayLength = (S.dayMinutes ?? 24) * 60; }
   // ------------------------------------------------------------------ screens
   state({ from, to }) {
     const { G } = this; this.root.dataset.screen = to; this.root.setAttribute('data-screen', to);
+    if (from === 'loading') { this.root.querySelector('.ink')?.remove(); if (to === 'title') window.__opening?.ready(null, () => G.events.emit('ui', { name: 'open' })); } if (to === 'play') window.__opening?.close();
     if (to === 'title') { this.t = 0; this.started = false; this.menu.open(null); this.menu.trail = []; this.menu.open('title'); } else if (to === 'pause') { if (this.started) this.save.write(); this.menu.open(this.wantMap ? 'map' : 'pause'); this.wantMap = false; }
     else if (to === 'play') { G.freeCam = null; this.menu.open(null); G.input.pressed.clear(); G.input.down.clear(); this.started = true; G.canvas.focus?.({ preventScroll: true }); if (from === 'title') { this.region = null; this.regT = 2.2; } }
   }
   /** darkens the image, runs fn, lights it again */
   dip(fn, hold = 120) { if (this.dipping) return; this.dipping = true; this.root.classList.add('dip'); setTimeout(() => { try { fn(); } finally { setTimeout(() => { this.root.classList.remove('dip'); this.dipping = false; }, hold); } }, calm.matches ? 30 : 680); }
   begin(fresh) {
-    if (this.dipping) return; const { G } = this, P = G.player; this.leaving = this.t; this.dip(() => {
+    if (this.dipping) return; const { G } = this, P = G.player; window.__opening?.close(); this.leaving = this.t; this.dip(() => {
       if (fresh) { if (this.save.exists) { this.save.clear(); this.hud.done = {}; this.hud.cur = null; G.sky?.setHours(16.5); if (G.sky) G.sky.day = 1; } const s = G.world.layout.spawn; P?.stow?.(); P?.teleport(s[0], undefined, s[2], s[3]); if (P) { P.health = P.maxHealth; P.stamina = 1; } }
       else if (this.save.data.pos && !this.played) { const [x, y, z] = this.save.data.pos; P?.teleport(x, y + .06, z, this.save.data.yaw); }
       this.played = true; this.leaving = null; G.start(); if (P && !calm.matches && !P.dead) this.arrive(P); });
