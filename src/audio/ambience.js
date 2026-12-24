@@ -1,11 +1,15 @@
 // The living background: wind, snow, water, forest, village and houses, crossfaded by place, weather and hour, plus rare sounds thrown here and there.
 import { Loop } from './mixer.js';
+import { rainSound } from '../render/rain.js';
+/** puts the generated rain in the mixer under the names a file would have */
+function makeRain(M) { if (M.rainMade || !M.ctx || !M.meta?.loops) return !!M.rainMade; M.rainMade = true; const s = rainSound(); for (const k of ['rain', 'roof']) { const { data, rate, seconds } = s[k], b = M.ctx.createBuffer(2, data[0].length, rate); data.forEach((d, c) => b.copyToChannel(d, c)); M.meta.loops[k] = { pad: 0, s: seconds, g: k === 'rain' ? .34 : .42 }; M.buffers[`loop_${k}.m4a`] = Promise.resolve(b); } return true; }
 const R = (a, b) => a + Math.random() * (b - a), clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), HOUSE = /^(machiya|minka|teahouse)/;
 
 export class Ambience {
   constructor(G, M) {
     this.G = G; this.M = M; this.t = 0; this.acc = 0; this.gustT = 0; this.gust = .5; this.gustTo = .5; this.purrT = 0; this.next = {}; const L = (n, o) => new Loop(M, n, o);
-    this.L = { wind: L('wind', { wide: true }), gust: L('gust', { wide: true }), hush: L('hush', { wide: true }), forest: L('forest', { wide: true }), whistle: L('whistle', { wide: true, bus: 'inside' }), whistleOut: L('whistle', { wide: true }), lake: L('lake', { ref: 5 }), brook: L('brook', { ref: 2.2 }), murmur: L('murmur', { ref: 5 }), fireA: L('fire', { ref: 1.8 }), fireB: L('fire', { ref: 1.8 }), kettle: L('kettle', { ref: 1.4 }), purr: L('purr', { ref: .8 }) };
+    this.over = null; G.events.on('rainOn', e => { this.over = e.surface; }); G.events.on('drip', e => { if (Math.random() < .7) M.play('koi', { pos: e.pos, gain: .16, rate: 1.7, vary: .25 }); }); G.events.on('gust', e => { this.gustTo = Math.max(this.gustTo, e.k); this.gustT = 2.5; });
+    this.L = { rain: L('rain', { wide: true }), roof: L('roof', { wide: true, bus: 'inside' }), roofOut: L('roof', { wide: true }), wind: L('wind', { wide: true }), gust: L('gust', { wide: true }), hush: L('hush', { wide: true }), forest: L('forest', { wide: true }), whistle: L('whistle', { wide: true, bus: 'inside' }), whistleOut: L('whistle', { wide: true }), lake: L('lake', { ref: 5 }), brook: L('brook', { ref: 2.2 }), murmur: L('murmur', { ref: 5 }), fireA: L('fire', { ref: 1.8 }), fireB: L('fire', { ref: 1.8 }), kettle: L('kettle', { ref: 1.4 }), purr: L('purr', { ref: .8 }) };
   }
   world() { const W = this.G.world, by = re => W.objects.filter(o => re.test(o.name)); this.places = { houses: by(HOUSE), bamboo: by(/^bamboo/), trees: by(/^(cedar|pine)/), koi: by(/^bridge_koi/)[0], tea: by(/^teahouse/)[0], bell: by(/^belltower/)[0] }; }
   /** fires at random intervals while cond is true */
@@ -21,6 +25,7 @@ export class Ambience {
     const G = this.G, W = G.world, M = this.M, L = this.L, { sky, weather } = G; if (!W) return; if (!this.places) this.world(); const P = this.places, wind = weather?.wind ?? .3, snow = weather?.snow ?? 0, night = sky?.night ?? 0, h = sky?.hours ?? 12, ground = W.height(ear.x, ear.z), up = clamp((ear.y - 1.6 - Math.max(ground, W.water)) / 9), high = clamp((ear.y - 10) / 28), forest = W.sample(ear.x, ear.z, 3), g = this.gust, day = 1 - night;
     // ---- beds
     const open = 1 - .35 * forest, w = (.25 + .9 * wind) * (.62 + .6 * g) * open * (1 + .5 * high + .5 * up); L.wind.set(clamp(w, 0, 1.7)); L.gust.set(clamp((wind - .24) * 1.25 + .3 * up * g + .25 * high) * (.35 + .9 * g) * 1.1); L.hush.set(snow * (.95 - .3 * wind)); L.forest.set(ss(.15, .8, forest) * (.30 + .9 * wind) * (.6 + .6 * g));
+    { const rn = weather?.v?.rain ?? 0; if (rn > .02) makeRain(M); if (M.rainMade) { const hard = this.over && !/open|water/.test(this.over) ? { tile: 1, wood: .8, thatch: .45, cloth: .7 }[this.over] ?? .7 : 0; L.rain.set(rn * (room ? .5 : hard ? .75 : 1)); L.roof.set(room ? rn * hard : 0); L.roofOut.set(room ? 0 : rn * hard * .8); } }
     L.whistle.set(room ? clamp(.10 + wind * 1.1) * (.3 + .9 * g) : 0); L.whistleOut.set(room ? 0 : ss(.55, 1, wind) * .5 * g);
     if (this.t - (this.shoreT ?? -9) > .6) { this.shoreT = this.t; this.water = this.shore(ear); } const s = this.water; L.lake.set(s ? (1 - ss(20, 44, s.d)) * (.55 + .6 * wind) : 0, s); L.brook.set(P.koi && dist(P.koi.pos, ear) < 30 ? .8 : 0, P.koi && { x: P.koi.pos.x, y: P.koi.pos.y, z: P.koi.pos.z });
     // ---- fires, kettle, people, cat
