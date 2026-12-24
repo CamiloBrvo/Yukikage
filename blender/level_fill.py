@@ -101,7 +101,7 @@ def apply(g):
                 p, u, nn = at(q, s); c = p + nn * (3.15 + 3.0 * k); a = math.atan2(nn[0], nn[1])
                 if onp(*c) < 1.9 or not flat(*c, lv, 1.45) or any(math.hypot(c[0] - a1, c[1] - b1) < 2.75 for a1, b1 in patches) or G.gap(*c, 1.25, IG) < 0: continue
                 if noise(np.array(c[0] / 9), np.array(c[1] / 9), 501) > .42: continue
-                patches.append(tuple(c)); put('stubble_a' if rnd.random() < .62 else 'stubble_b', *c, a + (PI if rnd.random() < .5 else 0), 1.0, tilt=1.0); G.book(*c, 1.4, 1.2, a, 'plant')
+                patches.append(tuple(c)); rnd.random(); put('stubble_a', *c, a + (PI if rnd.random() < .5 else 0), 1.0, tilt=1.0); G.book(*c, 1.4, 1.2, a, 'plant')
     for lo, x, z in ends:                                                                        # where a wall stops at the lane: a few stones, dry grass
         for k in range(3):
             b, r = R(0, 6.28), R(.2, 1.6); u_, v_ = x + r * math.cos(b), z + r * math.sin(b)
@@ -111,7 +111,8 @@ def apply(g):
         if c >= 60: break
         x, z = R(208, 268), R(56, 140)
         if not 1.0 < onp(x, z) < 4.2 or G.gap(x, z, .4) < 0: continue
-        n = rnd.choice(['grass_susuki_a', 'grass_b', 'grass_b', 'rock_c', 'shrub_bare_a']); put(n, x, z, R(0, 6.28), R(.45, .8) if n == 'rock_c' else R(.7, 1.05), .7, .24 if n == 'rock_c' else 0, book=(.45, .45)); c += 1
+        n = rnd.choice(['grass_susuki_a', 'grass_b', 'grass_b', 'rock_c', 'shrub_bare_a']); v_ = (R(0, 6.28), R(.45, .8) if n == 'rock_c' else R(.7, 1.05)); G.book(x, z, .45, .45, v_[0], 'fill'); c += 1
+        if c % 3: put(n, x, z, *v_, .7, .24 if n == 'rock_c' else 0)
     print(f'  terraces: {len(LINES)} risers, {log.get("terrace_wall_a")} walls instead of {len(old)}, {log.get("dyke_a")} dykes, {len(patches)} rows of stubble, {len(stairs)} stairs')
     for o in list(OBJ['dyke_a']):                                                                # a dyke without a neighbour on one side runs out into the snow
         if any(not any(q_ is not o and math.hypot(q_[0] - o[0] - sg * 2.9 * math.cos(o[3]), q_[2] - o[2] + sg * 2.9 * math.sin(o[3])) < 1.1 for q_ in OBJ['dyke_a'] + OBJ.get('dyke_b', [])) for sg in (1, -1)): OBJ.setdefault('dyke_b', []).append(o); OBJ['dyke_a'].remove(o)

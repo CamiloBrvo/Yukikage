@@ -133,12 +133,12 @@ def box(name, w, h, d):
 
 
 C.reset(); top = []
-for nme, f in (('stubble_a', lambda l: stubble(1, l, .05)), ('stubble_b', lambda l: stubble(8, l, .30)), ('dyke_a', dyke), ('dyke_b', lambda l: dyke(l, 11, True)), ('tracks_hare_a', lambda l: tracks('hare', l)), ('tracks_fox_a', lambda l: tracks('fox', l)), ('tracks_deer_a', lambda l: tracks('deer', l)), ('bough_a', bough)):
+for nme, f in (('stubble_a', lambda l: stubble(1, l, .05)), ('dyke_a', dyke), ('dyke_b', lambda l: dyke(l, 11, True)), ('tracks_hare_a', lambda l: tracks('hare', l)), ('tracks_fox_a', lambda l: tracks('fox', l)), ('tracks_deer_a', lambda l: tracks('deer', l)), ('bough_a', bough)):
     for l in range(3 if nme[:4] == 'stub' else 2): o = f(l).obj(nme + ('' if l == 0 else f'_lod{l}')); top.append(o); C.bake_ao([o], .5, 16, .6, .5) if nme in ('dyke_a', 'dyke_b', 'bough_a') and l == 0 else None
 top += [box('dyke_a_col', 3.1, .22, .9), box('dyke_b_col', 2.2, .2, .8)]; C.export('ground', top)
 if 'show' in sys.argv:
     C.RENDERS = OUT; C.textured_preview(); lod0 = [o for o in top if '_lod' not in o.name and '_col' not in o.name]
     for o in top: o.hide_render = '_lod' in o.name or '_col' in o.name
     me = bpy.data.meshes.new('fl'); me.from_pydata([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [], [(0, 1, 2, 3)]); fl = bpy.data.objects.new('fl', me); me.materials.append(C.mat('snow_cap')); C.set_color(fl); C.box_uv(fl); bpy.context.scene.collection.objects.link(fl)
-    for o, (x, y) in zip(lod0, ((-1.6, 1.6), (1.6, 1.6), (0, -.6), (0, -3.6), (-2.2, -2.2), (-1.2, -2.2), (-.2, -2.2), (1.9, -2.2))): o.location = (x, y, 0)
+    for o, (x, y) in zip(lod0, ((-1.6, 1.6), (0, -.6), (0, -3.6), (-2.2, -2.2), (-1.2, -2.2), (-.2, -2.2), (1.9, -2.2))): o.location = (x, y, 0)
     C.preview('ground', (0, 0, 0), 9, 20, 28, (1280, 800), 50)
