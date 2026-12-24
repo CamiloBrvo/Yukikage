@@ -5,7 +5,8 @@ const L = [
   ['nami', 10, 'machiya_b', 5, 'Nami', .7, 1.5, 1.35, .95], ['naoki', 10, 'storehouse_a', 3, 'Naoki', 1.3, 2.4, 1.9, 1.1], ['hisa', 10, 'teahouse_a', 1, 'Hisa', .6, 1.5, .95, .55],
   ['bunta', 10, 'machiya_b', 2, 'Bunta', .6, 1.4, 1, .7], ['kinu', 10, 'machiya_b', 2, 'Kinu', -.6, 1.4, 1, .7], ['rokuro', 10, 'machiya_b', 1, 'Rokuro', .8, 1.6, 1.15, .55],
   ['loft11', 11, 'storehouse_a', 2, 'lie', 1.2, 1.9, 1.3, .15], ['minka3_21', 21, 'minka_a', 3, 'lie', 1.2, 2.2, 1.5, .15], ['minka1_21', 21, 'minka_a', 1, 'lie', 1.2, 2.2, 1.5, .15],
-  ['trav11', 11, 'minka_a', 2, 'hat', .5, 1.7, 1.1, .7], ['gohei', 19.5, 'machiya_b', 5, 'Gohei', .6, 1.6, 1.1, .6], ['bois', 10, null, 0, 'bois_b', 1.1, 2.6, 1.4, .7]];
+  ['trav11', 11, 'minka_a', 2, 'hat', .5, 1.7, 1.1, .7], ['gohei', 19.5, 'machiya_b', 5, 'Gohei', .6, 1.6, 1.1, .6], ['bois', 10, null, 0, 'bois_b', 1.1, 2.6, 1.4, .7],
+  ['hachiro', 10, 'machiya_c', 2, 'Hachiro', .6, 1.5, 1.2, .7], ['tetsuya', 10, 'machiya_c', 1, 'Tetsuya', .8, 2, 1.5, .9], ['sakaki', 21, 'minka_a', 1, 'Sakaki', .6, 1.3, .9, .7], ['kasuke5', 5, null, 0, 'kasuke', 1.2, 1.8, 1.6, .2], ['ichi5', 5, null, 0, 'ichi', 1.2, 1.8, 1.6, .2]];
 export default async ({ p, shot, args }) => {
   const [pre = 'x', only] = args, want = only?.split(','); for (const s of L) { if (want && !want.includes(s[0])) continue; const info = await p.evaluate(async ([name, h, house, n, who, a, d, hh, t]) => {
     const { G, W } = T; T.hour(h, 'clear'); let o = null, m = null; if (house) { o = T.house(house, n); if (!o) return 'no house'; const q = T.at(0, -4.5, 0); G.player.teleport(q.x, undefined, q.z); }
