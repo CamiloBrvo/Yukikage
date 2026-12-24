@@ -56,6 +56,7 @@ def apply(g):
     wall = y + .05 + .10 * np.maximum(u, 0) + 1.55 * np.maximum(u - 1.7 - .9 * w1, 0) + .5 * w2 * sm(2, 5, u); H = np.where(up_ & (u > -.2) & (D < 58), lerp(H, np.maximum(H, np.minimum(wall, y + 34)), ends), H)
     drop = y - .02 - .12 * np.maximum(u, 0) - (1.25 + .35 * w1) * np.maximum(u - 1.3 - .8 * w1 - .3 * w2, 0); H = np.where(~up_ & (u > -.2) & (D < 58), lerp(H, np.maximum(H, drop), ends), H)
     m = (np.abs(u - 6) < 9) & (u > .6) & (D < 58); H = np.where(m, lerp(H, blur(H, 1), .7), H)
+    H = np.where((X > 278) & (X < 332) & (Z > -40) & (Z < -10) & (H0 < 5), H0, H)                             # the cave of the dragon under the corniche stays hollow
     H = -8 + np.round((np.clip(H, -7.9, 246) + 8) * 256) / 256; g['H'] = H; gy, gx = np.gradient(H); SL = np.degrees(np.arctan(np.hypot(gx, gy))); g['gxx'], g['gyy'], g['SLOPE'] = gx, gy, SL
     # ---------------------------------------------------------------- what stood on the ground goes with it
     G = type('G', (), g); h, slope = g['h'], g['slope']; h0 = lambda x, z: float(G.bil(H0, x, z)); fixed = re_fixed(OBJ); log = dict(moved=0, gone=0); TREES = G.TREES
