@@ -129,7 +129,7 @@ def sugi_branch(t, q, az, el, L, r0, tn, sag=-.95, lift=.45, parent=.12, snowk=1
         s = -s; l = L * .28 + .50; t.card(f'cedar{r.integers(2)}', o - UP * .03, unit(pol(a + s * r.uniform(.2, .6), -r.uniform(.25, .75))), l * 1.05, r.uniform(-.5, .5), .16, mid, tn * r.uniform(.66, .84))
     o = top(.12)[0]; t.card(f'cedar{r.integers(2)}', o - UP * .02, unit(B[-1] - B[1]), L * .92, r.uniform(-.25, .25), .06, mid, tn * .86)
     for f, k in ((.34, .20), (.62, .19), (.88, .12)): c, d = top(f); t.snow.lump(c + UP * .045, L * k * 1.22 + .05, (.075 + .046 * L) * r.uniform(.8, 1.25), (.05 + .022 * L) * r.uniform(.8, 1.3) * snowk, math.atan2(d[1], d[0]), math.asin(d[2]))
-SUGI = dict(low=(4.4, .030, .024, 32, 6), budget=(13500, 2400), snow=(.32, .26), segs=(2, 1), colr=.051, sides=((14, 4, 3, 3), (7, 3, 0, 0)), steps=((.6, .9, 1.2, .5), (2.4, 1.8, 9, 9)), k=.045, amp=.012, ao=1.4, root=.55, grow=.36)
+SUGI = dict(low=(4.4, .030, .024, 42, 6), budget=(13500, 2400), snow=(.32, .26), segs=(2, 1), colr=.051, sides=((14, 4, 3, 3), (7, 3, 0, 0)), steps=((.6, .9, 1.2, .5), (2.4, 1.8, 9, 9)), k=.045, amp=.012, ao=1.4, root=.55, grow=.36)
 def cedar(name, seed, H, Rm, n, z0, r0, voxel, shape=.72, el=(-.10, .50), sag=-.95, lift=.45, lean=.05, fork=None, tint=RED, lobes=6, flare=.45, **kw):
     t = Tree(seed, 'leaf_conifer', H, Rm, 'bark_sugi'); r = t.rng; P = A([[0, 0, -.2], [0, 0, .6], [lean, .02, H * .25], [-lean, .04, H * .5], [lean * .6, -.02, H * .75], [0, 0, H - .9]]); P2, _ = K.smooth(P, np.ones(len(P)), 1.); t.trunk = P2; t.branch(P2, r0, .05, 0, snow=0, lobes=lobes, flare=flare, knob=.04, pw=.85, tint=tint); az = r.uniform(0, 6.28); axes = [(P2, z0, H, n, 1.)]
     if fork:          # second leader
@@ -184,11 +184,11 @@ def maple_a(name):
         for c, a0, R in tips:
             mid = c - UP * .5; n = 6
             for i in range(n):
-                a = a0 + (i + r.uniform(-.3, .3)) / n * 2 * PI; tn = A([1, 1, 1.]) * r.uniform(.82, 1.); t.card(('maple0', 'maple1', 'maple_flat', 'maple_flat', 'maple_flat')[r.integers(5)], c + pol(a) * R * .10, pol(a, r.uniform(-.12, .1)), R * 1.12, r.choice((-1, 1)) * r.uniform(.45, 1.05), .12, mid, tn)
-                if i % 2 == 0: t.fold('maple_flat', c + pol(a + .5) * R * .06 - UP * .05, pol(a + .5, -.05), R * 1.15, r.uniform(-.3, .3), .12, mid, tn * .88, drop=.35)
+                a = a0 + (i + r.uniform(-.3, .3)) / n * 2 * PI; tn = A([1, 1, 1.]) * r.uniform(.90, 1.); t.card(('maple0', 'maple1', 'maple_flat', 'maple_flat', 'maple_flat')[r.integers(5)], c + pol(a) * R * .10, pol(a, r.uniform(-.12, .1)), R * 1.12, r.choice((-1, 1)) * r.uniform(.45, 1.05), .12, mid, tn)
+                if i % 2 == 0: t.fold('maple_flat', c + pol(a + .5) * R * .06 - UP * .05, pol(a + .5, -.05), R * 1.15, r.uniform(-.3, .3), .12, mid, tn * .96, drop=.35)
             t.snow.lump(c + UP * .08 + pol(a0 + 2) * R * .12, R * .38, R * .28, .11, a0)
             for i in range(3): a = r.uniform(0, 6.28); t.snow.lump(c + pol(a) * R * r.uniform(.4, .75) + UP * .03, R * .20, R * .12, .07, a, -.12)
-    return finish(name, t, budget=(12000, 2200), snow=(.24, .22), sides=((12, 7, 4, 0), (6, 4, 0, 0)), voxel=.06, k=.04, amp=.03, root=.7)
+    return finish(name, t, budget=(12000, 2200), snow=(.24, .22), sides=((12, 7, 4, 0), (6, 4, 0, 0)), voxel=.06, k=.04, amp=.03, root=.82)
 
 def persimmon_a(name):
     t = Tree(97, 'leaf_winter', 6.5, 3.2); r = t.rng; P = A([[0, 0, -.2], [0, 0, .35], [.16, 0, 1.0], [.10, .10, 1.7], [-.14, .06, 2.5], [-.06, -.08, 3.4], [.12, 0, 4.3]]); t.trunk = P; tint = (.86, .76, .72); t.branch(P, .23, .07, 0, snow=.4, lobes=4, flare=.45, knob=.07, tint=tint); hang = []

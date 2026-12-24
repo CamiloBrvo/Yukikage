@@ -180,11 +180,11 @@ def moss(lod, seed=161):
         for (cx, cy), a, b, z, w in MOUNDS: u, v = x - cx, y - cy; p, q = (u * math.cos(w) + v * math.sin(w)) / a, (v * math.cos(w) - u * math.sin(w)) / b; t = np.arctan2(q, p); r = np.sqrt(p * p + q * q) / (1 + .10 * np.sin(3 * t + w * 5) + .07 * np.sin(5 * t + w * 9)); e = e + (z * np.clip(1 - r * r, 0, 1) ** 1.5) ** 3
         return e ** (1 / 3)
     base = height(X, Y); h = .03; lee = ((height(X + h, Y) - height(X - h, Y)) * .35 - (height(X, Y + h) - height(X, Y - h)) * .95) / (2 * h)          # slope away from the front (-y, a little -x)
-    lump = .5 + .5 * nz(X, Y, 8., 3); show = T.sstep(-.04, .14, -lee * .55 + .34 * nz(X, Y, 2.1, 8) + .22 * nz(X, Y, 5.5, 9) + .14 * nz(X, Y, 13., 10) - .02) * T.sstep(.028, .055, base)
+    lump = .5 + .5 * nz(X, Y, 8., 3); show = T.sstep(-.02, .22, -lee * .42 + .30 * nz(X, Y, 2.1, 8) + .42 * nz(X, Y, 5.5, 9) + .22 * nz(X, Y, 11., 10) - .10) * T.sstep(.028, .055, base)
     Zm = base + .022 * lump - .016; Zs = base + .010 + .010 * nz(X, Y, 3., 4) * (base > .02) - .046 * show; Zs = np.where(base < .004, -.035, Zs - .030 * T.sstep(.03, .0, base))
     def sheet(Z, keep, up):
         V = np.stack([X, Y, Z], -1).reshape(-1, 3); q = np.arange(n * n).reshape(n, n); a, b, c, d = (q[:-1, :-1].ravel(), q[:-1, 1:].ravel(), q[1:, 1:].ravel(), q[1:, :-1].ravel()); F = np.vstack([np.stack([a, b, c], 1), np.stack([a, c, d], 1)]); N = unit(K.vnormals(V, F) + UP * up); F = F[keep.ravel()[F].any(1)]; vid, inv = np.unique(F, return_inverse=True); return V[vid], inv.reshape(-1, 3), N[vid], vid
-    V, F, N, vid = sheet(Zm, show > .12, 0.); tone = lerp(A([.92, .98, .84]), A([1.55, 1.50, 1.15]), np.clip(lump.ravel()[vid], 0, 1)[:, None]); tri = lambda x: .03 + .94 * np.abs((x / .62) % 2 - 1); g.add(V, F, GX_uv('moss', tri(V[:, 0] + 3), tri(V[:, 1] + 3)), N, tone, 0.)
+    V, F, N, vid = sheet(Zm, show > .12, 0.); tone = lerp(A([.84, .80, .74]), A([1.36, 1.22, 1.02]), np.clip(lump.ravel()[vid], 0, 1)[:, None]); tri = lambda x: .03 + .94 * np.abs((x / .62) % 2 - 1); rim = 1 - T.sstep(.45, .97, show.ravel()[vid]); y = lerp(.30, .97, rim)[:, None]; N = unit(N * XY + 1e-6 * A([.3, -1, 0])) * np.sqrt(1 - y * y) + UP * y; K.Buf.add(g, V, F, GX_uv('moss', tri(V[:, 0] + 3), tri(V[:, 1] + 3)), N, tone, 0.)          # the rim looks at the sky: the engine frosts it, so that the green dissolves into the snow
     V, F, N, vid = sheet(Zs, (base > .003) & (show < .97), .9); sn.add(V, F, V[:, :2] / 4, N, lerp(A([.86, .91, .98]), SN, T.sstep(.7, .95, N[:, 2])[:, None]), 0.)
     if lod == 0:
         bare = np.argwhere(show > .8)

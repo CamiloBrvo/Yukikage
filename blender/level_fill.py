@@ -81,10 +81,12 @@ def apply(g):
             f1, f2 = p - nn * 1.6, p - nn * 4.0
             if onp(*p) < 2.6 or onp(*f2) < 1.6 or far_ < 9 or abs(h(*f2) - lo) > .35 or G.gap(*f1, 1.2, IG + ('terrace2', 'fill')) < 0 or G.gap(*f2, 1.2, IG + ('terrace2', 'fill')) < 0: continue
             v = onp(*p) + .02 * s
-            if best is None or v < best[0]: best = (v, p, nn, f1, f2)
+            if best is None or v < best[0]: best = (v, p, nn, f1, f2, u)
         if best and len(stairs) < 7:
-            _, p, nn, f1, f2 = best; a = math.atan2(-nn[0], -nn[1]); stairs.append(tuple(p)); put('steps_c', *f1, a, 1.0, y=lo + .98, book=(1.3, 1.3)); put('steps_c', *f2, a, 1.0, y=lo, book=(1.3, 1.3))
+            _, p, nn, f1, f2, u_ = best; a = math.atan2(-nn[0], -nn[1]); stairs.append(tuple(p)); put('steps_c', *f1, a, 1.0, y=lo + .98, book=(1.3, 1.3)); put('steps_c', *f2, a, 1.0, y=lo, book=(1.3, 1.3))
+            dx, dz = X[w] - p[0], Z[w] - p[1]; out_ = -(dx * nn[0] + dz * nn[1]); lat = np.abs(dx * u_[0] + dz * u_[1]); H[w] = np.where((out_ > -.6) & (out_ < 6.5) & (lat < 4.5), np.maximum(H[w], lo + 2 - np.clip((out_ - .35) / 2.45, 0, 2) - .10 - .95 * np.maximum(lat - 1.7, 0)), H[w])      # the logs lie on a bank of earth
             OBJ['dyke_a'] = [o for o in OBJ['dyke_a'] if math.hypot(o[0] - p[0], o[2] - p[1]) > 2.0]
+    commit()
     for lo, q in LINES:                                                                          # dykes across, then rows of stubble along the edge
         Lq = np.hypot(*np.diff(q, axis=0).T).sum(); lv = lo + 2.0
         for s in np.arange(R(5, 9), Lq - 4, 13.0):
@@ -103,14 +105,17 @@ def apply(g):
     for lo, x, z in ends:                                                                        # where a wall stops at the lane: a few stones, dry grass
         for k in range(3):
             b, r = R(0, 6.28), R(.2, 1.6); u_, v_ = x + r * math.cos(b), z + r * math.sin(b)
-            if onp(u_, v_) > 1.1 and G.gap(u_, v_, .45, IG + ('terrace2', 'plant')) > 0: put('rock_c', u_, v_, R(0, 6), R(.4, .75), .5, .10, book=(.5, .5))
+            if onp(u_, v_) > 1.1 and G.gap(u_, v_, .45, IG + ('terrace2', 'plant')) > 0: put('rock_c', u_, v_, R(0, 6), R(.4, .75), .5, .30, book=(.5, .5))
     c = 0
     for _ in range(3000):                                                                        # the banks of the lane
         if c >= 60: break
         x, z = R(208, 268), R(56, 140)
         if not 1.0 < onp(x, z) < 4.2 or G.gap(x, z, .4) < 0: continue
-        n = rnd.choice(['grass_susuki_a', 'grass_b', 'grass_b', 'rock_c', 'shrub_bare_a']); put(n, x, z, R(0, 6.28), R(.45, .8) if n == 'rock_c' else R(.7, 1.05), .7, .1 if n == 'rock_c' else 0, book=(.45, .45)); c += 1
+        n = rnd.choice(['grass_susuki_a', 'grass_b', 'grass_b', 'rock_c', 'shrub_bare_a']); put(n, x, z, R(0, 6.28), R(.45, .8) if n == 'rock_c' else R(.7, 1.05), .7, .24 if n == 'rock_c' else 0, book=(.45, .45)); c += 1
     print(f'  terraces: {len(LINES)} risers, {log.get("terrace_wall_a")} walls instead of {len(old)}, {log.get("dyke_a")} dykes, {len(patches)} rows of stubble, {len(stairs)} stairs')
+    for o in list(OBJ['dyke_a']):                                                                # a dyke without a neighbour on one side runs out into the snow
+        if any(not any(q_ is not o and math.hypot(q_[0] - o[0] - sg * 2.9 * math.cos(o[3]), q_[2] - o[2] + sg * 2.9 * math.sin(o[3])) < 1.1 for q_ in OBJ['dyke_a'] + OBJ.get('dyke_b', [])) for sg in (1, -1)): OBJ.setdefault('dyke_b', []).append(o); OBJ['dyke_a'].remove(o)
+    log['dyke_b'] = len(OBJ.get('dyke_b', [])); log['dyke_a'] = len(OBJ['dyke_a'])
     # --------------------------------------------------------------- the path to the well
     wp = [(-65.8, 31.9), (-70, 31.0), (-75.4, 31.6), (-80.4, 32.9), (-84.8, 36.6), (-87.0, 40.4), (-89.6, 43.2)]; G.foot(*wp, w=.62, k=.82); G.foot((-84.8, 36.6), (-89.0, 37.2), (-93.4, 40.0), w=.4, k=.74); q = G.resample(np.array(wp, float), 1, 1); d, _ = side(q, X[540:560, 440:452], Z[540:560, 440:452]) if False else (None, None)
     v = (slice(int(S / 2 + 26), int(S / 2 + 50)), slice(int(S / 2 - 98), int(S / 2 - 60))); d, _ = side(q, X[v], Z[v]); d = np.abs(d); H[v] += -.13 * sm(1.2, .5, d) + .15 * sm(.8, 1.3, d) * sm(2.6, 1.5, d) * np.clip(.7 + noise(X[v] / 3, Z[v] / 3, 502), 0, 1.3)
@@ -144,20 +149,20 @@ def apply(g):
     def one(n, x, z, s, tilt=.8, sink=0.0, r=.5, a=None):
         if ok(x, z, r): put(n, x, z, R(0, 6.28) if a is None else a, s, tilt, sink, book=(r, r)); return True
     # by the well: composed by hand
-    one('log_snow_a', -82.0, 27.6, .92, .9, .26, 1.6, .55); one('rock_a', -73.2, 26.9, .62, .4, .42, 1.0, 1.0); one('rock_c', -75.0, 28.0, .85, .5, .2, .7); one('rock_c', -84.9, 31.6, 1.0, .5, .22, .8); one('rock_c', -86.2, 32.9, .55, .5, .1, .5); one('bough_a', -78.4, 29.4, 1.0, 1, .02, .8, 2.2); one('bough_a', -76.2, 35.2, .9, 1, .02, .8, .5); one('stump_moss_a', -89.8, 34.4, .75, .4, .1, .9)
+    one('log_snow_a', -82.0, 27.6, .92, .9, .26, 1.6, .55); one('rock_a', -73.2, 26.9, .62, .4, .42, 1.0, 1.0); one('rock_c', -72.0, 25.4, .85, .5, .2, .7); one('rock_c', -84.9, 31.6, 1.0, .5, .22, .8); one('rock_c', -86.2, 32.9, .55, .5, .1, .5); one('bough_a', -78.4, 29.4, 1.0, 1, .11, .8, 2.2); one('bough_a', -76.2, 35.2, .9, 1, .11, .8, .5); one('stump_moss_a', -89.8, 34.4, .75, .4, .1, .9)
     for x, z, n in ((-79.4, 30.9, 'grass_b'), (-78.7, 31.0, 'grass_susuki_a'), (-83.2, 32.0, 'grass_b'), (-74.4, 29.7, 'grass_b'), (-72.0, 28.6, 'grass_susuki_a'), (-80.0, 35.6, 'grass_b'), (-83.6, 38.4, 'grass_susuki_a'), (-85.6, 33.9, 'grass_b'), (-81.2, 29.9, 'fern_bracken_a'), (-86.9, 30.2, 'fern_a'), (-73.4, 33.6, 'grass_b'), (-71.0, 33.4, 'fern_a')): one(n, x, z, R(.75, 1.05), .7, 0, .35)
     n_ = 0
     for x, z in SPOT[len(MUST):]:
         dark = ffl(x, z) > .10; b = R(0, 6.28); k = rnd.random(); n_ += 1; near = lambda r0, r1: (lambda t, r: (x + r * math.cos(t), z + r * math.sin(t)))(R(0, 6.28), R(r0, r1))
         if dark or h(x, z) > 60 and k < .3:
             if k < .30: one('log_snow_a', x, z, R(.55, .85), .9, .25, 1.4)
-            elif k < .72: one('bough_a', x, z, R(.8, 1.25), 1, .02, .8); one('bough_a', *near(1.8, 3), R(.6, .9), 1, .02, .6)
+            elif k < .72: one('bough_a', x, z, R(.8, 1.25), 1, .11, .8); one('bough_a', *near(1.8, 3), R(.6, .9), 1, .10, .6)
             else: one('stump_moss_a', x, z, R(.55, .85), .5, .12, .9)
             for _ in range(rnd.randint(2, 4)): one(rnd.choice(['fern_a', 'fern_bracken_a', 'grass_b', 'bough_a']), *near(1.2, 3.4), R(.65, 1), .8, 0, .4)
         else:
             if k < .6: one('rock_a' if k < .16 else 'rock_c', x, z, R(.5, .7) if k < .16 else R(.7, 1.15), .5, .34, .8)
             for _ in range(rnd.randint(3, 6)): one(rnd.choice(['grass_susuki_a', 'grass_susuki_a', 'grass_b', 'shrub_bare_a']) if h(x, z) < 60 else rnd.choice(['grass_b', 'bush_pine_a']), *near(.8, 3.6), R(.65, 1.05), .7, 0, .4)
-        if rnd.random() < .6: one('rock_c', *near(1.6, 3.4), R(.35, .7), .5, .12, .5)
+        if rnd.random() < .6: one('rock_c', *near(1.6, 3.4), R(.35, .7), .5, .2, .5)
     # --------------------------------------------------------------- who went by
     def trail(kind, x, z, a, n, bend=.10):
         c = 0
@@ -171,7 +176,7 @@ def apply(g):
     # --------------------------------------------------------------- everything loose follows the ground; two old traps for walkers go
     fixed = world_cuts.re_fixed(OBJ); hn = g['H']; mv = 0; new = set(log)
     for n in OBJ:
-        if n in fixed or n in new and n in ('stubble_a', 'stubble_b', 'dyke_a') or n[:6] == 'tracks': continue
+        if n in fixed or n in new and n in ('stubble_a', 'stubble_b', 'dyke_a', 'dyke_b') or n[:6] == 'tracks': continue
         for o in OBJ[n][:len(OBJ[n]) - log.get(n, 0)] if n in new else OBJ[n]:
             d = float(G.bil(hn, o[0], o[2])) - h0(o[0], o[2])
             if abs(d) > .02: o[1] = round(o[1] + d, 3); mv += 1

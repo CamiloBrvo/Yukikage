@@ -68,11 +68,11 @@ def stubble(seed, lod, miss):
 def fn(x, y, s=0):
     """a slow, smooth noise"""
     return (math.sin(x * 2.1 + s) * math.cos(y * 3.3 + s * 1.7) + .6 * math.sin(x * 4.7 + y * 2.9 + s * 2.3) + .35 * math.sin(x * 9.1 - y * 7.3 + s)) / 1.95
-def dyke(lod, seed=5):
+def dyke(lod, seed=5, ends=False):
     """earth bund between two paddies: snow on its back, brown earth and dead grass on the lee side. Chains every 3 m"""
     rng = np.random.default_rng(seed); g = Mesh(); nx, ny = ((30, 12) if lod == 0 else (8, 5)); L = 3.16
     def prof(x, t, r):                               # t -1 .. 1 across; the ends are the same, so that pieces join
-        e = min(1, (L / 2 - abs(x)) * 2.4); wob = fn(x, t * .4, 2) * e; w = .74 + .10 * wob; hh = .27 + .07 * wob + .025 * fn(x * 2.3, t * 2, 7) * e; y = t * w + .10 * fn(x * .7, 0, 4) * e; z = hh * (.5 + .5 * math.cos(PI * min(1, abs(t)))) ** (.75 if t > 0 else 1.0); return y, z * r
+        e = min(1, (L / 2 - abs(x)) * 2.4); wob = fn(x, t * .4, 2) * e; w = .74 + .10 * wob; hh = .27 + .07 * wob + .025 * fn(x * 2.3, t * 2, 7) * e; y = t * w + .10 * fn(x * .7, 0, 4) * e; z = hh * (.5 + .5 * math.cos(PI * min(1, abs(t)))) ** (.75 if t > 0 else 1.0); k = min(1, (L / 2 - abs(x)) / .85) if ends else 1; k = k * k * (3 - 2 * k); return y * (.35 + .65 * k), z * r * k - .06 * (1 - k)
     def sheet(mat, t0, t1, r, off, col, edge=None):
         P, K = [], []
         for i in range(nx + 1):
@@ -133,12 +133,12 @@ def box(name, w, h, d):
 
 
 C.reset(); top = []
-for nme, f in (('stubble_a', lambda l: stubble(1, l, .05)), ('stubble_b', lambda l: stubble(8, l, .30)), ('dyke_a', dyke), ('tracks_hare_a', lambda l: tracks('hare', l)), ('tracks_fox_a', lambda l: tracks('fox', l)), ('tracks_deer_a', lambda l: tracks('deer', l)), ('bough_a', bough)):
-    for l in range(3 if nme[:4] == 'stub' else 2): o = f(l).obj(nme + ('' if l == 0 else f'_lod{l}')); top.append(o); C.bake_ao([o], .5, 16, .6, .5) if nme in ('dyke_a', 'bough_a') and l == 0 else None
-top.append(box('dyke_a_col', 3.1, .22, .9)); C.export('ground', top)
+for nme, f in (('stubble_a', lambda l: stubble(1, l, .05)), ('stubble_b', lambda l: stubble(8, l, .30)), ('dyke_a', dyke), ('dyke_b', lambda l: dyke(l, 11, True)), ('tracks_hare_a', lambda l: tracks('hare', l)), ('tracks_fox_a', lambda l: tracks('fox', l)), ('tracks_deer_a', lambda l: tracks('deer', l)), ('bough_a', bough)):
+    for l in range(3 if nme[:4] == 'stub' else 2): o = f(l).obj(nme + ('' if l == 0 else f'_lod{l}')); top.append(o); C.bake_ao([o], .5, 16, .6, .5) if nme in ('dyke_a', 'dyke_b', 'bough_a') and l == 0 else None
+top += [box('dyke_a_col', 3.1, .22, .9), box('dyke_b_col', 2.2, .2, .8)]; C.export('ground', top)
 if 'show' in sys.argv:
     C.RENDERS = OUT; C.textured_preview(); lod0 = [o for o in top if '_lod' not in o.name and '_col' not in o.name]
     for o in top: o.hide_render = '_lod' in o.name or '_col' in o.name
     me = bpy.data.meshes.new('fl'); me.from_pydata([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [], [(0, 1, 2, 3)]); fl = bpy.data.objects.new('fl', me); me.materials.append(C.mat('snow_cap')); C.set_color(fl); C.box_uv(fl); bpy.context.scene.collection.objects.link(fl)
-    for o, (x, y) in zip(lod0, ((-1.6, 1.6), (1.6, 1.6), (0, -.6), (-2.2, -2.2), (-1.2, -2.2), (-.2, -2.2), (1.9, -2.2))): o.location = (x, y, 0)
+    for o, (x, y) in zip(lod0, ((-1.6, 1.6), (1.6, 1.6), (0, -.6), (0, -3.6), (-2.2, -2.2), (-1.2, -2.2), (-.2, -2.2), (1.9, -2.2))): o.location = (x, y, 0)
     C.preview('ground', (0, 0, 0), 9, 20, 28, (1280, 800), 50)

@@ -30,8 +30,8 @@ def lathe_at(mat, o, d, prof, n=12, tint=1., sm=40):
 def nest(X, Y, seed=0):
     """snow pressed by a heavy thing of half size X, Y that stands on it: dark, shaded hollow, soft rim pushed up around it"""
     n = 12 if S.lod else 44; a = np.arange(n) / n * TAU; c, s = np.cos(a), np.sin(a); e = .28; ux, uy = np.sign(c) * np.abs(c) ** e, np.sign(s) * np.abs(s) ** e; w = wob(c * 2.2 + seed, s * 2.2, seed); w2 = wob(c * 5 + seed, s * 5, seed + 3)
-    R = [(-.30, .012, .26, 0), (-.12, .012, .28, 0), (-.02, .014, .36, .2), (.035, .036, .62, .5), (.085, .062, .95, 1), (.15, .058, 1., 1), (.23, .024, 1., .7), (.32, -.03, 1., .2)] if not S.lod else [(-.2, .012, .28, 0), (0, .016, .4, 0), (.10, .055, 1., .6), (.28, -.03, 1., 0)]
-    P = np.array([np.c_[ux * (X + d + k * .05 * w), uy * (Y + d + k * .05 * w), z + k * (.022 * w + .010 * w2)] for d, z, t, k in R]); T = np.array([np.outer(np.ones(n), A(t, t * (1 + .06 * (1 - t)), t * (1 + .16 * (1 - t)))) for d, z, t, k in R])
+    R = [(-.30, .012, .26, 0), (-.12, .012, .28, 0), (-.02, .014, .38, .2), (.03, .040, .72, .5), (.07, .072, 1.08, 1), (.12, .066, 1.2, 1.3), (.17, .022, 1.24, 1.5), (.22, -.05, 1.24, 1.5)] if not S.lod else [(-.2, .012, .28, 0), (0, .016, .42, 0), (.08, .055, 1.15, .6), (.2, -.04, 1.24, 0)]      # paler outside: sunk snow shades itself, the ground does not
+    P = np.array([np.c_[ux * (X + d + k * .05 * w), uy * (Y + d + k * .05 * w), z + k * (.030 * w + .016 * w2)] for d, z, t, k in R]); T = np.array([np.outer(np.ones(n), A(t, t * (1 + .06 * (1 - t)), t * (1 + .16 * (1 - t)))) for d, z, t, k in R])
     grid('snow_cap', P, wrap=True, flip=True, sm=80, tint=T, ao=.25); c0 = P[0]; add('snow_cap', np.r_[[A(0, 0, .012)], c0], [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)], sm=80, tint=T[0][0], ao=.25)
 
 
