@@ -121,8 +121,35 @@ export class Play {
     const P = this.P, [d] = P.timing(clip), todo = (this.meta(clip).events ?? []).filter(e => on[e.name]).map(e => [e.t, on[e.name]]), f = V(Math.sin(yaw), 0, Math.cos(yaw)); if (!P.anim.has(clip)) { for (const e of todo) e[1](); end?.(); return; }
     P.startScript(d, (k, p) => { const r = P.rootAt(clip, k * d); p.copy(pos); if (r) { p.addScaledVector(f, r[0]); p.y += r[1]; } while (todo.length && k * d >= todo[0][0]) todo.shift()[1](); }, () => { P.pos.copy(P.pos); end?.(); }, { yaw, clip, state: 'rest', fade: .25 });
   }
+  // the lens during an act. this.lens: what has been turned so far (yaw, pitch), the tween under way, fwd = where "forward" points for an act that steers
+  turn(L, yaw, pitch, time = .5) { Object.assign(L, { dy: yaw, dp: pitch, k: 0, last: 0, time }); L.cam = this.P.camYaw; return this.lens = L; }
+  /** goes to a free side of the hero, `off` degrees from his back and a little higher, so that he and pt (what his hands do) are both in the picture. follow: the act steers, the lens goes round with him. The mouse takes it back at once, unlook() gives it back */
+  look(pt, { off = 60, follow = false } = {}) { const P = this.P, s = this.aside(typeof pt === 'function' ? pt() : pt, off), o = this.lens; return this.turn({ yaw: o?.yaw ?? 0, pitch: o?.pitch ?? 0, follow, fwd: P.yaw }, wrap(P.yaw + Math.PI + s.side - P.camYaw), s.pitch - P.camPitch); }
+  unlook(why = '') {
+    const L = this.lens, P = this.P; if (!L || L.back) return; if (L.free || L.stay || /hurt|death|combat|title|alarm/.test(why)) { this.lens = null; return; }
+    L.back = true; this.turn(L, L.follow ? wrap(P.yaw + Math.PI - P.camYaw) : -L.yaw, -L.pitch, .6);
+  }
+  /** where "forward" is for an act that reads the movement keys */
+  heading() { const L = this.lens; return L?.follow && !L.free && !L.back ? L.fwd : this.P.camYaw + Math.PI; }
+  stepLens(dt, I) {
+    const L = this.lens, P = this.P; if (!L) return; const steer = Math.hypot(I.move.x, I.move.y) > .3;
+    if (I.mx || I.my || Math.abs(wrap(P.camYaw - L.cam)) > .02 || P.lockTarget) { if (L.back || L.stay) { this.lens = null; return; } L.free = true; L.k = 1; }   // the hand on the mouse is right
+    if (L.k < 1) { L.k = Math.min(1, L.k + dt / L.time); const e = L.k * L.k * (3 - 2 * L.k), d = e - L.last; L.last = e; if (L.back && steer) L.dy = 0; P.camYaw = wrap(P.camYaw + L.dy * d); P.camPitch += L.dp * d; L.yaw += L.dy * d; L.pitch += L.dp * d; } else if (L.back || L.stay) { this.lens = null; return; }
+    if (L.follow && !L.free && !L.back && steer) { const d = wrap(P.yaw - L.fwd); if (Math.abs(d) < 1.9) { const r = clamp(d * .5, -.6, .6) * dt; L.fwd = wrap(L.fwd + r); P.camYaw = wrap(P.camYaw + r); } } L.cam = P.camYaw;
+  }
+  /** the best side for look(): room for the lens, hero and point in the frame, his body and other people not in the way */
+  aside(p, off) {
+    const P = this.P, col = this.W.col, th = Math.tan(.48), ta = th * this.G.camera.aspect, far = (P.room ? 1.93 : 2.3) * Math.min(1.2, P.camera?.zoom ?? 1), eye = V(P.pos.x, P.pos.y + 1.5, P.pos.z), chest = V(P.pos.x, P.pos.y + 1.15, P.pos.z), folk = (this.G.life?.npcs ?? []).filter(n => n.pos && flat(n.pos, P.pos) < 4 && Math.abs(n.pos.y - P.pos.y) < 2); let best = null;
+    for (const deg of [off, off + 10, off - 10, 90, 115, 35]) for (const sg of [1, -1]) {
+      const side = sg * deg * Math.PI / 180, y = P.yaw + Math.PI + side, sin = Math.sin(y), cos = Math.cos(y), r = V(cos, 0, -sin), h = col.raycast(eye, r, .76), e = eye.clone().addScaledVector(r, h ? Math.max(0, h.distance - .2) : .56);
+      for (const pitch of [.2, .32, .46, .62]) {
+        const c = Math.cos(pitch), s = Math.sin(pitch), b = V(sin * c, s, cos * c), up = V(-sin * s, c, -cos * s), w = col.raycast(e, b, far + .2), d = Math.min(far, (w?.distance ?? 9) - .2), lens = e.clone().addScaledVector(b, d), frame = (v, mx, my) => { const q = v.clone().sub(lens), z = -q.dot(b); return z < .3 ? 2 : Math.max(0, Math.abs(q.dot(r)) / (z * ta) - mx) + Math.max(0, Math.abs(q.dot(up)) / (z * th) - my); };
+        const dx = p.x - lens.x, dz = p.z - lens.z, l2 = dx * dx + dz * dz || 1, miss = q => { const k = ((q.x - lens.x) * dx + (q.z - lens.z) * dz) / l2; return k < .05 || k > 1 ? 1 : Math.hypot(lens.x + dx * k - q.x, lens.z + dz * k - q.z); }, v = p.clone().sub(lens), l = v.length();
+        let q = d * .8 - frame(p, .8, .7) * 3 - frame(chest, .85, .85) * 2 + Math.min(.45, miss(P.pos)) * 4 - Math.abs(deg - off) / 75 - Math.abs(pitch - .32) * .8 + (sg > 0 ? .2 : 0); if (l > .6 && col.raycast(lens, v.divideScalar(l), l - .5)) q -= 1.2; if (folk.some(n => miss(n.pos) < .42 || flat(n.pos, lens) < .5)) q -= 1; if (!best || q > best.q) best = { q, side, pitch };
+      } } return best;
+  }
   /** when a wall is close behind him, the lens turns in half a second to a side where it can see him */
-  view() { const P = this.P, col = this.W.col, o = V(P.pos.x, P.pos.y + 1.5, P.pos.z), free = y => col.raycast(o, V(Math.sin(y), .1, Math.cos(y)), 3)?.distance ?? 3, y0 = P.camYaw; if (free(y0) > 1.9) return; let b = null; for (let i = 1; i < 14; i++) { const d = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .4, f = free(y0 + d) - Math.abs(d) * .25; if (!b || f > b[0]) b = [f, d]; } const go = b[1]; let last = 0; for (let i = 1; i <= 30; i++) this.after(i / 60, () => { const k = i / 30, e = k * k * (3 - 2 * k); P.camYaw = wrap(P.camYaw + go * (e - last)); last = e; }); }
+  view() { const P = this.P, col = this.W.col, o = V(P.pos.x, P.pos.y + 1.5, P.pos.z), free = y => col.raycast(o, V(Math.sin(y), .1, Math.cos(y)), 3)?.distance ?? 3, y0 = P.camYaw; if (free(y0) > 1.9) return; let b = null; for (let i = 1; i < 14; i++) { const d = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .4, f = free(y0 + d) - Math.abs(d) * .25; if (!b || f > b[0]) b = [f, d]; } this.turn({ yaw: 0, pitch: 0, stay: true }, b[1], 0); }
   /** the end of scene() and ride(): on his feet at pos */
   upright(pos = null, yaw = null) { const P = this.P; P.endScript(); if (pos) P.pos.copy(pos); if (yaw !== null) P.yaw = yaw; P.vel.set(0, 0, 0); if (!P.dead) P.setState('ground'); }
   /** the sword and its sheath are laid aside */
@@ -182,10 +209,10 @@ export class Play {
   }
 
   // ------------------------------------------------------------------ activities: one at a time, they read the keys themselves
-  /** a: { id, update(dt, I), stop(why), keys: true when the movement keys belong to it, tone } */
-  begin(a) { this.leave('next'); this.activity = a; a.t = 0; this.view(); this.X.show(null); this.tell(a.id, 'start', a.tone); return a; }
-  leave(why = 'end') { const a = this.activity; if (!a) return; this.activity = null; this.X.show(null); try { a.stop?.(why); } catch (e) { console.error('[play stop]', e); } this.tell(a.id, 'done', a.tone); }
-  alarm(why) { if (this.activity) this.leave(why); this.ik = null; this.hands.alarm(why); }
+  /** a: { id, update(dt, I), stop(why), keys: true when the movement keys belong to it, tone, look: point (or fn) to watch, 'keep' = the lens stays as it is, view: options of look(), tool: E puts it down too, put(): may R leave it now? } */
+  begin(a) { this.leave('next'); this.activity = a; a.t = 0; if (a.look !== 'keep') { if (a.look) this.look(a.look, a.view); else this.view(); } this.X.show(null); this.tell(a.id, 'start', a.tone); return a; }
+  leave(why = 'end') { const a = this.activity; if (!a) return; this.activity = null; this.X.show(null); try { a.stop?.(why); } catch (e) { console.error('[play stop]', e); } this.unlook(why); this.tell(a.id, 'done', a.tone); }
+  alarm(why) { if (this.activity) this.leave(why); this.lens = null; this.ik = null; this.hands.alarm(why); }
   loop(clip, o = {}) { const P = this.P; if (P.action?.name === clip) return P.action; return P.playAction(P.anim.has(clip) ? clip : 'idle', { state: 'ground', move: 0, loop: true, until: Infinity, fade: .2, ...o }); }
   /** the hero stands, sits or rides somewhere his feet do not carry him: place(dt) writes P.pos and returns the yaw */
   ride(clip, place, o = {}) { const P = this.P; P.stow?.(); P.startScript(1e9, () => { const y = place(this.G.dt); if (P.script) P.script.y0 = P.script.y1 = y; }, null, { yaw: P.yaw, clip: null, state: 'rest', ...o }); if (clip) P.anim.play(clip, { fade: .3, restart: true }); return P.script; }
@@ -197,10 +224,21 @@ export class Play {
   /** true when the keys are taken: the rest of ui/interact.js has nothing to do */
   update(dt) {
     const t0 = performance.now(), { P } = this, I = this.G.input; this.time += dt; for (let i = this.timers.length - 1; i >= 0; i--) if (this.timers[i].t <= this.time) { const f = this.timers.splice(i, 1)[0].fn; try { f(); } catch (e) { console.error('[play timer]', e); } }
-    this.stepSwings(dt); this.bodies.update(dt); if ((this.slowT -= dt) <= 0) { this.slowT = .25; this.slow(); } for (const k in this.mods) if (this.mods[k].update) this.safe(k, m => m.update(dt)); this.hands.update(dt, I);
-    const a = this.activity; let own = false; if (a) { a.t += dt; const steer = Math.hypot(I.move.x, I.move.y) > .3; if (P.dead || P.lockTarget) this.leave('alarm'); else if (I.hit('jump') || I.hit('dodge') || (steer && !a.keys && a.t > .3)) { const why = I.hit('dodge') ? 'dodge' : I.hit('jump') ? 'jump' : 'move'; this.leave(why); if (why !== 'move') this.take('jump', 'dodge'); } else { a.update?.(dt, I); own = this.activity === a; this.take('attack', 'heavy', 'draw', 'interact'); }   // also when that key has just ended it: one press, one effect
+    this.stepSwings(dt); this.bodies.update(dt); if ((this.slowT -= dt) <= 0) { this.slowT = .25; this.slow(); } for (const k in this.mods) if (this.mods[k].update) this.safe(k, m => m.update(dt)); this.hands.update(dt, I); this.stepLens(dt, I); this.quiet(); this.storeys(dt);
+    const a = this.activity; let own = false; if (a) { a.t += dt; const steer = Math.hypot(I.move.x, I.move.y) > .3; if (P.dead || P.lockTarget) this.leave('alarm'); else if (I.hit('jump') || I.hit('dodge') || (steer && !a.keys && a.t > .3)) { const why = I.hit('dodge') ? 'dodge' : I.hit('jump') ? 'jump' : 'move'; this.leave(why); if (why !== 'move') this.take('jump', 'dodge'); } else if (I.hit('draw') || (a.tool && a.t > .3 && I.hit('interact'))) { this.take('draw', 'interact'); if (a.t > .3 && (a.put?.() ?? true)) this.leave('put'); own = this.activity === a; }   // the tool goes down, the sword stays where it is
+      else { a.update?.(dt, I); own = this.activity === a; this.take('attack', 'heavy', 'draw', 'interact'); }   // also when that key has just ended it: one press, one effect
       }
     this.last = performance.now() - t0; this.ms = damp(this.ms, this.last, 1, dt); return own;
+  }
+  /** the hints of the first minutes (ui/hud.js, HINTS) wait while he is busy with something: their clock stands still, they come back on open ground */
+  quiet() {
+    const hud = this.G.ui?.hud; if (!hud?.hints || this.hud === hud) return; this.hud = hud; const hints = hud.hints.bind(hud);
+    hud.hints = (dt, P, busy) => { const on = !!(this.activity || this.hand || this.X.walk || this.X.shown || P.seat || P.inWater || P.script || P.action); if (on) hud.hintT -= dt; hints(dt, P, busy || on); };
+  }
+  /** the lamp map is one picture seen from above: the lamps of the other storeys would pull the light of a tower away from the floor he stands on. They go down while he is on this one */
+  storeys(dt) {
+    const R = this.P.room; if (R !== this.storey) { this.storey = R; this.hush ??= new Map(); for (const l of this.W.lamps) if (l.room && l.room !== R && R && l.room.obj === R.obj && Math.abs(l.room.center.y - R.center.y) > 1.5) { if (!this.hush.has(l)) this.hush.set(l, { full: l.power, k: 1 }); } }
+    for (const [l, h] of this.hush ?? []) { const off = R && l.room !== R && l.room.obj === R.obj, to = off ? 0 : 1; if (h.set !== undefined && l.power !== h.set) h.full = l.power; if (h.k !== to) { h.k = to ? Math.min(1, h.k + dt * 2.5) : Math.max(0, h.k - dt * 2.5); this.W.lampsDirty = true; } l.power = h.set = h.full * h.k; if (h.k === 1 && to) this.hush.delete(l); }
   }
   slow() { const P = this.P.pos; for (const o of this.far ?? []) if (!o.userData.off) o.visible = Math.abs(o.position.x - P.x) < 80 && Math.abs(o.position.z - P.z) < 80; for (let i = this.reverts.length - 1; i >= 0; i--) { const r = this.reverts[i]; if (!r.due) continue; const d = flat(P, r.pos); if (d > 40 || (d > 10 && !this.seen(r.pos, 2))) { this.reverts.splice(i, 1); try { r.fn(); } catch (e) { console.error('[play dawn]', e); } } } for (const k in this.mods) if (this.mods[k].slow) this.safe(k, m => m.slow(P)); this.hands.slow(P); }
 }

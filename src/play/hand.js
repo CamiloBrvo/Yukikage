@@ -2,7 +2,7 @@
 //
 // define(kind, { prop, side 'R'|'L'|'RL', carry, take, put, verb | verb(item), foot, lay (Euler when it lies on the ground), setup(item), gone (nothing is left when it is put down),
 //   on(item) taken, off(item, how) put down or dropped, hold(item, dt) each frame in the hand, stay(item) at rest within 40 m, attack(item, I) the button, held(item, dt, I) called each frame while carried and free,
-//   again { verb, run(item) } = E held, use(item) = E with nothing near (instead of putting it down), light { color, radius, power, fire, node }, keep: attack puts it down and draws the sword, heavy: slows nothing but forbids seats })
+//   again { verb, run(item) } = E held, use(item) = E with nothing near (instead of putting it down), light { color, radius, power (where there is light already), dark (power where there is none), fire, node }, keep: attack puts it down and draws the sword, heavy: slows nothing but forbids seats })
 import * as THREE from 'three';
 import { V, Q, at, clamp, damp, flat, sm, yawTo } from './util.js';
 const m = new THREE.Matrix4(), a = V(), b = V(), c = V(), d = V(), q = Q(), UP = V(0, 1, 0), E = new THREE.Euler();
@@ -25,6 +25,12 @@ export class Hand {
   }
   lampAt(it) { const n = it.obj.parts[it.def.light.node]; it.obj.updateWorldMatrix(true, false); return n ? n.getWorldPosition(V()) : it.pos.clone().setY(it.pos.y + .3); }
   lit(it, on) { const L = it.def.light; if (!L || !!it.light === on) return; if (on) it.light = this.play.light(this.lampAt(it), { color: L.color ?? 'warm', radius: L.radius, power: L.power, fire: !!L.fire }); else { this.play.dark(it.light); it.light = null; } it.obj.traverse(o => { if (o.isMesh && /^glow_/.test(o.userData.glow ?? o.material.name)) { if (L.fire) o.visible = on; o.userData.glow ??= o.material.name; o.material = on ? this.play.glow(o.userData.glow) : this.play.paint(0x9a8f7c); } }); }
+
+  /** a carried flame counts for more where it is alone: between `power` and `dark` of its kind, by the light that is there without it (every quarter of a second) */
+  shine(it) {
+    const D = it.def.light, l = it.light, pl = this.play, W = pl.W; if (!l || D.dark === undefined) return; let near = 0; const p = l.pos, r = l.room; for (const o of W.lamps) if (o !== l && o.on && (o.room ?? null) === (r ?? null)) { const d2 = o.pos.distanceToSquared(p), R = o.radius * (r ? 1.5 : 1); if (d2 < R * R) near += (o.power ?? 1) * (1 - d2 / (R * R)) * 3.5 / (d2 + 3.5); }
+    const night = r ? .35 + .65 * (pl.G.sky?.night ?? 0) : pl.G.sky?.night ?? 0, want = D.power + (D.dark - D.power) * night * (1 - clamp(near / .55)), to = Math.abs(want - l.power) < .02 ? l.power : l.power + (want - l.power) * .4; if (to !== l.power) { l.power = to; W.lampsDirty = true; }
+  }
 
   // ------------------------------------------------------------------ taking
   take(it, then = null) {
@@ -89,7 +95,7 @@ export class Hand {
       const l = Math.hypot(this.sway.x, this.sway.z); q.identity(); if (l > .001) q.setFromAxisAngle(c.set(-this.sway.z / l, 0, this.sway.x / l), l); q.multiply(b0.setFromAxisAngle(UP, pl.P.yaw)); if (hang) d.set(0, -hang, 0).applyQuaternion(q); body.parent.getWorldQuaternion(b1).invert(); if (hang) body.position.copy(d.applyQuaternion(b1)); body.quaternion.copy(b1.multiply(q)); body.updateMatrixWorld(true); }
   }
   slow(P) {
-    for (const it of [...this.list]) { if (it.held) continue; const f = Math.hypot(it.pos.x - P.x, it.pos.z - P.z); it.obj.visible = f < 45; if (f < 45) it.def.stay?.(it, false); if (it.def.leash && it.moved && f > 40) this.home(it); }
+    for (const it of [...this.list]) { if (it.light) this.shine(it); if (it.held) continue; const f = Math.hypot(it.pos.x - P.x, it.pos.z - P.z); it.obj.visible = f < 45; if (f < 45) it.def.stay?.(it, false); if (it.def.leash && it.moved && f > 40) this.home(it); }
     const it = this.item; if (it?.def.leash === 'hard' && flat(P, it.home.pos) > 40) { this.set(); this.home(it); }
   }
   home(it) { it.moved = false; if (it.held) return; it.def.back?.(it); if (!this.list.includes(it)) return; this.place(it, it.home.pos, it.home.ry); }
