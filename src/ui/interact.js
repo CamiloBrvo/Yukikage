@@ -3,7 +3,7 @@
 // A target is { pos, reach, verb | verb(), run(player), ok?(player), weight, room, own (collision item owner ignored by the line of sight) }.
 // Other systems add theirs with G.interact.add(target), or through G.life.interactables [{ pos, label, verb, run(player) }].
 // Longer actions first walk the hero to a spot (approach), which any movement of the player cancels.
-// More fields, used by src/play (docs/ACTS.md): again { verb, run, ok? } = the same key held .38 s ; uses { kind: { verb, run(player, item), ok? } } = what the thing in the hand does here ; learn: true = after three times only the key is shown.
+// More fields, used by src/play (docs/ACTS.md): again { verb, run, ok? } = the same key held .38 s ; uses { kind: { verb, run(player, item), ok? } } = what the thing in the hand does here ; learn: true = after three times only the key is shown ; swim: true = offered to a swimmer too, side() = metres from its rim (jump works there).
 // Targets lie on a grid of 12 m: remove(t) takes one away, a target that moves is removed and added again.
 import * as THREE from 'three';
 import { BellWave } from './bellwave.js';
@@ -40,10 +40,10 @@ class Interact {
   freeSeat(p) { for (const n of this.G.life?.interactables ?? []) if (n.pos && flat(n.pos, p) < .6) return false; return true; }
 
   // ------------------------------------------------------------------ choice
-  best(P) {
+  best(P, swim = false) {
     const W = this.G.world, p = P.pos, cy = P.camYaw + Math.PI, room = P.room ?? null, found = []; chest.set(p.x, p.y + 1.25, p.z);
     const item = this.play?.hand ?? null, both = item?.def.side === 'RL', look = (t, life) => {
-      const use = item && this.use(t, P); if (!use && ((t.uses && !t.verb) || (both && !life && !/^(door|take)$/.test(t.kind)))) return; const reach = t.reach ?? 2, dx = t.pos.x - p.x, dz = t.pos.z - p.z; if (Math.abs(dx) > reach || Math.abs(dz) > reach) return; const d = Math.hypot(dx, dz), dy = t.pos.y - p.y; if (d > reach || dy < -.6 || dy > (t.low ?? 2.8)) return; if (t.room !== undefined && t.room !== room) return; if (!use && t.ok && !t.ok(P)) return;
+      if (swim && !t.swim) return; const use = item && this.use(t, P); if (!use && ((t.uses && !t.verb) || (both && !life && !/^(door|take)$/.test(t.kind)))) return; const reach = t.reach ?? 2, dx = t.pos.x - p.x, dz = t.pos.z - p.z; if (Math.abs(dx) > reach || Math.abs(dz) > reach) return; const d = Math.hypot(dx, dz), dy = t.pos.y - p.y; if (d > reach || dy < -.6 || dy > (t.low ?? 2.8)) return; if (t.room !== undefined && t.room !== room) return; if (!use && t.ok && !t.ok(P)) return;
       const a = Math.atan2(dx, dz), f = Math.max(Math.cos(wrap(a - P.yaw)), Math.cos(wrap(a - cy)) - .1); if (d > .55 && f < .25) return; found.push([d * .8 + (1 - f) * 1.1 + (use ? -.4 : t.weight ?? (life ? -.2 : 0)), t]); };
     this.grid.near(p, 3.2, t => { look(t); }); for (const t of this.G.life?.interactables ?? []) if (t?.pos && t.run && t.enabled !== false) look(t, true);
     found.sort((a, b) => a[0] - b[0]); for (const [s, t] of found) { if (t === this.current && found[0][0] > s - .12) return t; dir.copy(t.pos).sub(chest); const l = dir.length(); if (l < .35 || !W.col.raycast(chest, dir.divideScalar(l).clone(), l - .25, { terrain: false, filter: i => i.ref !== t.own && !(i.ref?.obj && i.ref.obj === t.own) })) return t; } return null;
@@ -65,11 +65,11 @@ class Interact {
     if (this.leave) { const L = this.leave; L.t += dt; P.pos.addScaledVector(L.dir, .62 * dt / .55); if (L.t > .55) this.leave = null; }
     if (P.seat) return this.seated(dt, P, I); if (this.seat) this.rise(P);
     if (this.walk) { if (steer || I.hit('jump') || I.hit('dodge') || I.hit('attack') || P.dead || P.lockTarget) { this.walk = null; P.cancelAction?.(); } else return this.approachStep(dt, P, I); }
-    const able = P.state === 'ground' && !P.busy && !P.dead && !P.lockTarget && !P.fighting && !this.tension && !P.script && !G.ui?.crane && !G.ui?.view; if (!able) { this.current = null; this.press = null; this.show(null); return; }
-    if ((this.t -= dt) <= 0) { this.t = .08; this.current = this.best(P); } const it = this.play?.hand, board = G.ui?.hud?.boardAt; if (this.press) return this.pressing(dt, P, I);
+    const swim = P.state === 'swim', able = (swim || P.state === 'ground') && !P.busy && !P.dead && !P.lockTarget && !P.fighting && !this.tension && !P.script && !G.ui?.crane && !G.ui?.view; if (!able) { this.current = null; this.press = null; this.show(null); return; }
+    if ((this.t -= dt) <= 0) { this.t = .08; this.current = this.best(P, swim); } const it = this.play?.hand, board = G.ui?.hud?.boardAt; if (this.press) return this.pressing(dt, P, I);
     const t = this.current ?? (it && !board ? this.play.hands.self() : null); if (!t) { const h = it && !board ? this.play.hands.hint() : null; this.show(board ? { text: 'Refermer', pos: null } : h); if (I.hit('interact') && !G.ui?.hud?.closeBoard?.() && it) this.play.hands.free(); return; }
     const reading = t.kind === 'sign' && board, u = it && this.use(t, P), a = !u && t.again && (!t.again.ok || t.again.ok(P)) ? t.again : null; this.show({ text: reading ? 'Refermer' : this.word(t, u ? u.verb : t.verb ?? t.label), more: a && !reading ? this.word(t, a.verb).replace('\u200b', '') : '', pos: t.pos });
-    if (I.hit('interact')) { if (G.ui?.hud?.closeBoard?.() && reading) return; this.t = 0; if (a) { this.press = { t, a, h: 0 }; return; } this.go(t, P); this.show(null); }
+    if (swim && I.hit('jump') && t.side?.() < .7) return this.go(t, P); if (I.hit('interact')) { if (G.ui?.hud?.closeBoard?.() && reading) return; this.t = 0; if (a) { this.press = { t, a, h: 0 }; return; } this.go(t, P); this.show(null); }
   }
 
   /** a target with two uses: short = the first, held = the second */
