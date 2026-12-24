@@ -8,9 +8,10 @@ Conventions for the code
 - Materials in the hand: actorMaterial, not gameMaterial (which lets snow settle on them). Lantern paper and flame shine only near an entry of W.lamps: power and radius are in the userData of anchor_lamp_1 / anchor_flame, low because the light hangs half a metre from the face.
 - userData: hold 'R' | 'L' | 'both', foot = metres from the origin down to the ground when it is put down upright, plus sizes named after what they are.
 - Children: moving parts and states are nodes with their own pivot (`lid` has `open` in degrees). States of one thing (whole / cracked, open / closed, shape_1..3) all come visible: the code hides what it does not want.
+- mortar_bare_a = mortar_a of props_b.glb without its mallet and rice, for the time the hero pounds: hide the mortar_a, put this one at the same matrix and mochi_a at its `anchor_dough` (tools/play-props-test.mjs shows the swap).
 - Shape keys: bow_a and its `string` "draw", rod_a "bend", fish "flex" (-1..1).
 Geometry: play_props_hand.py, play_props_world.py, kit in play_props_kit.py + props_kit.py."""
-import hashlib, os, pickle, re, sys, tempfile, time
+import hashlib, inspect, os, pickle, re, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.dont_write_bytecode = True
 import bpy, math, numpy as np
 from mathutils import Matrix, Vector
@@ -20,11 +21,13 @@ from play_props_kit import P_, A, unit
 ORDER = '''hand_lantern_a torch_a torch_rack_a umbrella_hand_a towel_a clothes_pile_a sword_stand_a axe_a log_a log_half_a wood_armful_a kine_a mochi_a mochi_plate_a hammer_a plank_a bucket_full_a jar_a jar_broken_a barrel_broken_a crate_broken_a
 rod_a float_a fish_a fish_b fish_c fish_d fish_e fish_grilled_a boot_old_a bottle_a bow_a arrow_a target_a target_b bow_rack_a flute_a brush_a ink_a ema_one_a omikuji_box_a omikuji_paper_a incense_a letter_a book_a chest_a
 bowl_noodles_a bowl_rice_a bowl_soup_a chopsticks_a dango_a yakiimo_a feed_bowl_a bento_a persimmon_one_a apple_a toy_top_a kite_a snow_slab_a snowball_a snowball_big_a snowman_a snowman_bits_a icicle_a icicle_b icicle_c ice_plate_a pebble_flat_a
-bamboo_stump_a bamboo_top_a mat_roll_a paper_tear_a paper_hole_a rope_load_a chime_rail_a bridge_foot_a boat_row_a'''.split()
+bamboo_stump_a bamboo_top_a mat_roll_a paper_tear_a paper_hole_a rope_load_a chime_rail_a bridge_foot_a boat_row_a mortar_bare_a'''.split()
 FAR = dict(target_a=420, bow_rack_a=500, chest_a=300, bridge_foot_a=1100, boat_row_a=760, snowman_a=600, rope_load_a=800)      # these stand in the landscape: LOD1 and its triangle budget
 BUILD = {n: getattr(play_props_hand, n, None) or getattr(play_props_world, n) for n in ORDER}
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; view = args[args.index('--view') + 1:] if '--view' in args else []; force = '--force' in args; opt = lambda k, d=None: args[args.index(k) + 1] if k in args else d
 CACHE = os.path.join(tempfile.gettempdir(), 'yukikage_play'); os.makedirs(CACHE, exist_ok=True); SRC = {m: open(m.__file__).read() for m in (K, PK, play_props_hand, play_props_world)}
+SRC[play_props_world] += '\n' + inspect.getsource(play_props_world.props_life.mortar_a)      # borrowed by mortar_bare_a
+_cat = open(os.path.join(HERE, '..', 'src', 'core', 'catalog.js')).read(); play_props_world.MORTAR_SEED = [m for f in ('props', 'props_b') for l in _cat.splitlines() for m in re.findall(r"(\w+): A\('%s'" % f, l)].index('mortar_a') + 1      # as props.py seeds it
 
 
 def digest(n):
@@ -40,17 +43,19 @@ def digest(n):
     return hashlib.md5(out.encode()).hexdigest()
 
 
-def shaded(ops, others, size, floor=None):
+def shaded(ops, others, size, floor=None, like=None):
     """ambient occlusion at the scale of the object (the kit's distances are made for things of a metre)"""
-    m = K.stack(ops); s = np.clip(1. / size, .5, 9.); up = lambda q: dict(q, pos=q['pos'] * s); r = K.bake(up(m), [up(K.stack(o)) for o in others if o], dist=.42, n=20, ground=-99 if floor is None else floor * s - .02); m['col'] = r['col']; return m
+    m = K.stack(ops)
+    if like: return K.bake(m, dist=like, n=24)      # twin of a prop of props.py: shaded as over there
+    s = np.clip(1. / size, .5, 9.); up = lambda q: dict(q, pos=q['pos'] * s); r = K.bake(up(m), [up(K.stack(o)) for o in others if o], dist=.42, n=20, ground=-99 if floor is None else floor * s - .02); m['col'] = r['col']; return m
 
 
 def make(n, lod):
     """-> main ops (may be empty), parts, anchors, shapes, extras"""
-    PK.begin(lod, ORDER.index(n) + 1); BUILD[n](); ops = PK.clean(K.weather(K.S.ops)); allp = np.concatenate([o[1].reshape(-1, 3) for o in ops + [q for p in P_.parts for q in p['ops']]]); size = float(np.linalg.norm(np.ptp(allp, axis=0))) * .6; foot = P_.extras.get('foot'); floor = 0. if foot == 0 else None
+    PK.begin(lod, ORDER.index(n) + 1); BUILD[n](); ops = K.weather(K.S.ops); ops = ops if '_bake' in P_.extras else PK.clean(ops); allp = np.concatenate([o[1].reshape(-1, 3) for o in ops + [q for p in P_.parts for q in p['ops']]]); size = float(np.linalg.norm(np.ptp(allp, axis=0))) * .6; foot = P_.extras.get('foot'); floor = 0. if foot == 0 else None
     solid = [p for p in P_.parts if not p['alone']]; parts = []
     for p in P_.parts: others = [] if p['alone'] else [ops, *[q['ops'] for q in solid if q is not p]]; parts.append(dict(p, mesh=shaded(PK.clean(p['ops']), others, size, None if p['alone'] else floor), ops=None))
-    return dict(main=shaded(ops, [p['ops'] for p in solid], size, floor) if ops else None, parts=parts, anchors=P_.anchors, col=K.S.col, extras=P_.extras, shapes=P_.shapes, links=P_.links)
+    return dict(main=shaded(ops, [p['ops'] for p in solid], size, floor, P_.extras.get('_bake')) if ops else None, parts=parts, anchors=P_.anchors, col=K.S.col, extras=P_.extras, shapes=P_.shapes, links=P_.links)
 
 
 def build(n):
