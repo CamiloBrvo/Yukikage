@@ -25,7 +25,8 @@ const PART = /^door_/, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** one glTF asset root -> { parts, doors, anchors } in the asset's own space */
 function readAsset(root) {
   root.position.set(0, 0, 0); root.updateMatrixWorld(true); const parts = [], doors = [], anchors = [];
-  const mesh = (o, m) => { const g = o.geometry.clone().applyMatrix4(m), n = o.material.name; return { geometry: g, material: gameMaterial(o.material, { wind: !!g.attributes._wind, name: n }), name: n, shadow: !/^(glow_|glass_)/.test(n) }; };
+  const hang = /^(lantern_(red|white)|cloth_a)/.test(root.name) ? new THREE.Box3().setFromObject(root) : null;
+  const mesh = (o, m) => { const g = o.geometry.clone().applyMatrix4(m), n = o.material.name; if (hang && !g.attributes._wind) { const p = g.attributes.position, H = hang.max.y - hang.min.y, a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = Math.max(0, (hang.max.y - p.getY(i)) / H) * H * .30; g.setAttribute('_wind', new THREE.BufferAttribute(a, 1)); } return { geometry: g, material: gameMaterial(o.material, { wind: !!g.attributes._wind, name: n }), name: n, shadow: !/^(glow_|glass_)/.test(n) }; };
   const walk = o => { if (o !== root && PART.test(o.name)) { const inv = o.matrixWorld.clone().invert(), ps = []; o.traverse(c => c.isMesh && ps.push(mesh(c, inv.clone().multiply(c.matrixWorld)))); doors.push({ name: o.name, matrix: o.matrixWorld.clone(), parts: ps, slide: o.userData.slide ?? -1, pair: o.userData.pair ?? null, box: null }); return; }
     if (o.name.startsWith('anchor_')) { const s = V(); o.getWorldScale(s); anchors.push([o.name, o.getWorldPosition(V()).toArray(), s.toArray(), new THREE.Euler().setFromRotationMatrix(o.matrixWorld, 'YXZ').y, o.userData]); }
     else if (o.isMesh) parts.push(mesh(o, o.matrixWorld)); for (const c of o.children) walk(c); };
