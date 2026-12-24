@@ -5,7 +5,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), damp = (a, b, k, 
 const R = .2, SIDES = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, .7]];
 export class PlayerCamera {
   constructor(G, P) {
-    this.G = G; this.P = P; this.zoom = 1; this.zoomTo = 1; this.dist = 2.3; this.free = 2.3; this.side = .56; this.high = 1.5; this.fov = 55; this.pivot = V(); this.look = V(); this.idle = 9; this.shakeT = 0; this.shakeA = 0; this.first = true; this.blend = 0; this.from = V(); this.fromQ = new THREE.Quaternion(); this.roomK = 0; this.lockK = 0; this.slip = 0; this.slipTo = 0; this.shoulder = 1;
+    this.G = G; this.P = P; this.zoom = 1; this.zoomTo = 1; this.dist = 2.3; this.free = 2.3; this.side = .56; this.high = 1.5; this.fov = 55; this.pivot = V(); this.look = V(); this.idle = 9; this.shakeT = 0; this.shakeA = 0; this.first = true; this.blend = 0; this.from = V(); this.fromQ = new THREE.Quaternion(); this.roomK = 0; this.lockK = 0; this.slip = 0; this.slipTo = 0; this.shoulder = 1; this.long = this.extra = this.stillT = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)');
     G.events.on('state', ({ from, to }) => { if (from === 'title' && to === 'play' && !G.test) { this.blend = 1; this.from.copy(G.camera.position); this.fromQ.copy(G.camera.quaternion); } });
   }
   /** strength .05 (light) .. .4 (heavy) */
@@ -39,11 +39,12 @@ export class PlayerCamera {
     P.camYaw = wrap(P.camYaw); P.camPitch = Math.min(1.25, Math.max(-.95, P.camPitch));
 
     const climb = P.state === 'climb' || P.state === 'hang' || P.state === 'mantle', room = P.room ? 1 : 0; this.roomK = damp(this.roomK, room, 3, dt); const rk = this.roomK, run = Math.min(1, Math.max(0, (P.speed - 4) / 3)), above = Math.min(1, Math.max(0, (P.pos.y - G.world.height(P.pos.x, P.pos.z) - 2.5) / 8));
-    const want = (2.3 + run * .65 + (climb ? 1.15 : 0) + above * 1.1 + this.lockK * .75) * (1 - rk * .16) * (rk > .5 ? Math.min(1.1, this.zoom) : this.zoom); this.free = damp(this.free, want, 3.2, dt);
+    const rest = P.state === 'ground' && P.speed < .3 && !tp && !room && !this.calm.matches && !G.render?.look?.covered(3.12); this.stillT = rest ? this.stillT + dt : 0; this.long = this.first ? 0 : damp(this.long, this.stillT > .8 ? 1 : 0, rest ? .9 : 3.2, dt); this.extra = this.first ? 0 : damp(this.extra, this.long * .82, 3.2, dt);
+    const want = (2.3 + this.long * .82 + run * .65 + (climb ? 1.15 : 0) + above * 1.1 + this.lockK * .75) * (1 - rk * .16) * (rk > .5 ? Math.min(1.1, this.zoom) : this.zoom); this.free = damp(this.free, want, 3.2, dt);
     this.side = damp(this.side, climb ? .2 : P.state === 'swim' ? .25 : .56 - rk * .14 - run * .1, 4, dt); this.high = damp(this.high, P.state === 'swim' ? 1.62 : P.state === 'sit' ? 1.05 : P.state === 'roll' ? 1.25 : P.state === 'dead' ? .8 : 1.5 - rk * .04, P.state === 'roll' ? 8 : 5, dt);
-    const cp = Math.cos(P.camPitch), sp = Math.sin(P.camPitch), yaw = P.camYaw + this.swerve(climb, cp, sp, dt), back = V(Math.sin(yaw) * cp, sp, Math.cos(yaw) * cp), fwd = V(-Math.sin(yaw), 0, -Math.cos(yaw)), right = rightOf(fwd);
+    const pitch = P.camPitch - this.long * .112 * Math.min(1, Math.max(0, (P.camPitch + .1) / .15)), cp = Math.cos(pitch), sp = Math.sin(pitch), yaw = P.camYaw + this.swerve(climb, cp, sp, dt), back = V(Math.sin(yaw) * cp, sp, Math.cos(yaw) * cp), fwd = V(-Math.sin(yaw), 0, -Math.cos(yaw)), right = rightOf(fwd);
     // the point the camera turns around follows the body with a short delay; sideways motion leads a little
-    const goal = V(P.pos.x, P.pos.y + P.visY, P.pos.z), fast = P.state === 'air' || P.state === 'mantle'; if (this.first) { this.pivot.copy(goal); this.free = want; this.look.set(0, 0, 0); } const kx = 1 - Math.exp(-(climb ? 13 : 20) * dt), ky = 1 - Math.exp(-(fast ? 11 : 13) * dt); this.pivot.x += (goal.x - this.pivot.x) * kx; this.pivot.z += (goal.z - this.pivot.z) * kx; this.pivot.y += (goal.y - this.pivot.y) * ky;
+    const goal = V(P.pos.x, P.pos.y + P.visY, P.pos.z), fast = P.state === 'air' || P.state === 'mantle'; if (this.first) { this.pivot.copy(goal); this.free = want; this.look.set(0, 0, 0); } const kx = 1 - Math.exp(-(climb ? 13 : 14) * dt), ky = 1 - Math.exp(-(fast ? 11 : 13) * dt); this.pivot.x += (goal.x - this.pivot.x) * kx; this.pivot.z += (goal.z - this.pivot.z) * kx; this.pivot.y += (goal.y - this.pivot.y) * ky;
     if (this.pivot.distanceTo(goal) > 1.6) this.pivot.sub(goal).setLength(1.6).add(goal);
     this.look.x = damp(this.look.x, P.vel.x * .09, 3, dt); this.look.z = damp(this.look.z, P.vel.z * .09, 3, dt); const lead = right.dot(this.look);
     const col = G.world.col, eyeC = V(this.pivot.x, this.pivot.y + this.high, this.pivot.z), full = this.side + lead;
@@ -65,7 +66,7 @@ export class PlayerCamera {
     const near = this.dist < .55; if (near !== this.hidden) { this.hidden = near; P.actor?.show(!near); }
     if (this.shakeA > .001) { this.shakeT += dt; const s = this.shakeA, t = this.shakeT * 38; pos.addScaledVector(right, Math.sin(t) * s * .22).addScaledVector(camUp, Math.sin(t * 1.31 + 1) * s * .22); this.shakeA *= Math.exp(-7 * dt); }
     cam.position.copy(pos); const aim = eye.clone().addScaledVector(back, -6); if (tp && this.lockK > .01) aim.lerp(V((tp.x + P.pos.x) / 2 + right.x * .3, (tp.y + P.pos.y) / 2 + 1.15, (tp.z + P.pos.z) / 2 + right.z * .3), this.lockK * .55); cam.up.set(0, 1, 0); cam.lookAt(aim);
-    const fov = 55 + run * 6 + above * 2 - this.lockK * 2; this.fov = damp(this.fov, fov, 4, dt); if (Math.abs(cam.fov - this.fov) > .02) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
+    const fov = 55 + run * 6 + above * 2 - this.lockK * 2; this.fov = damp(this.fov, fov, 4, dt); const pull = Math.min(1.356, Math.max(1, Math.min(this.dist / (2.3 * this.zoom), 1 + this.extra / 2.3))), long = Math.atan(Math.tan(this.fov * .0087266) / pull) / .0087266; if (Math.abs(cam.fov - long) > .02) { cam.fov = long; cam.updateProjectionMatrix(); }
     if (this.blend > 0) { this.blend = Math.max(0, this.blend - dt / 1.6); const e = this.blend * this.blend * (3 - 2 * this.blend); cam.position.lerp(this.from, e); cam.quaternion.slerp(this.fromQ, e); }
     cam.updateMatrixWorld(); this.first = false;
   }
