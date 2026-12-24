@@ -36,8 +36,6 @@ export const PATCHES = [
 const NAMES = process.env.OLD ? { base: 'game today', old: 'old new-look', full: 'best of both' } : {};
 const PARTS = ['mist', 'ao', 'contact', 'grade', 'blur'];
 
-/** the rain is still a set of patches of its own (tools/rain-lab.mjs): it is laid over the page as well when an hour asks for it, or with RAIN=1 */
-let RAIN = [];
 const count = (s, f) => s.split(f).length - 1;
 /** served: the text comes from vite, which rewrites imports: an added import goes on top instead */
 export function patched(file, text, served) { for (const p of PATCHES.filter(p => p.file === file)) { if (served && /^import /.test(p.find)) { text = p.put.slice(p.find.length + 1).replace("'./", `'/${path.dirname(file)}/`) + '\n' + text; continue; } if (text.includes(p.put)) continue; const n = count(text, p.find); if (n !== 1) throw new Error(`${file}: patch "${p.why}" fits ${n} times`); text = text.replace(p.find, () => p.put); } return text; }
@@ -49,12 +47,12 @@ else if (cmd) await lab();
 
 async function lab() {
   const { chromium } = await import('playwright-core'), film = cmd === 'film', shots = cmd === 'shots' || film, out = shots ? rest.shift() : null, pick = (s, o) => !s || s === 'all' ? Object.keys(o).slice(0, 8) : s.split(','), places = pick(rest[0], PLACES), hours = !rest[1] || rest[1] === 'all' ? ['day', 'dusk', 'night', 'snow'] : rest[1].split(','), vars = (rest[2] ?? 'base').split(',');
-  const [w, h] = (process.env.SIZE || '1440x810').split('x').map(Number), dir = process.env.TMPDIR || '/tmp', files = [], views = places.flatMap(q => q.includes('/') ? [q.split('/')] : hours.map(h => [q, h])), live = vars.some(v => v !== 'base') || cmd === 'perf' || film; if (process.env.RAIN || views.some(v => /^rain/.test(v[1]))) RAIN = (await import('./rain-lab.mjs')).PATCHES;
+  const [w, h] = (process.env.SIZE || '1440x810').split('x').map(Number), dir = process.env.TMPDIR || '/tmp', files = [], views = places.flatMap(q => q.includes('/') ? [q.split('/')] : hours.map(h => [q, h])), live = vars.some(v => v !== 'base') || cmd === 'perf' || film;
   const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
   try {
     const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: +(process.env.DSF || 1), reducedMotion: process.env.CALM ? 'reduce' : 'no-preference' }), seen = new Set(); p.on('console', m => { const t = m.text(); if (/error|warn/.test(m.type()) && !/404|WebSocket|\[vite\]/.test(t) && !seen.has(t.slice(0, 90))) { seen.add(t.slice(0, 90)); console.log(`[${m.type()}]`, t.slice(0, 1800)); } }); p.on('pageerror', e => console.log('[pageerror]', e.stack?.slice(0, 600)));
     await p.routeWebSocket(/.*/, () => { });      // no hot reload while others save their files
-    for (const f of new Set([...(live ? PATCHES.map(p => p.file) : []), ...RAIN.map(p => p[1])])) await p.route(u => u.pathname === '/' + f, async r => { const res = await r.fetch(); let t = await res.text(); if (live) t = patched(f, t, true); for (const [id, g, , find, put] of RAIN) if (g === f) { const u = t.replace(find, () => put); if (u === t) console.log('[rain patch]', id, 'does not fit'); t = u; } await r.fulfill({ contentType: 'text/javascript', body: t }); });
+    for (const f of new Set([...(live ? PATCHES.map(p => p.file) : [])])) await p.route(u => u.pathname === '/' + f, async r => { const res = await r.fetch(); let t = await res.text(); if (live) t = patched(f, t, true); await r.fulfill({ contentType: 'text/javascript', body: t }); });
     if (process.env.OLD) await p.route(u => u.pathname === '/src/render/look-old.js', async r => { const now = await (await fetch('http://localhost:5190/src/render/look.js')).text(), from = k => now.match(new RegExp(`from "([^"]*${k}[^"]*)"`))[1]; await r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(process.env.OLD, 'utf8').replace("'three'", `'${from('three')}'`).replace("'./materials.js'", `'${from('materials')}'`) }); });
     await p.goto(`http://localhost:5190/?test&q=${process.env.Q || 'high'}`); await p.waitForFunction(() => window.__game?.ready || document.body.dataset.error, null, { timeout: 90000 }); const err = await p.evaluate(() => document.body.dataset.error); if (err) console.log('BOOT', err);
     await p.addStyleTag({ content: 'body > *:not(canvas):not(script), body > *:not(canvas):not(script) *{visibility:hidden!important}' });
