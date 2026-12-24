@@ -5,6 +5,7 @@ from arch_houses_kit import *
 from arch_houses_roof import *
 from arch_houses_props import *
 from arch_houses_detail import *
+from arch_houses_sides import *
 
 KO = 'fabric_kotatsu'
 
@@ -90,6 +91,13 @@ def log(p, q, r, bow=.1, tint=1.2, n=8, seed=0):
     p, q = A(*p), A(*q); t = np.linspace(0, 1, 2 if S.lod else 8); g = rnd('log', *p, seed); P = p + (q - p) * t[:, None]; P[:, 2] += bow * np.sin(math.pi * t) + .015 * np.sin(t * 9 + g.random() * 6); sweep('wood_dark', P, ring(1, 5 if S.lod else n, .3), scale=r * (1.08 - .16 * t + .05 * np.sin(t * 7 + g.random() * 6)), sm=60, tint=tint)
 
 
+def side_farm(rz, a, b, y, zf, zt, win):
+    """ochre earth walls: the frame, the window and the collision stay in minka_a()"""
+    OC = 'plaster_ochre'; P = (a, a + 1.95, b - 1.95, b); B = y - .03; q = rz < 0; weathered(a, b, zf, 1.45, y, seed=rz, fresh=(4,) if q else (17, 18)); bays(P, 1.45, zt, y, ((1.02, .97, .9), (.86, .83, .8), (1.1, 1.06, 1.)) if q else ((.86, .84, .82), (1.08, 1.04, .98), (.97, .93, .86)), ((a + .6, zt, .2, 1.6, .3), (win[0] + .05, win[2], .07, .4, .4), (win[1] - .05, win[2], .07, .4, .4), (b - .9, zt, .14, 1.3, .3)), win, OC)
+    if q: fallen(b - .95, 2.15, .7, .55, y, 41, (1.05, 1., .92), OC); crack([(b - .7, 2.4), (b - .5, 2.8), (b - .75, 3.2)], y); mended(a + .95, 2.3, .8, .6, y, 42, (1.3, 1.22, 1.08), OC); pegs(a + .4, a + 1.5, 1.2, B, ('sickle', 'coil', 'hat')); nailed(b - 1.5, b - .6, (.5, .7), B, 11)
+    else: fallen(a + 1.0, 2.0, .6, .5, y, 43, (1.05, 1., .92), OC); crack([(a + 1.2, 2.25), (a + 1.45, 2.7), (a + 1.3, 3.2)], y); mended(b - 1.0, 2.5, .75, .7, y, 44, (1.3, 1.22, 1.08), OC); ladder_on_hooks(-1.2, 1.35, .92, B); nailed(a + .4, a + 1.2, (.45, .64), B, 12)
+
+
 def minka_a():
     W, yf, yb, th = 4.4, -2.9, 2.9, .18; dm, fl, ce, zt = .2, .5, 3.75, 4.0; OC = 'plaster_ochre'; xs = 1.55; OT = (1.05, 1., .95)
     plinth(-W - .12, W + .12, yf - .1, yb + .1, dm - .02, seed=6); step_stone(2.75, yf - .45, 1.8, .55, -.4, .1, .05, 1); step_stone(-1.6, -3.98, 1.5, .5, -.4, .26, .05, 3); step_stone(-1.9, yb + .5, 1.7, .55, -.4, .26, .05, 2)
@@ -102,7 +110,7 @@ def minka_a():
     deck(-W, xs - .1, yf - .82, yf + .02, fl, 'x', .17, .05, 1.3); cbox(-W, xs - .1, yf - .82, yf, -.3, fl); box(-W, xs - .1, yf - .8, yf - .7, fl - .2, fl - .05, tint=1.1); [box(x - .06, x + .06, yf - .81, yf - .69, -.4, fl - .05, tint=1.1) for x in (-4.3, -3., -1.5, 0., 1.35)]; drift(-W + .05, xs - .2, yf - .8, yf - .42, fl, .05, 1)
     for rz, k in ((90, 0), (-90, 1)):
         a, b = (yf, yb) if not k else (-yb, -yf)
-        with at((0, 0, 0), rz): win = (-.6, .8, 1.9, 2.75) if not k else (-.72, .72, 1.6, 2.6); wall(a, b, dm, zt, -W, th, OC, OC, tint=OT, tint_in=OT, solid=[win]); planks(a, b, dm, 1.45, -W, .24, .03, battens=True); frame(a, b, dm, zt, -W, (a, b, a + 1.95, b - 1.95), (1.48, 3.3), th=th, w=.17, out=.045, tint=1.15); lattice(*win, -W + .0, rails=(.5,)); inwin(*win, -W + th, 2, 3); loaf([(a + .1, -W - .05, 1.55), (b - .1, -W - .05, 1.55)], .06, .06, seed=rz, over=.012)
+        with at((0, 0, 0), rz): win = (-.6, .8, 1.9, 2.75) if not k else (-.72, .72, 1.6, 2.6); wall(a, b, dm, zt, -W, th, None, OC, tint_in=OT, solid=[win]); side_farm(rz, a, b, -W, dm, zt, win); frame(a, b, dm, zt, -W, (a, b, a + 1.95, b - 1.95), (1.48, 3.3), th=th, w=.17, out=.045, tint=1.15); lattice(*win, -W + .0, rails=(.5,)); inwin(*win, -W + th, 2, 3); loaf([(a + .1, -W - .05, 1.55), (b - .1, -W - .05, 1.55)], .06, .06, seed=rz, over=.012)
     with at((0, 0, 0), 180): wall(-W, W, dm, zt, -yb, th, OC, OC, tint=OT, tint_in=OT, holes=[(1., 2.8, fl, fl + 2.2)], solid=[(-3.6, -2.2, 1.7, 2.6)]); frame(-W, W, dm, zt, -yb, (-W, W, -1.55, .75), (2.84, 3.3), th=th, w=.17, out=.045, tint=1.15); planks(-4.23, .66, dm, 1.45, -yb, .24, .03, battens=True); planks(2.95, 4.23, dm, 1.45, -yb, .24, .03, battens=True); lattice(-3.6, -2.2, 1.7, 2.6, -yb); inwin(-3.6, -2.2, 1.7, 2.6, -yb + th, 2, 3); doorway(2, 1., fl, -yb, -1.72, th=th, lattice_=False); box(.9, 2.9, -yb - .5, -yb, fl - .2, fl - .02, tint=1.3, col=True)
     for x in (-4.3, -1.5, 1.42): box(x - .07, x + .07, yf - .8, yf - .66, fl, 3.0, tint=1.15, col=True)
     log((-W - .3, yf - .73, 3.02), (xs + .2, yf - .73, 3.02), .1, .02)

@@ -5,12 +5,54 @@ from arch_houses_kit import *
 from arch_houses_roof import *
 from arch_houses_props import *
 from arch_houses_detail import *
+from arch_houses_sides import *
 
 
 def raised_floor(xi, y0, ys, y1, dm, fl, tint=WARM):
     """earth floor in front (y0..ys), a step, then boards (ys..y1); mats are laid by the interiors"""
     flat(PLAIN, -xi, xi, y0, ys, dm, tint=EARTH); box(-xi, xi, ys - .34, ys + .02, dm + .08, dm + .15, FLOOR, tint=tint); box(-xi, xi, ys - .3, ys - .27, dm, dm + .1, FLOOR, tint=.7); box(-xi, xi, ys - .06, ys + .1, dm + .1, fl + .004, 'wood_dark', tint=1.5)
     boards(-xi, xi, ys + .1, y1, fl, tint=tint)
+
+
+def upper_side(l, z0, zm, zt, y, th, zr, seed, o):
+    """side of the upper floor: short boards, then three plaster bays"""
+    p = (-l, -l / 3, l / 3, l); wall(-l, l, z0, zt, y, th, out=None, tint_in=PLIN); frame(-l, l, z0, zt, y, p, (zr,), th=th, nails=False); weathered(-l, l, z0, zm, y, t=.025, foot=0, seed=seed, fresh=o.get('fresh', ())); bays(p, zm, zt, y, o['tones'], o.get('runs', ()), foot=.1); o['marks'](y)
+
+
+def ua_left(y): mushiko(-.62, .5, 4.82, 5.32, y); crack([(-1.2, 5.6), (-1.75, 5.2), (-1.6, 4.9)], y)
+def ua_right(y): mended(1.9, 5.05, .7, .42, y, 3); nailed(-1.35, -.35, (4.0, 4.2), y - .03, 5)
+def ub_left(y): crack([(.2, 5.85), (-.15, 5.3), (.1, 5.0)], y); mended(-1.35, 5.2, .5, .6, y, 6)
+def ub_right(y): mushiko(-.55, .55, 4.95, 5.45, y, 6); nailed(-1.3, -.6, (4.1,), y - .03, 8)
+UP_A = dict(tones=(GREY, LIME, WARMP), runs=((-.62, 4.8, .06, .3, .3), (.5, 4.8, .06, .3, .3), (-2.6, 5.65, .16, .9, .3)), fresh=(5,), marks=ua_left), dict(tones=(WARMP, SMOKE, GREY), runs=((.2, 5.65, .2, 1., .3), (-2.4, 5.65, .1, .7, .3)), marks=ua_right)
+UP_B = dict(tones=(SMOKE, WARMP, GREY), runs=((1.5, 5.8, .15, 1., .3),), marks=ub_left), dict(tones=(WARMP, GREY, LIME), runs=((-.55, 4.9, .06, .3, .3), (1.4, 5.8, .1, .8, .25)), fresh=(2, 9), marks=ub_right)
+
+
+def side_a(rz, L, y, zf, zt, th):
+    P = (-L / 2, -L / 4, 0, L / 4, L / 2); B = y - .03      # B = face of the boards
+    if rz < 0:      # left, the street is at +x: blank before, now a shuttered window, fallen plaster and the downpipe of the back eave
+        side(L, y, zf, 2.05, zt, th, P, rz, None, (WARMP, GREY, LIME, SMOKE), ((-2.35, 3.3, .14, 1.1, .4), (-.35, 3.3, .08, .8, .3), (.46, 2.3, .07, .24, .4), (1.4, 2.3, .07, .24, .4), (2.9, 3.3, .22, 1., .35)), (3, 17, 18))
+        shuttered(.42, 1.12, 2.34, 2.94, y, .42, 1); fallen(-1.12, 2.5, .66, .5, y, 2); crack([(-.86, 2.68), (-.5, 2.95), (-.28, 3.28)], y); crack([(-1.42, 2.4), (-1.62, 2.2), (-1.7, 2.1)], y, .008); mended(2.55, 2.72, .62, .5, y, 4, (1.02, .98, .9)); nailed(-2.75, -1.95, (.62, .81, 1.02), B, 1); nailed(1.95, 2.5, (.42,), B, 2, OLD); downpipe(-3.22, zf + .05, 4.95, y - .02, (-.42, -.2)); pegs(1.9, 2.75, 1.62, B)
+    else:       # right, the street is at -x
+        side(L, y, zf, 2.05, zt, th, P, rz, (.18, 1.62, 2.2, 2.95), (SMOKE, WARMP, LIME, GREY), ((.24, 2.2, .06, .14, .4), (-1.5, 3.3, .12, .9, .35), (-.4, 3.3, .2, 1.1, .3), (3.2, 3.3, .2, 1.2, .4)), (9, 24))
+        crack([(-1.75, 2.12), (-1.35, 2.45), (-1.2, 2.85), (-.8, 3.05)], y); fallen(2.75, 2.42, .5, .4, y, 7); crack([(2.95, 2.6), (3.1, 2.95), (3.4, 3.2)], y); mended(-2.7, 2.62, .8, .55, y, 9, (1.0, .95, .85)); ladder_on_hooks(-3.3, -.75, 1.38, B); nailed(2.05, 3.05, (.5, .7), B, 3)
+
+
+def side_b(rz, L, y, zf, zt, th):
+    P = (-L / 2, -L / 4, 0, L / 4, L / 2); B = y - .03
+    if rz < 0:
+        side(L, y, zf, 2.05, zt, th, P, rz + 1, (.18, 1.4, 2.2, 2.95), (GREY, WARMP, LIME, SMOKE), ((-2.7, 3.35, .2, 1.1, .4), (-.9, 3.35, .1, .9, .3), (2.2, 3.35, .15, 1.1, .3)), (6, 7, 20))
+        mended(-.75, 2.55, .75, .6, y, 11, (1.1, 1.05, .95)); crack([(1.48, 2.98), (1.55, 3.15), (1.45, 3.33)], y); fallen(-2.45, 2.62, .5, .62, y, 12); crack([(-2.3, 2.92), (-1.95, 3.1), (-1.75, 3.3)], y); ladder_on_hooks(-2.75, -.3, 1.4, B); nailed(1.75, 2.6, (.55, .74, .95), B, 6)
+    else:
+        side(L, y, zf, 2.05, zt, th, P, rz + 1, None, (LIME, SMOKE, WARMP, GREY), ((-2.2, 3.35, .1, .9, .3), (-1.32, 2.32, .07, .24, .4), (.6, 3.35, .22, 1.2, .35), (2.4, 3.35, .12, 1., .3)), (4, 15))
+        shuttered(-1.3, -.72, 2.34, 2.92, y, .3, 1); crack([(.25, 3.33), (.55, 2.9), (.45, 2.6), (.7, 2.3)], y); fallen(1.2, 2.36, .55, .4, y, 14); mended(2.4, 2.75, .7, .45, y, 15, (1., .97, .9)); nailed(-.5, .55, (.5, .69), B, 7); pegs(-2.7, -1.9, 1.62, B, ('hat', 'coil')); downpipe(2.86, zf + .05, 4.95, y - .02, (.42, -.2))
+
+
+def side_c(rz, L, y, zf, zt, win):
+    """the frame, the windows and the collision stay in machiya_c()"""
+    P = (-L / 2, -L / 4, 0, L / 4, L / 2); B = y - .03; q = rz < 0; weathered(-L / 2, L / 2, zf, 2.05, y, seed=rz, fresh=(8, 9) if q else (22,))
+    bays(P, 2.05, 3.3, y, (WARMP, SMOKE, LIME, GREY) if q else (GREY, LIME, WARMP, SMOKE), ((-2.8, 3.25, .16, 1., .35), (win[0] + .06, 2.2, .07, .14, .4), (-.5, 3.25, .1, .9, .3), (2.9, 3.25, .2, 1.1, .35)), win); bays(P, 3.3, zt, y, (LIME, WARMP, GREY, WARMP) if q else (WARMP, GREY, WARMP, LIME), ((.75, 3.95, .06, .5, .45), (1.85, 3.95, .06, .5, .45), (-1.4, zt, .2, 1.5, .3)), (.76, 1.84, 4.11, 4.69), foot=.1)
+    if q: fallen(-1.05, 2.5, .6, .5, y, 21); crack([(-.85, 2.72), (-.55, 2.95), (-.4, 3.22)], y); mended(-2.75, 4.2, .7, .55, y, 22, (1.08, 1.03, .94)); mended(3.05, 2.75, .6, .45, y, 23, (1.02, .98, .9)); nailed(-3.2, -2.2, (.5, .7), B, 9); pegs(.5, 1.2, 1.62, B, ('sickle', 'coil')); crack([(-.3, 5.2), (-.6, 4.7), (-.35, 4.3), (-.7, 3.95)], y)
+    else: ladder_on_hooks(-.3, 2.2, 1.36, B); fallen(2.85, 2.6, .5, .55, y, 24); crack([(2.7, 2.9), (2.45, 3.05), (2.3, 3.22)], y); mended(-2.4, 2.55, .85, .5, y, 25, (1.08, 1.03, .94)); crack([(-3.5, 3.4), (-3.1, 3.9), (-3.2, 4.4)], y); nailed(-2.6, -1.9, (.45, .64, .84), B, 10); downpipe(-3.5, zf + .05, 4.5, y - .02, (0, -.12))
 
 
 def machiya_a():
@@ -23,7 +65,7 @@ def machiya_a():
     if not S.lod and not S.mid: [beam((x, yf - .2, .84), (x, yf - .02, .62), .06, .08, tint=1.05) for x in (-2.95, -2., -1., .03)]
     # ---- sides and back
     for rz in (90, -90):
-        with at((0, cy, 0), rz): side_wall(L, -W, dm, 2.05, ce + .02, th, posts=(-L / 2, -L / 4, 0, L / 4, L / 2), seed=rz, win=(.18, 1.62, 2.2, 2.95) if rz > 0 else None)
+        with at((0, cy, 0), rz): side_a(rz, L, -W, dm, ce + .02, th)
     with at((0, 0, 0), 180):
         wall(-W, W, dm, ce, -yb, th, tint=PL, tint_in=PLIN, holes=[(-2.6, -.8, fl, fl + 2.2)], solid=[(.6, 2.8, 1.3, 2.6)]); frame(-W, W, dm, ce, -yb, (-W, W, .47), (2.84, 3.2), th=th); planks(-.66, 3.17, dm, 1.2, -yb, .22, .03); planks(-3.17, -2.76, dm, 2.7, -yb, .2, .03); lattice(.6, 2.8, 1.3, 2.6, -yb - .02, rails=(.5,), pitch=.095); inwin(.6, 2.8, 1.3, 2.6, -yb + th, 3); box(.5, 2.9, -yb - .08, -yb, 1.21, 1.3, tint=1.1); doorway(2, -2.6, fl, -yb, 1.72, lattice_=False); box(-2.7, -.7, -yb - .5, -yb, fl - .2, fl - .02, tint=1.2, col=True)
         shed_roof((0, -yb - 1.0, 0), 0, W + .4, 1.34, 2.98, .58, 1.0, seed=31, brackets=(-3.1, .47, 3.1), tile_n=8, ice=4)
@@ -32,7 +74,7 @@ def machiya_a():
     # ---- upper floor
     yu = yf + .34; w1, w2 = (-2.6, -.1, 4.12, 5.14), (.1, 2.6, 4.12, 5.14); wall(-W, W, ce, zt, yu, th, tint=PL, tint_in=PLIN, solid=[w1, w2]); frame(-W, W, ce, zt, yu, (-W, -2.75, 0, 2.75, W), (3.72, 5.4), th=th); upper_window(*w1, yu, 2); upper_window(*w2, yu, 2, gt=(.8, .66, .5)); inwin(*w1, yu + th, 3, 3); inwin(*w2, yu + th, 3, 3)
     for rz in (90, -90):
-        with at((0, cy, 0), rz): l = L / 2 - .3; wall(-l, l, ce + .02, zt - .05, -W, th, tint=PL, tint_in=PLIN); frame(-l, l, ce + .02, zt - .05, -W, (-l, -l / 3, l / 3, l), (4.5,), th=th, nails=False); planks(-l, l, ce + .02, 4.45, -W, .24, .025, battens=True)
+        with at((0, cy, 0), rz): l = L / 2 - .3; upper_side(l, ce + .02, 4.45, zt - .05, -W, th, 4.5, rz, UP_A[rz > 0])
     gable_roof((0, cy, 0), 0, W + .45, L / 2 + .55, 5.42, 2.15, over=.9, seed=3, lift=.12, slides=(((-1.9, .5, .75),), ((1., .7, .6),)), posts=(0, .36, -.36), col_th=.2)
     chochin((.33, yf - .7, 2.86), .17, .46, (1, .45, .22), anchor_i=1)
     if S.lod: return
@@ -53,7 +95,7 @@ def machiya_b():
     wall(-W, W, dm, ce, yf, th, tint=PL, tint_in=PLIN, holes=[(dx, dx + 1.8, dm, dm + 2.2)], solid=[WL, WR]); frame(-W, W, dm, ce, yf, (-W, W, .5), (2.68, 3.12), th=th); planks(-3.97, -1.66, dm, .85, yf, .2, .03); planks(.56, 3.97, dm, .95, yf, .2, .03)
     lattice(*WL, yf - .03, pitch=.1, bar=.045, rails=(.5,)); lattice(.7, 2.27, .95, 2.5, yf - .03, pitch=.075, rails=(.33, .67)); lattice(2.27, 3.85, .95, 2.5, yf - .03, pitch=.075, rails=(.33, .67), gt=(.85, .74, .6)); [box(a - .06, b + .06, yf - .1, yf, z - .09, z, tint=1.1, col=True) for a, b, z in ((-3.85, -1.85, .85), (.7, 3.85, .95))]; [inwin(*q, yf + th, n) for q, n in ((WL, 3), (WR, 4))]; doorway(1, dx, dm, yf, 1.72)
     for rz in (90, -90):
-        with at((0, cy, 0), rz): side_wall(L, -W, dm, 2.05, ce + .02, th, posts=(-L / 2, -L / 4, 0, L / 4, L / 2), seed=rz + 1, win=(.18, 1.4, 2.2, 2.95) if rz < 0 else None)
+        with at((0, cy, 0), rz): side_b(rz, L, -W, dm, ce + .02, th)
     with at((0, 0, 0), 180):
         wall(-W, W, dm, ce, -yb, th, tint=PL, tint_in=PLIN, holes=[(1.2, 3.0, fl, fl + 2.2)], solid=[(-3.2, .4, 1.3, 2.6)]); frame(-W, W, dm, ce, -yb, (-W, W, .8), (2.84, 3.2), th=th); planks(-3.97, .7, dm, 1.2, -yb, .22, .03); planks(3.16, 3.97, dm, 2.7, -yb, .2, .03); lattice(-3.2, -1.4, 1.3, 2.6, -yb, pitch=.095); lattice(-1.4, .4, 1.3, 2.6, -yb, pitch=.095); inwin(-3.2, .4, 1.3, 2.6, -yb + th, 5); box(-3.3, .5, -yb - .08, -yb, 1.21, 1.3, tint=1.1); doorway(2, 1.2, fl, -yb, -1.72, lattice_=False); box(1.1, 3.1, -yb - .5, -yb, fl - .2, fl - .02, tint=1.2, col=True)
         shed_roof((0, -yb - .95, 0), 0, W + .4, 1.2, 3.02, .52, .95, seed=32, brackets=(-3.9, .8, 3.9), tile_n=8, ice=4)
@@ -68,7 +110,7 @@ def machiya_b():
     [inwin(*q, yu + th, 2, 4) for q in ub]; doorway(3, -1.95, zb, yu, 1.72, lattice_=False, h=hu)
     yc = (yu + yb - .2) / 2; l = (yb - .2 - yu) / 2
     for rz in (90, -90):
-        with at((0, yc, 0), rz): wall(-l, l, ce + .02, zt - .08, -W, th, tint=PL, tint_in=PLIN); frame(-l, l, ce + .02, zt - .08, -W, (-l, -l / 3, l / 3, l), (4.6,), th=th, nails=False); planks(-l, l, ce + .02, 4.55, -W, .24, .025, battens=True)
+        with at((0, yc, 0), rz): upper_side(l, ce + .02, 4.55, zt - .08, -W, th, 4.6, rz + 1, UP_B[rz > 0])
     for x in (-W + .1, W - .1): box(x - .07, x + .07, yf + .04, yf + .18, zb, 5.8, tint=1.05)
     box(-W, W, yf + .05, yf + .17, 5.65, 5.81, tint=1.1)
     irimoya_roof((0, yc, 0), 0, W + .62, l + 1.2, 5.78, 2.05, 1.35, over=1.0, k=.3, lift=.22, seed=5, slides=(((1.6, .6, .5),), (), (), ()), lr=2., col_th=.2, gz=.03)
@@ -93,7 +135,7 @@ def machiya_c():
     zt = 5.0; wall(-W, W, ce, zt + .1, yf + .06, .1, inn=None, tint=PL, col=False); frame(-W, W, ce, zt + .1, yf + .06, (-W, -1.5, 1.5, W), (3.72, zt), both=False); upper_window(-1.4, 1.4, 3.95, 4.88, yf + .06, 2)
     for rz in (90, -90):
         with at((0, cy, 0), rz):
-            sw = (-1.4, -.4, 2.2, 2.95) if rz > 0 else (.45, 1.5, 2.2, 2.95); wall(-L / 2, L / 2, dm, zt + .3, -W, th, tint=PL, tint_in=PLIN, solid=[sw], col=False); cbox(-L / 2, L / 2, -W, -W + .2, dm, ce); planks(-L / 2, L / 2, dm, 2.05, -W, .24, .03, battens=True); frame(-L / 2, L / 2, dm, zt + .3, -W, (-L / 2, -L / 4, 0, L / 4, L / 2), (2.07, 3.3), th=th, nails=False); lattice(*sw, -W + .02, rails=(.5,)); inwin(*sw, -W + th, 2, 2); upper_window(.7, 1.9, 4.05, 4.75, -W, 1); loaf([(-L / 2 + .1, -W - .045, 2.125), (L / 2 - .1, -W - .045, 2.125)], .05, .05, seed=rz, over=.012)
+            sw = (-1.4, -.4, 2.2, 2.95) if rz > 0 else (.45, 1.5, 2.2, 2.95); wall(-L / 2, L / 2, dm, zt + .3, -W, th, out=None, tint_in=PLIN, solid=[sw], col=False); cbox(-L / 2, L / 2, -W, -W + .2, dm, ce); side_c(rz, L, -W, dm, zt + .3, sw); frame(-L / 2, L / 2, dm, zt + .3, -W, (-L / 2, -L / 4, 0, L / 4, L / 2), (2.07, 3.3), th=th, nails=False); lattice(*sw, -W + .02, rails=(.5,)); inwin(*sw, -W + th, 2, 2); upper_window(.7, 1.9, 4.05, 4.75, -W, 1); loaf([(-L / 2 + .1, -W - .045, 2.125), (L / 2 - .1, -W - .045, 2.125)], .05, .05, seed=rz, over=.012)
     with at((0, 0, 0), 180): wall(-W, W, dm, ce, -yb, th, tint=PL, tint_in=PLIN, holes=[(.15, 1.95, fl, fl + 2.2)]); wall(-W, W, ce, zt + .1, -yb, th, inn=None, tint=PL, col=False); planks(-W + .07, 0, dm, 2.05, -yb, .22, .03, battens=True); frame(-W, W, dm, zt + .1, -yb, (-W, W), (2.95, 3.8, zt), th=th); lattice(-1.5, -.4, 3.95, 4.7, -yb - .055); doorway(2, .15, fl, -yb, -1.72, lattice_=False); box(.05, 2.05, -yb - .5, -yb, fl - .2, fl - .02, tint=1.2, col=True); shed_roof((1.05, -yb - .8, 0), 0, 1.25, .84, 2.86, .3, .8, seed=33, brackets=(-1.05, 1.05), tile_n=8, T=.14)
     cbox(-W, W, yf, yb, ce, zt + .5)
     gable_roof((0, cy, 0), 90, L / 2 + .55, W + .55, 4.82, 1.75, over=.55, verge=.55, seed=4, lift=.1, zb=zt, posts=(0, .45, -.45), slides=(((1.5, .6, .7),), ()))
@@ -103,6 +145,15 @@ def machiya_c():
     raised_floor(xi, y0, ys, y1, dm, fl, tint=(1.0, .99, .95)); ceiling(-xi, xi, y0, y1, ce, 6, .16, along='x'); [box(-xi, xi, y - .11, y + .11, 3.04, 3.27, tint=1.25) for y in (ys, 1.4)]
     for x in (-xi, xi): [box(x - .08, x + .08, y - .08, y + .08, dm, ce, tint=1.2) for y in (ys, 1.4)]
     anchor('anchor_room', (0, cy, (dm + ce) / 2), half=(xi + .1, L / 2 - th + .1, (ce - dm) / 2 + .05)); anchor('anchor_smoke', (.8, 1.2, 6.7))
+
+
+def side_kura(rz, a, y, z0, z1):
+    """lime over clay: no timber breaks it up, so the water, the cracks and the mason's repairs do"""
+    R = {90: ((-1.9, 2.55, .06, .9, .3), (.7, 2.55, .05, .7, .3), (-.36, 3.6, .07, .9, .3), (.38, 3.6, .07, .7, .3), (1.6, z1, .3, 1.6, .22)), -90: ((-.7, 2.55, .06, .9, .3), (1.9, 2.55, .05, .7, .3), (.36, 3.6, .07, 1., .3), (-1.7, z1, .3, 1.8, .22)), 180: ((-1.2, z1, .25, 2., .25), (.9, z1, .15, 1.4, .25))}[rz]
+    bay(-a, a, z0, z1, y, (1.04, 1.03, 1.01), PLAIN, R, foot=.2, cell=.2)
+    if rz == 90: crack([(-.42, 3.62), (-.75, 3.3), (-.95, 2.85), (-1.35, 2.6)], y, .013); crack([(-.95, 2.85), (-.85, 2.5), (-1., 2.2)], y, .008); mended(1.35, 2.15, .95, .5, y, 31, (.93, .88, .78)); fallen(-1.75, 1.98, .5, .3, y, 32, (1., .97, .92))
+    elif rz == -90: crack([(.42, 4.4), (.8, 4.6), (1.2, 4.55)], y, .012); crack([(.42, 3.62), (.6, 3.2), (.5, 2.8), (.8, 2.35)], y, .013); mended(-1.4, 3.3, .8, .7, y, 33, (.93, .88, .78)); fallen(1.35, 2.0, .42, .34, y, 34, (1., .97, .92))
+    else: crack([(-.6, 1.8), (-.2, 2.4), (-.35, 3.), (.1, 3.6)], y, .013); mended(1.1, 2.6, .9, .7, y, 35, (.93, .88, .78))
 
 
 def storehouse_a():
@@ -126,7 +177,7 @@ def storehouse_a():
             k += 1
     for rz, hw, hy in ((0, W, D), (90, D, W), (180, W, D), (-90, D, W)):
         with at((0, 0, 0), rz):
-            dr = rz == 0; h = [(-w, w, dm, hd)] if dr else []; top = zt + (.28 if rz in (90, -90) else .1); wall(-hw, hw, dm, top, -hy, th, tint=1.05, tint_in=(1., .95, .87), holes=h, reveal=PLAIN)
+            dr = rz == 0; h = [(-w, w, dm, hd)] if dr else []; top = zt + (.28 if rz in (90, -90) else .1); wall(-hw, hw, dm, top, -hy, th, out=PLAIN if dr else None, tint=1.05, tint_in=(1., .95, .87), holes=h, reveal=PLAIN); dr or side_kura(rz, hw, -hy, dm + NAM, top)
             if dr:
                 for s in (-1, 1):
                     with at((s * (w + .1 + hw) / 2, 0, 0)): namako((hw - w - .1) / 2, -hy)

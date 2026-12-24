@@ -266,6 +266,7 @@ def fitted(keys, roll=0., free=1.):
     return out
 
 
+KNEE_HIPS = {'roll'}                                                       # clips that turn over: knees point in front of the pelvis, not in front of the world
 def solve(p, clip='', t=0.):
     """pose -> {bone: (world rotation relative to rest, head position)} in blender space"""
     R, H = {'root': np.eye(3)}, {'root': np.zeros(3)}
@@ -278,6 +279,7 @@ def solve(p, clip='', t=0.):
         l = s.lower(); f = p['f' + l]; Y = eul(0, f[3]); FR = Y @ eul(f[4], 0, f[6]); piv = (BALL if f[4] > 0 else HEEL) * [m, 1, 1]; ref = A([f[0], .022 - f[1], f[2]]); an = ref + Y @ piv + FR @ (A([0, 0, HEAD['foot_L'][2]]) - piv)
         S0 = H['hips'] + R['hips'] @ (HEAD['thigh_' + s] - HEAD['hips']); la, lb = (np.linalg.norm(HEAD[b] - HEAD[a]) for a, b in ((f'thigh_{s}', f'shin_{s}'), (f'shin_{s}', f'foot_{s}')))
         hy = math.degrees(math.atan2(R['hips'][0, 1] * -1, R['hips'][1, 1])); d = (f[3] - hy + 180) % 360 - 180; ky = math.radians(hy + .55 * d + m * p['k' + l][0]); pole = A([math.sin(ky), -math.cos(ky), .22]); far = (la + lb) * .985
+        if clip in KNEE_HIPS or p['hr'][0] > 100: kh = math.radians(m * p['k' + l][0]); pole = R['hips'] @ A([math.sin(kh), -math.cos(kh), .22])                          # head over heels the heading of the hips jumps by half a turn: the knees follow the pelvis
         if f[2] < .02 and -1 < f[4] < 80 and (an - S0) @ A([math.sin(ky), -math.cos(ky), 0]) < -.05 and np.linalg.norm(an - S0) > far:                                               # the leg is too short: the heel comes off the ground, the ball stays planted
             piv = BALL * [m, 1, 1]; rel = A([0, 0, HEAD['foot_L'][2]]) - piv; base_ = ref + Y @ piv; lo, hi = max(0., f[4]), 82.
             for _ in range(9):

@@ -81,10 +81,10 @@ def hammer_a():
 
 
 def kine_a():
-    """mallet for mochi: the head strikes towards -y"""
-    tube(WL, [(0, 0, -.30), (0, 0, -.1), (0, 0, .47)], [.0185, .0165, .0175], n=10, tint=1.1); rings((0, 0, -.3005), .0175, -1, n=10); g = rnd('kine')
-    with at((0, -.03, .42), rx=90): lathe(WL, [(.056, -.225), (.062, -.215), (.064, -.12), (.058, 0), (.064, .12), (.067, .2), (.061, .232)], n=18, sm=60, tint=np.array([.95, 1.05, 1.05, 1., 1.05, 1.25, 1.45])[:, None] * np.ones(3)); rings((0, 0, .232), .061, 1, n=18, tint=1.35); rings((0, 0, -.225), .056, -1, n=18, tint=1.05); [hoop(IRON, r, z, .004, n=18, k=4, tint=1.8) for r, z in ((.0632, -.17), (.0655, .15))]
-    box(-.007, .007, -.01, .01, .478, .497, WD, ch=.002, tint=1.); grip(); grip((0, 0, -.112), left=True); about(hold='both', foot=.302)
+    """mallet for mochi: the head strikes towards -y; it sits .62 m above the right hand, where the clip mochi_hit (anims_acts_work.py, KL) brings it down on the dough"""
+    tube(WL, [(0, 0, -.24), (0, 0, -.1), (0, 0, .67)], [.0185, .0165, .0175], n=10, tint=1.1); rings((0, 0, -.2405), .0175, -1, n=10); g = rnd('kine')
+    with at((0, -.03, .62), rx=90): lathe(WL, [(.056, -.225), (.062, -.215), (.064, -.12), (.058, 0), (.064, .12), (.067, .2), (.061, .232)], n=18, sm=60, tint=np.array([.95, 1.05, 1.05, 1., 1.05, 1.25, 1.45])[:, None] * np.ones(3)); rings((0, 0, .232), .061, 1, n=18, tint=1.35); rings((0, 0, -.225), .056, -1, n=18, tint=1.05); [hoop(IRON, r, z, .004, n=18, k=4, tint=1.8) for r, z in ((.0632, -.17), (.0655, .15))]
+    box(-.007, .007, -.01, .01, .678, .697, WD, ch=.002, tint=1.); grip(); grip((0, 0, -.112), left=True); about(hold='both', foot=.242)
 
 
 def split_log(half, r=.078, L=.36, seed=0):

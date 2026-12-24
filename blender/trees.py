@@ -18,21 +18,25 @@ class Tree:
     def fold(s, cell, o, d, L, roll=0., droop=.08, centre=None, tint=ONE, drop=.4, **k): return s.card(cell, o, d, L, roll, droop, centre, tint, kind='fold', drop=drop, **k)
     def tuft(s, o, d, L, snow, centre, tint=ONE): return s.card('ros1' if snow else 'ros0', o, d, L, s.rng.uniform(0, 6.28), 0., centre, tint, (0., .06), kind='tuft')
 
-def finish(name, t, budget=(12000, 2400), snow=(.36, .30), sides=((12, 7, 4, 3), (6, 4, 3, 0)), steps=((.32, .34, .40, .42), (1.1, 1.0, 1.3, 9)), voxel=.07, k=.055, amp=.035, rim=(5, 3), ao=1.1, segs=(3, 1), rw=1.15, rh=.035, rcov=1., cardmax=(2000, 420), root=.62, cardscale=1., ridges=(9, 1), colr=.045, base=True, fans=(1, 0), star=(6, 5), grow=.36):
+def finish(name, t, budget=(12000, 2400), snow=(.36, .30), sides=((12, 7, 4, 3), (6, 4, 3, 0)), steps=((.32, .34, .40, .42), (1.1, 1.0, 1.3, 9)), voxel=.07, k=.055, amp=.035, rim=(5, 3), ao=1.1, segs=(3, 1), rw=1.15, rh=.035, rcov=1., cardmax=(2000, 420), root=.62, cardscale=1., ridges=(9, 1), colr=.045, base=True, fans=(1, 0), star=(6, 5), grow=.36, low=None):
     if t.br and base:
         p, R0 = t.br[0].P[1], t.br[0].R[1]
         for i in range(5): a = i * 1.256 + t.H; q = t.rng.uniform(.8, 1.2); t.snow.lump((p[0] + math.cos(a) * R0 * 1.0, p[1] + math.sin(a) * R0 * 1.0, -.12), R0 * 1.0 * q, R0 * 1.2, (.19 + min(R0, .5) * .5) * q, a)
     t0 = time.time(); nodes = []; has = bool(t.snow.B); own = t.bark != 'bark_a'
     if has: t.snow.mesh(voxel, k, amp)
+    if low: zc, vx, kl, per, top = low; near = K.Snow(b for b in t.snow.B if b[0][2] < zc); far = K.Snow(b for b in t.snow.B if b[0][2] >= zc); near.mesh(vx, kl, .008, 4.); print(f'[{name}] lumps near {len(near.B)} far {len(far.B)}'); far.B and far.mesh(voxel, k, amp)          # LOD0: what hangs at the height of the lens is meshed finely, the crown above it more coarsely
     for lod in range(2):
         wood, sn, leaf = K.Buf(), K.Buf(), K.Buf(); more = {}
         for b in t.br:
-            n = sides[lod][min(b.level, 3)]
+            n = sides[lod][min(b.level, 3)]; fine = low and lod == 0 and b.level and b.P[0][2] < zc
             if n < 3 or getattr(b, 'ghost', False): continue
-            K.tube(wood, b, n, steps[lod][min(b.level, 3)], t.wind, own)
+            K.tube(wood, b, max(n, 6) if fine else n, min(steps[lod][min(b.level, 3)], max(.13, b.L / 7)) if fine else steps[lod][min(b.level, 3)], t.wind, own)
             if b.snow > 0 and b.level <= ridges[lod]: K.ridge(sn, b, max(.16, steps[lod][min(b.level, 3)] * (.75 if lod == 0 else 1)), t.wind, rim[lod] if b.level < 2 else max(3, rim[lod] - 1), rw, rh, rcov)
         for f in t.extra: f(lod, wood, sn, leaf, more)
-        if has:
+        if has and low and lod == 0:
+            for S, m in ((near, per * len(near.B)), (far, top * len(far.B))):
+                if S.B: X, F = S.lod(int(m)); N = S.soft(X); sn.add(X, F, X[:, :2] / 4 + X[:, 2:] * .1, N, K.SNOWC(N), t.wind(X))
+        elif has:
             X, F = t.snow.lod(int(budget[lod] * snow[lod])); N = K.vnormals(X, F)
             if lod: N = unit(N + UP * .15)
             sn.add(X, F, X[:, :2] / 4 + X[:, 2:] * .1, N, K.SNOWC(N), t.wind(X))
@@ -114,31 +118,33 @@ def pine_c(name):
     return finish(name, t, **{**PINE, 'budget': (13500, 2400), 'steps': ((.22, .30, .45, .9), (.65, .9, 9, 9))})
 
 RED = lambda X: lerp(A([.47, .49, .55]), A([.17, .19, .22]), sstep(2.6, 6.2, X[:, 2])[:, None])          # the crown shades its own stem
-def sugi_branch(t, q, az, el, L, r0, tn, sag=-.95, lift=.45, parent=.12, snowk=1.):
+def sugi_branch(t, q, az, el, L, r0, tn, sag=-.95, lift=.45, parent=.12, snowk=1., rough=None):
     """one limb of a sugi: it leaves the stem, sags under the snow and lifts its tip; side fronds left and right, tassels hanging below"""
-    r = t.rng; B = path(q, az, el, L, 7, r, sag, .07, lift); t.branch(B, r0, .012, 1 if L > 1.6 else 2, snow=0, parent_r=parent, tint=(.62, .60, .60)); mid = q - UP * .9; top = lambda f: at(B, f); yaw = math.atan2(*(B[-1] - B[0])[1::-1])
+    r = t.rng; B = path(q, az, el, L, 7, r, sag, .07, lift); t.branch(B, r0, .003, 1 if L > 1.6 else 2, collar=1.9, pw=.9, snow=0, parent_r=parent, tint=(.62, .60, .60)); mid = q - UP * .9; top = lambda f: at(B, f); yaw = math.atan2(*(B[-1] - B[0])[1::-1])
     def frond(o, d, l, k=1., cell=None): t.fold(cell or ('cedar_snow' if r.random() < .62 else 'cedar_flat'), o, d, l, r.uniform(-.25, .25), r.uniform(.02, .16), mid, tn * k * r.uniform(.88, 1.08), drop=r.uniform(.35, .65))
     o, d = top(.50 if L > .9 else .15); e = unit(B[-1] - o); frond(o, e, np.linalg.norm(B[-1] - o) + .42 + .12 * L, 1.05, 'cedar_snow'); n = int(round(lerp(1, 4.6, sstep(.6, 2.8, L)))); s = r.choice((-1, 1))
     for i in range(n):
         f = lerp(.24, .80, (i + .5) / n); o, d = top(f + r.uniform(-.04, .04)); a = math.atan2(d[1], d[0])
-        for sd in (-1, 1): l = (L * lerp(.46, .26, f) + .52) * r.uniform(.82, 1.15); b = a + sd * r.uniform(.60, .98); v = pol(b, math.asin(np.clip(d[2], -.9, .9)) * .6 - r.uniform(.05, .30)); frond(o - UP * .02, v, l); (r.random() < .88 and f < .8) and t.snow.lump(o + v * l * .44 + UP * .025, l * .36, .06 + .07 * l, (.04 + .034 * l) * snowk, b, v[2] * .9)
+        for sd in (-1, 1): l = (L * lerp(.46, .26, f) + .52) * r.uniform(.82, 1.15); b = a + sd * r.uniform(.60, .98); v = pol(b, math.asin(np.clip(d[2], -.9, .9)) * .6 - r.uniform(.05, .30)); frond(o - UP * .02, v, l); (r.random() < .88 and f < .8) and t.snow.lump(o + v * l * .44 + UP * .018, l * .34, .065 + .075 * l, (.052 + .040 * l) * snowk, b, v[2])
         s = -s; l = L * .28 + .50; t.card(f'cedar{r.integers(2)}', o - UP * .03, unit(pol(a + s * r.uniform(.2, .6), -r.uniform(.25, .75))), l * 1.05, r.uniform(-.5, .5), .16, mid, tn * r.uniform(.66, .84))
     o = top(.12)[0]; t.card(f'cedar{r.integers(2)}', o - UP * .02, unit(B[-1] - B[1]), L * .92, r.uniform(-.25, .25), .06, mid, tn * .86)
     for f, k in ((.34, .20), (.62, .19), (.88, .12)): c, d = top(f); t.snow.lump(c + UP * .045, L * k * 1.22 + .05, (.075 + .046 * L) * r.uniform(.8, 1.25), (.05 + .022 * L) * r.uniform(.8, 1.3) * snowk, math.atan2(d[1], d[0]), math.asin(d[2]))
-SUGI = dict(budget=(13500, 2400), snow=(.32, .26), segs=(2, 1), colr=.051, sides=((14, 4, 3, 3), (7, 3, 0, 0)), steps=((.6, .9, 1.2, .5), (2.4, 1.8, 9, 9)), k=.045, amp=.012, ao=1.4, root=.55, grow=.36)
+SUGI = dict(low=(4.4, .032, .020, 24, 7), budget=(13500, 2400), snow=(.32, .26), segs=(2, 1), colr=.051, sides=((14, 4, 3, 3), (7, 3, 0, 0)), steps=((.6, .9, 1.2, .5), (2.4, 1.8, 9, 9)), k=.045, amp=.012, ao=1.4, root=.55, grow=.36)
 def cedar(name, seed, H, Rm, n, z0, r0, voxel, shape=.72, el=(-.10, .50), sag=-.95, lift=.45, lean=.05, fork=None, tint=RED, lobes=6, flare=.45, **kw):
     t = Tree(seed, 'leaf_conifer', H, Rm, 'bark_sugi'); r = t.rng; P = A([[0, 0, -.2], [0, 0, .6], [lean, .02, H * .25], [-lean, .04, H * .5], [lean * .6, -.02, H * .75], [0, 0, H - .9]]); P2, _ = K.smooth(P, np.ones(len(P)), 1.); t.trunk = P2; t.branch(P2, r0, .05, 0, snow=0, lobes=lobes, flare=flare, knob=.04, pw=.85, tint=tint); az = r.uniform(0, 6.28); axes = [(P2, z0, H, n, 1.)]
     if fork:          # second leader
         for zf, ang, h2, m in fork: q = onz(P2, zf); F2 = A([q, q + pol(ang, .5) * .55, q + pol(ang) * .95 + UP * (h2 - zf) * .45, q + pol(ang) * 1.02 + UP * (h2 - zf)]); F2, _ = K.smooth(F2, np.ones(4), 1.); t.branch(F2, r0 * .50, .05, 1, snow=0, parent_r=r0 * .6, tint=tint); axes.append((F2, zf + 1.2, h2 + .7, m, .72))
     for Px, a0, Hx, m, k in axes:
         for i in range(m):
-            f = (i + .5) / m; z = lerp(a0, Hx - .75, f ** .94); L = (Rm * k * .98 * (1 - f) ** shape * sstep(-.22, .12, f) + .42) * r.uniform(.78, 1.14); sugi_branch(t, onz(Px, min(z, Px[-1][2])), az, lerp(*el, f ** 1.6) + r.uniform(-.10, .10), L, .018 + .020 * L, ONE * r.uniform(.82, 1.04) * lerp(.86, 1.05, f), sag, lift); az += GA + r.uniform(-.3, .3)
+            f = (i + .5) / m; z = lerp(a0, Hx - .75, f ** .94); pr = float(np.interp(z, Px[:, 2], np.linspace(1, 0, len(Px)) ** .85)) * (r0 if k == 1. else r0 * .5) + .02; L = (Rm * k * .98 * (1 - f) ** shape * sstep(-.22, .12, f) + .42) * r.uniform(.78, 1.14); sugi_branch(t, onz(Px, min(z, Px[-1][2])), az, lerp(*el, f ** 1.6) + r.uniform(-.10, .10), L, .018 + .020 * L, ONE * r.uniform(.82, 1.04) * lerp(.86, 1.05, f), sag, lift, parent=pr); az += GA + r.uniform(-.3, .3)
         for z in np.arange(a0 + .4, Hx - 1.2, .8):          # short shoots close to the stem, so that the light does not run through the crown
             f = (z - a0) / (Hx - a0); w = Rm * k * .16 * (1 - f) ** .8 + .12
             for j in range(4): a = j * 1.571 + z * 2.6; t.fold('cedar_flat', onz(Px, min(z + r.uniform(0, .9), Px[-1][2])) + pol(a) * w * .5, unit(pol(a + r.uniform(-.4, .4), -.7)), Rm * k * .42 * (1 - f) ** .7 + .55, r.uniform(-.4, .4), .1, A([0, 0, z - .5]), ONE * .66, drop=.5, pr=r.random() * .55)
         top = Px[-1]; t.snow.lump(top + UP * .42, .09, .09, .36); t.snow.lump(top + UP * .05, .20, .18, .2)
         for i in range(6): t.fold('cedar_flat' if i % 2 else 'cedar_snow', top - UP * (.30 + .35 * (i % 2)), pol(i * 1.047, 1.22 - .55 * (i % 2)), .80 if i % 2 else .72, r.uniform(-.4, .4), .1, top - UP * .5, drop=.5)
-    for i in range(7): a = r.uniform(0, 6.28); z = lerp(1.9, z0, i / 7); t.branch(path(onz(P2, z), a, .05, r0 + r.uniform(.15, .6), 5, r), .040, .012, 2, snow=0, tint=(.45, .42, .42))
+    for i in range(7):          # last dead twigs under the crown: thin, drooping, pointed, with a brush of old needles
+        a = r.uniform(0, 6.28); z = lerp(min(1.9, z0 * .8), z0, i / 7); q = onz(P2, z); rt = r0 * (1 - z / H) ** .85; l = min(.75, H * .06) * r.uniform(.6, 1.1); Q = path(q, a, .12, rt + l, 6, r, -.75, .08); t.branch(Q, .010 + .014 * l, .002, 2, collar=2.1, snow=0, parent_r=rt, tint=(.45, .42, .42))
+        for g in (.62, .86): o, d = at(Q, g); t.card(f'cedar{r.integers(2)}', o, unit(d - UP * .35), .34 + .30 * l, r.uniform(-.5, .5), .14, q - UP * .5, ONE * r.uniform(.60, .74), pr=.01)
     t.kw = kw; return t if kw.get('raw') else finish(name, t, **{**SUGI, 'voxel': voxel, **kw})
 def cedar_a(name): return cedar(name, 41, 21., 2.95, 66, 4.4, .46, .085)
 def cedar_b(name): return cedar(name, 57, 16., 2.5, 56, 2.9, .36, .075)

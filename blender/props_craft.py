@@ -4,7 +4,7 @@ import numpy as np
 from props_kit import *
 from props_stone import knot, WHITE, RED
 
-MONO = 'stone_mono'; WD = 'wood_dark'; WL = 'wood_light'; WR = 'wood_red'; TAU = 2 * math.pi; IRON = 'metal_dark'; GOLD = 'metal_gold'; STEEL = 'metal_dark'
+MONO = 'stone_mono'; WD = 'wood_dark'; WL = 'wood_light'; WR = 'wood_red'; TAU = 2 * math.pi; IRON = 'metal_dark'; GOLD = 'metal_gold'; STEEL = 'metal_dark'; GLAZE = 'ceramic_glaze'
 LACQ = (.055, .012, .010); BLK = (.022, .02, .022); PAPER = (1.0, .92, .76)
 
 
@@ -27,12 +27,23 @@ def lathe_at(mat, o, d, prof, n=12, tint=1., sm=40):
     grid(mat, np.array([A(*o) + d * z + r * (np.cos(a)[:, None] * u + np.sin(a)[:, None] * v) for r, z in prof]), wrap=True, sm=sm, tint=tint)
 
 
+def nest(X, Y, seed=0):
+    """snow pressed by a heavy thing of half size X, Y that stands on it: dark, shaded hollow, soft rim pushed up around it"""
+    n = 12 if S.lod else 44; a = np.arange(n) / n * TAU; c, s = np.cos(a), np.sin(a); e = .28; ux, uy = np.sign(c) * np.abs(c) ** e, np.sign(s) * np.abs(s) ** e; w = wob(c * 2.2 + seed, s * 2.2, seed); w2 = wob(c * 5 + seed, s * 5, seed + 3)
+    R = [(-.30, .012, .26, 0), (-.12, .012, .28, 0), (-.02, .014, .36, .2), (.035, .036, .62, .5), (.085, .062, .95, 1), (.15, .058, 1., 1), (.23, .024, 1., .7), (.32, -.03, 1., .2)] if not S.lod else [(-.2, .012, .28, 0), (0, .016, .4, 0), (.10, .055, 1., .6), (.28, -.03, 1., 0)]
+    P = np.array([np.c_[ux * (X + d + k * .05 * w), uy * (Y + d + k * .05 * w), z + k * (.022 * w + .010 * w2)] for d, z, t, k in R]); T = np.array([np.outer(np.ones(n), A(t, t * (1 + .06 * (1 - t)), t * (1 + .16 * (1 - t)))) for d, z, t, k in R])
+    grid('snow_cap', P, wrap=True, sm=80, tint=T, ao=.25); c0 = P[0]; add('snow_cap', np.r_[[A(0, 0, .012)], c0], [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)], sm=80, tint=T[0][0], ao=.25)
+
+
 # ------------------------------------------------------------------------------------------------ travel
 def palanquin_a():
     """norimono: lacquered litter with gold fittings and reed blinds, hung from its carrying pole; pole runs along y"""
     X, Y, z0, z1 = .40, .60, .16, 1.02
-    for y in (-.42, .42): beam((-X - .03, y, .1), (X + .03, y, .1), .07, .2, WD, ch=.012, tint=1.3, caps=(1, 1))
-    lacquer(-X - .03, X + .03, -Y - .03, Y + .03, z0 - .02, z0 + .05)
+    # glazed lacquer near the ground: the engine whitens the foot of wood and plaster, the feet would vanish in the snow. They stand 8 cm deep in a pressed, shaded nest
+    for y in (-.42, .42): beam((-X - .05, y, .04), (X + .05, y, .04), .09, .24, GLAZE, ch=.016, tint=(.05, .017, .014), caps=(1, 1))
+    for s in (-1, 1): beam((s * (X - .04), -Y + .02, .075), (s * (X - .04), Y - .02, .075), .06, .07, GLAZE, ch=.012, tint=(.05, .017, .014), caps=(1, 1))
+    box(-X - .03, X + .03, -Y - .03, Y + .03, z0 - .02, z0 + .05, GLAZE, ch=.008, tint=(.06, .018, .015), segs=1)
+    nest(X + .06, Y - .06, 3)
     for s in (-1, 1):
         for e in (-1, 1): beam((s * X, e * Y, z0), (s * X, e * Y, z1), .05, .05, PLAIN, up=(0, -1, 0), ch=.007, tint=LACQ); S.lod or [box(s * X - .03, s * X + .03, e * Y - .03, e * Y + .03, z, z + .06, GOLD, ch=.006, tint=.95) for z in (z0 + .06, z1 - .07)]
         # long sides: lower gold-flecked panel, blind above with a red border

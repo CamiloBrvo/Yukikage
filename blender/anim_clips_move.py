@@ -160,13 +160,12 @@ def roll_pose(t, z):
     """dive on the hands, round back on the ground, feet back under the body, out into a run"""
     a = 360 * sm(-.02, .60, t) ** 1.12; k = sm(.0, .16, t) * (1 - sm(.52, .80, t)); o = sm(.40, .56, t); g = 1 - sm(.0, .2, t)
     p = P(STAND, hp=(-.02 * k, -.02 * k, z), hr=(a + 8 * (1 - k), 0, 10 * k * (1 - o)), sp=(8 + 78 * k * (1 - .45 * o), 0, -8 * k), hd=(a + 6 + k * (112 - 66 * o), 0, 0), al=(-10 * (1 - k) + 96 * k - 40 * o * k, 20, 30 * k, 40 + 36 * k + 14 * o * k, 20, 0, 0), ar=(20 * (1 - k) + 96 * k - 40 * o * k, 22, 30 * k, 40 + 36 * k + 14 * o * k, 20, 0, 0), cl=(4 * k, 16 * k), cr=(4 * k, 16 * k), gl=(.35,), gr=(.35,), kl=(10,), kr=(10,))
-    q = P(p, fl=on_hips(p, 'L', (.10, .27, -.40), 16), fr=on_hips(p, 'R', (-.10, .20, -.36), 22)); i, e = 1 - sm(.05, .20, t), sm(.44, .57, t); w = max(i, e)
+    turn = lambda x: -360 if a + x > 270 else 0                              # past three quarters of the turn the soles are counted from the ground again
+    q = P(p, fl=on_hips(p, 'L', (.10, .27, -.40), 16 + turn(16)), fr=on_hips(p, 'R', (-.10, .20, -.36), 22 + turn(22))); i, e = 1 - sm(.05, .20, t), sm(.44, .57, t); w = max(i, e)
     if w > 0:                                                              # feet on the ground before and after the turn; the ground runs back under them
         v = 4.9; x = max(0., t - .57)
-        G = dict(fl=(.09, .10 - v * t, .0, 4, min(78, 480 * t), 0, 0), fr=(-.09, .32 - v * t, 0., -4, min(60, 380 * max(0, t - .04)), 0, 0)) if t < .35 else dict(fl=(.09, .05 + 2.2 * (t - .57), .02 + 1.1 * x * (t > .57), 4, 360 + 24 + 90 * x, 0, 0), fr=(-.09, .30 - v * .72 * (t - .57), 0, -4, 360 + max(0, t - .60) * 170, 0, 0))
+        G = dict(fl=(.09, .10 - v * t, .0, 4, min(78, 480 * t), 0, 0), fr=(-.09, .32 - v * t, 0., -4, min(60, 380 * max(0, t - .04)), 0, 0)) if t < .35 else dict(fl=(.09, .05 + 2.2 * (t - .57), .02 + 1.1 * x * (t > .57), 4, 24 + 90 * x, 0, 0), fr=(-.09, .30 - v * .72 * (t - .57), 0, -4, max(0, t - .60) * 170, 0, 0))
         for f in ('fl', 'fr'): q[f] = tuple(x + (y - x) * w for x, y in zip(q[f], G[f]))
-    for f in ('fl', 'fr'):
-        if q[f][4] > 270: q[f] = (*q[f][:4], q[f][4] - 360, *q[f][5:])
     return q
 RZ = None
 def roll(t):

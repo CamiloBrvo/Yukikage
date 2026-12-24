@@ -3,6 +3,7 @@ their picture, ray-traced occlusion, LODs and the GLB writer. Blender space, z u
 import bpy, os, math, json, struct, numpy as np, openvdb
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 import trees_tex as T
 A = np.array; UP = A([0, 0, 1.]); lerp = T.lerp; sstep = T.sstep
 def unit(v): return v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-12)
@@ -75,7 +76,7 @@ def ridge(buf, b, step, wind, prof=5, w=1.15, h0=.035, cover=1., minflat=.42):
 
 class Snow:
     """smooth union of flattened lumps (centre, radii along/across/up, yaw, pitch)"""
-    def __init__(s): s.B = []
+    def __init__(s, B=None): s.B = [] if B is None else list(B)
     def lump(s, c, a, b, h, yaw=0., pitch=0.): s.B.append((A(c, float), a, b, h, yaw, pitch))
     def mesh(s, h=.07, k=.055, amp=.035, freq=2.6):
         lo = np.min([b[0] - max(b[1:4]) * 1.15 for b in s.B], 0) - 4 * h; hi = np.max([b[0] + max(b[1:4]) * 1.15 for b in s.B], 0) + 4 * h; n = np.ceil((hi - lo) / h).astype(int) + 1; acc = np.zeros(n, np.float32)
@@ -88,6 +89,13 @@ class Snow:
         vol = np.einsum('ij,ij->i', P[F[:, 0]], np.cross(P[F[:, 1]], P[F[:, 2]])).sum(); s.hi = (P, F[:, ::-1]) if vol < 0 else (P, F); return s.hi
     def lod(s, target):
         P, F = s.hi; out = decimate(P, F, target); return out
+    def soft(s, P):
+        """normals of the fine mesh at the points of a reduced one: few triangles, still round"""
+        if not hasattr(s, 'kd'):
+            X, F = s.hi; s.nh = vnormals(X, F); s.kd = KDTree(len(X))
+            for i, x in enumerate(X): s.kd.insert(x, i)
+            s.kd.balance()
+        return unit(A([np.mean([s.nh[i] for _, i, _ in s.kd.find_n(p, 4)], 0) for p in P]))
 def decimate(P, F, target):
     me = bpy.data.meshes.new('d'); me.from_pydata(P.tolist(), [], F.tolist()); ob = bpy.data.objects.new('d', me); bpy.context.scene.collection.objects.link(ob); md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = min(1, target / len(F)); md.use_collapse_triangulate = True; bpy.context.view_layer.update()
     e = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); X = np.empty(len(e.vertices) * 3); e.vertices.foreach_get('co', X); t = np.empty(len(e.loops), np.int32); e.loops.foreach_get('vertex_index', t); bpy.data.objects.remove(ob); bpy.data.meshes.remove(me); X, t = X.reshape(-1, 3), t.reshape(-1, 3); a = np.linalg.norm(np.cross(X[t[:, 1]] - X[t[:, 0]], X[t[:, 2]] - X[t[:, 0]]), axis=1) > 1e-6; return X, t[a]

@@ -325,7 +325,7 @@ def mortar_bare_a():
     with at((-.13, .05, .57), rz=-24): M = np.linalg.inv(S.xf[-1])      # the frame of the mallet in props_life.mortar_a
     def gone(op): P = op[1].reshape(-1, 3); q = P @ M[:3, :3].T + M[:3, 3]; mallet = op[0] == WL and q[:, 0].min() > -.08 and np.abs(q[:, 1]).max() < .15 and q[:, 2].min() > -.09; return mallet or (op[0] == PLAIN and np.hypot(P[:, 0] + .25, P[:, 1] - .05).max() < .22)
     n = len(S.ops); S.ops = [o for o in S.ops if not gone(o)]; assert n - len(S.ops) == 5, f'mortar_a has changed: {n - len(S.ops)} pieces taken away instead of 5 (shaft and its two ends, head, rice)'
-    mark('anchor_dough', (-.25, .05, .432)); about(foot=0, _bake=.7); S.col = []      # the collider of the mortar_a stays in the world
+    mark('anchor_dough', (-.25, .05, .455)); about(foot=0, _bake=.7); S.col = []      # the collider of the mortar_a stays in the world
 def mochi_plate_a():
     """tray of round cakes; cake_1..6 go one by one"""
     box(-.17, .17, -.11, .11, .012, .022, PLAIN, ch=.002, tint=(.30, .028, .02)); [box(*q, .012, .036, PLAIN, ch=.003, tint=(.34, .03, .022)) for q in ((-.176, -.168, -.116, .116), (.168, .176, -.116, .116), (-.176, .176, -.116, -.108), (-.176, .176, .108, .116))]; [box(x - .01, x + .01, -.09, .09, 0, .012, PLAIN, ch=.002, tint=BLACK) for x in (-.12, .12)]
