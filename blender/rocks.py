@@ -12,7 +12,7 @@ ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; OPT = di
 ROOT = os.path.dirname(HERE); TILE = {'rock_granite': 2., 'rock_slate': 4., 'rock_basalt': 2.5}
 # block of pixels of every asset in its atlas (width, height); a = cliffs, b = stones
 ATLAS = {'a': {n: (512, 1024) for n in ('cliff_a', 'cliff_b', 'cliff_c', 'cliff_d', 'basalt_wall_a', 'gorge_wall_a')} | dict(cave_a=(512, 512), basalt_wall_b=(256, 512), arch_a=(256, 512)),
-         'b': dict(rock_a=(1024, 512), rock_b=(512, 512), rock_c=(512, 512), rock_d=(512, 512), basalt_stub_a=(256, 512), boulder_river_a=(512, 512), boulder_giant_a=(512, 512), scree_a=(256, 512), scree_b=(512, 512), riverstones_a=(512, 256), pebbles_a=(512, 256))}
+         'b': dict(rock_a=(512, 512), rock_b=(512, 512), rock_c=(256, 512), rock_d=(512, 512), basalt_stub_a=(256, 512), boulder_river_a=(256, 512), boulder_giant_a=(512, 512), scree_a=(256, 512), scree_b=(512, 512), riverstones_a=(512, 256), pebbles_a=(512, 256))}
 BLOCK = {n: (a, *s) for a, d in ATLAS.items() for n, s in d.items()}
 
 

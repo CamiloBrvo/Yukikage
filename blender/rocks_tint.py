@@ -7,7 +7,7 @@ srgb = lambda l: np.where(l <= .0031308, l * 12.92, 1.055 * np.maximum(l, 1e-6) 
 # asset: (brightness against the ground, contrast of the baked tones, share of their own hue)
 face = lambda n: 'basalt_face' if n.startswith('basalt') else 'cliff_face'
 SKIN = dict(basalt_wall_a=(.88, 1.25, .45), basalt_wall_b=(.88, 1.25, .45), basalt_stub_a=(.88, 1.25, .45), cliff_a=(1., .92, .5), cliff_b=(1., .92, .5), cliff_c=(1., .92, .5), cliff_d=(1., .92, .5), gorge_wall_a=(1., .92, .5), arch_a=(1., .92, .5), cave_a=(1.45, .75, .4),
-            rock_b=(1., .92, .5), rock_d=(1., .92, .5), boulder_giant_a=(1.05, 1., .5), scree_a=(1., .9, .5), scree_b=(1., .9, .5))
+            rock_b=(1., .92, .5), rock_d=(1., .92, .5), boulder_giant_a=(1.05, 1., .5), scree_a=(1., .9, .5), scree_b=(1., .9, .5), rock_a=(1.15, .9, .5), rock_c=(1.15, .9, .5), boulder_river_a=(1.05, .95, .5))
 
 
 def means(L):

@@ -78,7 +78,7 @@ def bodice(body, side):
 
 # ---------------------------------------------------------------- skirt
 A0, A1 = 36, 324                                                                     # opening in front: from 36 degrees on his left round the back to 324 (0 front, 90 his left, 180 back)
-CUTS = [(188, .50)]                                                                  # the slit of the back: angle, start 0..1
+CUTS = [(188, .30)]                                                                  # the slit of the back: angle, start 0..1
 #        crest angle, fullness, drift of the crest towards the hem (degrees), height where the fold is born
 FOLD = [(40, .55, -3, .10), (64, 1.05, 5, .00), (97, .80, -4, .22), (121, 1.10, 3, .00), (150, .80, 7, .26), (172, 1.15, 3, .00), (204, 1.10, -3, .00), (229, 1.20, -6, .00), (252, .65, 4, .28), (280, 1.10, -3, .00), (305, .75, 4, .18), (321, .55, 3, .06)]
 LEN = [(36, .545), (56, .488), (84, .548), (110, .505), (138, .560), (165, .585), (186, .540), (191, .615), (214, .590), (236, .515), (262, .565), (290, .500), (324, .555)]      # length of the cloth: the hem goes up and down
@@ -93,7 +93,7 @@ def crest(P):
 SAG = (.03, .03)                                                                     # crests follow the thigh less than the valleys (share taken away / given): when he sits or lunges the pleats sink and lean on each other, and the valleys stay outside the leg
 def w_skirt(P):
     """thigh share as a function of the angle around the body, constant from the hip down: each fold stays one straight fall of cloth whatever the leg does. On the hip the cloth moves exactly as the trousers under it. The rest goes to the spring chains"""
-    x, y, z = P.T; r = np.hypot(x, y - .008) + 1e-6; c, s = -(y - .008) / r, x / r; an = np.degrees(np.arctan2(np.abs(s), c)); B = H.w_leg(P * V(1, 1, 0) + V(0, 0, 1) * np.maximum(z, .62)[:, None], knee=.095, hip=(1.0, .78), split=.05); k = ss(.93, .74, z); f = 1 - k * (1 - np.interp(an, *SH_ANG)); cr = crest(P); sg = ss(28, 60, an) * ss(170, 135, an) * k; f = np.clip(f - sg * (SAG[0] * cr - SAG[1] * (1 - cr)), 0, 1); lo = ss(.86, .72, z) * ss(100, 150, an); wd = np.interp(an, [0, 90, 180], [.05, .05, .10]) * (1 - lo) + SPLIT * lo; L = ss(-wd, wd, x + .029 * lo);                    # under the start of the slit each back panel belongs to its own leg
+    x, y, z = P.T; r = np.hypot(x, y - .008) + 1e-6; c, s = -(y - .008) / r, x / r; an = np.degrees(np.arctan2(np.abs(s), c)); B = H.w_leg(P * V(1, 1, 0) + V(0, 0, 1) * np.maximum(z, .62)[:, None], knee=.095, hip=(1.0, .78), split=.05); k = ss(.93, .74, z); f = 1 - k * (1 - np.interp(an, *SH_ANG)); cr = crest(P); sg = ss(28, 60, an) * ss(170, 135, an) * k; f = np.clip(f - sg * (SAG[0] * cr - SAG[1] * (1 - cr)), 0, 1); lo = LOW[2] * ss(LOW[0], LOW[1], z) * ss(100, 150, an); wd = np.interp(an, [0, 90, 180], [.05, .05, BACKW]) * (1 - lo) + SPLIT * lo; L = ss(-wd, wd, x + .139 * r * lo);                    # under the start of the slit each back panel belongs to its own leg
     th = B[:, H.BI['thigh_L']] + B[:, H.BI['thigh_R']]; W = np.zeros_like(B)
     W[:, H.BI['thigh_L']] = th * f * L; W[:, H.BI['thigh_R']] = th * f * (1 - L); rest = th * (1 - f); W[:, H.BI['hips']] = 1 - th; l2 = ss(.84, .62, z); side = np.where(an < 90, ss(40, 78, an), ss(152, 108, an))
     for b, q in ((('coatF1', 'coatF2'), (1 - side) * (an < 90)), (('coatB1', 'coatB2'), (1 - side) * (an >= 90)), (('coatS1_L', 'coatS2_L'), side * (x > 0)), (('coatS1_R', 'coatS2_R'), side * (x <= 0))): W[:, H.BI[b[0]]] += rest * q * (1 - l2); W[:, H.BI[b[1]]] += rest * q * l2
@@ -101,7 +101,8 @@ def w_skirt(P):
 SH_ANG = ([0, 45, 80, 110, 140, 165, 180], [1., 1., .97, .92, .82, .70, .60])             # version 6: the panels ride on the thigh, so that it no longer comes out at the back in a lunge
 
 
-SPLIT = .03
+BACKW = .10
+SPLIT, LOW = .03, (.86, .72, 1.)                                                     # half width of the change from one leg to the other beside the slit; heights where it narrows, and how much
 
 
 def four(W):
