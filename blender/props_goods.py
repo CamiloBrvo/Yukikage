@@ -309,15 +309,15 @@ def campfire_a():
 
 def blanket(f, v0, v1, lo, hi, h, seed=0, m=22, rag=.05, thin=.35):
     """snow left on tent cloth f(u, v): from the edge u = lo(v) down to the thick lower lip u = hi(v); a negative u is the other slope, the snow then saddles the ridge. thin = thickness at the upper edge"""
-    m = 7 if S.lod else m; q = np.linspace(0, 1, m); v = v0 + (v1 - v0) * (.5 - .5 * np.cos(q * np.pi)) if m > 7 else v0 + (v1 - v0) * q; end = np.sqrt(np.clip(1 - np.abs(2 * q - 1) ** 5, 0, 1)); n0, n1 = (rag * (wob(v * 9 + k, v * 0, seed + k) + .6 * wob(v * 31, v * 0 + k, seed + 3 + k)) for k in (0, 1)); a, b = lo(v) + n0, hi(v) + n1; c = (a + b) / 2; a, b = c + (a - c) * (.25 + .75 * end), c + (b - c) * (.25 + .75 * end); saddle = float(np.mean(a)) < 0
-    T = [(0, -.03), (-.004, .42), (.03, .82), (.10, 1.), (.3, 1.), (.5, 1.05), (.7, 1.), (.90, 1.), (.97, .82), (1.004, .42), (1., -.03)] if not S.lod else [(0, -.03), (.06, .85), (.5, 1.05), (.94, .85), (1., -.03)]; P = []
+    m = 9 if S.lod else m; q = np.linspace(0, 1, m); v = v0 + (v1 - v0) * (.5 - .5 * np.cos(q * np.pi)) if m > 9 else v0 + (v1 - v0) * q; end = np.sqrt(np.clip(1 - np.abs(2 * q - 1) ** 5, 0, 1)); n0, n1 = (rag * (wob(v * 9 + k, v * 0, seed + k) + .6 * wob(v * 31, v * 0 + k, seed + 3 + k)) for k in (0, 1)); a, b = lo(v) + n0, hi(v) + n1; c = (a + b) / 2; a, b = c + (a - c) * (.25 + .75 * end), c + (b - c) * (.25 + .75 * end); saddle = float(np.mean(a)) < 0
+    T = [(0, -.006), (-.004, .42), (.03, .82), (.10, 1.), (.3, 1.), (.5, 1.05), (.7, 1.), (.90, 1.), (.97, .82), (1.004, .42), (1., -.006)] if not S.lod else [(0, -.03), (.06, .85), (.5, 1.05), (.94, .85), (1., -.03)]; P = []
     for t, z in T:
-        u = np.clip(a + (b - a) * t, -1.02, 1.02); s = np.where(u < 0, -1, 1); p = np.array([f(e, abs(x), y) for e, x, y in zip(s, u, v)]); k = np.clip(u / .12, -1, 1) if saddle else s * 1.; nn = unit(np.stack([k * .8, 0 * k, 1.15 - .45 * np.abs(k)], -1)); w = 1 if saddle else thin + (1 - thin) * t ** .7
+        u = np.clip(np.where(t < .5, a * (1 - 2 * t), b * (2 * t - 1)) if saddle else a + (b - a) * t, -1.02, 1.02); s = np.where(u < 0, -1, 1); p = np.array([f(e, abs(x), y) for e, x, y in zip(s, u, v)]); k = np.clip(u / .12, -1, 1) if saddle else np.sign(p[:, 0]); p[:, 2] += .045 * saddle * end * np.clip(1 - np.abs(u) / .09, 0, 1); nn = unit(np.stack([k * .8, 0 * k, 1.15 - .45 * np.abs(k)], -1)); w = 1 if saddle else thin + (1 - thin) * max(t, 0) ** .7
         P.append(p + nn * ((z * h * w if z > 0 else z) * (.35 + .65 * end) * (1 + .22 * wob(u * 8, v * 9, seed + 2)))[:, None])
     P = np.array(P); d = np.cross(P[len(T) // 2, m // 2 + 1] - P[len(T) // 2, m // 2], P[len(T) // 2 + 1, m // 2] - P[len(T) // 2, m // 2]); grid('snow_cap', P, sm=80, flip=bool(d[2] < 0), ao=.55)
 
 
-def heap(x, y, rx, ry, h, seed=0, n=22):
+def heap(x, y, rx, ry, h, seed=0, n=18):
     """slid snow lying on the ground"""
     n = 8 if S.lod else n; a = np.arange(n) / n * TAU; w = 1 + .16 * wob(np.cos(a) * 2.4 + seed, np.sin(a) * 2.4, seed); R = [(1.12, -.05), (1., .02), (.86, .36), (.66, .72), (.4, .95), (.001, 1.)] if not S.lod else [(1.1, -.05), (.75, .6), (.001, 1.)]
     grid('snow_cap', np.array([np.c_[x + rx * k * w * np.cos(a), y + ry * k * w * np.sin(a), (z * h if z > 0 else z) * (1 + .2 * wob(np.cos(a) * 3 * k, np.sin(a) * 3 * k, seed + 1) * (z > .1))] for k, z in R]), wrap=True, sm=80, ao=.4)
@@ -325,7 +325,7 @@ def heap(x, y, rx, ry, h, seed=0, n=22):
 
 def tent_a():
     """field tent of a band that has wintered in it: heavy patched canvas sagging between bent poles, guy ropes and pegs, one door flap rolled up, bedding inside; the snow has slid off in slabs and lies at the foot"""
-    H, X, Y = 2.12, 1.62, 1.55; nx, ny = (4, 3) if S.lod else (12, 19); CL = 'cloth_canvas'; WARM = A(1.04, .98, .87)
+    H, X, Y = 2.12, 1.62, 1.55; nx, ny = (4, 3) if S.lod else (10, 19); CL = 'cloth_canvas'; WARM = A(1.04, .98, .87)
     ridge = lambda v: H - .085 * np.sin(np.pi * v)           # the ridge pole bends under the winter
     def sh(s, u, v):       # u 0 ridge .. 1 ground, v 0 front .. 1 back; pegs at v 0, 1/3, 2/3, 1 pull the hem down and out, the cloth hangs between
         u, v = np.asarray(u, float), np.asarray(v, float); b = np.sin(np.pi * np.clip(u, 0, 1)); m = .5 - .5 * np.cos(6 * np.pi * v); x = X * u - .05 * m * u ** 2 + .012 * b * np.sin(v * 17 + s)
@@ -338,22 +338,22 @@ def tent_a():
         if not S.lod:
             for v in (.25, .5, .75): tube(CL, f(np.linspace(.02, .88, 9), v) + out * .003, .0075, n=3, tint=WARM * .74, caps=False)       # seams
             tube('straw', f(np.full(19, .88), np.linspace(0, 1, 19)) + out * .004, .008, n=4, tint=.8)
-            for i, (u, v, a, b, col, m) in enumerate(((.62, .15, .11, .075, (.10, .15, .27), PLAIN), (.36, .42, .10, .06, (.36, .23, .14), PLAIN), (.40, .88, .10, .055, (.62, .55, .42), PLAIN)) if s > 0 else ((.55, .62, .12, .075, (.42, .13, .09), PLAIN), (.46, .13, .085, .05, (.62, .55, .42), PLAIN), (.40, .42, .10, .055, (.10, .15, .27), PLAIN))):
-                g = lambda p, q, u=u, v=v, a=a, b=b, i=i: f(u + a * p + .10 * a * q, v + b * q - .12 * b * p) + out * .008; U, V = np.meshgrid(np.linspace(-1, 1, 4), np.linspace(-1, 1, 4)); grid(m, g(U, V), flip=s > 0, tint=np.multiply(col, 1.15), sm=80, ao=.6)
-                for t in np.linspace(-.85, .85, 6):      # stitches over the edge
-                    for w in ((t, -1), (t, 1), (-1, t), (1, t)): w = A(*w); d = np.where(np.abs(w) > .99, np.sign(w), 0); p, q = g(*(w - d * .11)) + out * .003, g(*(w + d * .11)) + out * .003; tube(PLAIN, [p, q], .0036, n=3, tint=(.95, .88, .72), caps=False)
+            for i, (u, v, a, b, col) in enumerate(((.62, .15, .11, .075, (.10, .15, .27)), (.36, .42, .10, .06, (.36, .23, .14)), (.40, .88, .10, .055, (.62, .55, .42))) if s > 0 else ((.55, .62, .12, .075, (.42, .13, .09)), (.46, .13, .085, .05, (.62, .55, .42)), (.40, .42, .10, .055, (.10, .15, .27)))):
+                g = lambda p, q, u=u, v=v, a=a, b=b, i=i: f(u + a * p + .10 * a * q, v + b * q - .12 * b * p) + out * .008; U, V = np.meshgrid(np.linspace(-1, 1, 4), np.linspace(-1, 1, 4)); grid(CL, g(U, V), np.stack([U * b * 2.2, V * a * 2.2], -1), flip=s > 0, tint=np.multiply(col, (1.75, 1.95, 2.6)), sm=80, ao=.6)
+                for t in np.linspace(-.82, .82, 5):      # stitches over the edge
+                    for w in ((t, -1), (t, 1), (-1, t), (1, t)): w = A(*w); d = np.where(np.abs(w) > .99, np.sign(w), 0); p, q = g(*(w - d * .11)) + out * .003, g(*(w + d * .11)) + out * .003; c = unit(np.cross(q - p, out)) * .0042; add(CL, [p - c, q - c, q + c, p + c], [(0, 1, 2), (0, 2, 3)], sm=0, tint=(1.7, 1.75, 1.8), ao=0)
         for v in (0., 1 / 3, 2 / 3, 1.):      # hem pegs with their loops
             if S.lod: break
-            g = f(.985, v); e = A(s * (X + .19), g[1], .03); tube('straw', [g + A(0, 0, .035), (g + e) / 2 + A(0, 0, .012), e], .008, n=4, tint=.9); beam(e + A(s * .035, 0, .12), e + A(-s * .03, 0, -.14), .036, .036, WL, up=(0, -1, 0), ch=.007, tint=.95); hoop('straw', .024, 0, .007, 7, o=tuple(e + A(s * .008, 0, .03)), tint=.8)
+            g = f(.985, v); e = A(s * (X + .19), g[1], .03); tube('straw', [g + A(0, 0, .035), (g + e) / 2 + A(0, 0, .012), e], .008, n=4, tint=.9); beam(e + A(s * .035, 0, .12), e + A(-s * .03, 0, -.14), .036, .036, WL, up=(0, -1, 0), ch=.007, tint=.95, segs=1); hoop('straw', .024, 0, .007, 7, o=tuple(e + A(s * .008, 0, .03)), tint=.8)
         for v in (.26, .76):                  # guy ropes from the middle of the slope
-            g = f(.40, v); e = A(s * (X + .42), g[1] + (.12 if v > .5 else -.12), .04); tube('straw', sag(g + out * .01, e, .035, 2 if S.lod else 7), .010, n=4, tint=.95); beam(e + A(s * .05, 0, .16), e + A(-s * .04, 0, -.16), .042, .042, WL, up=(0, -1, 0), ch=.008, tint=.95)
-            if not S.lod: ball(CL, .034, g + out * .012, 8, 5, sq=(1, 1, .8), tint=WARM * .7); [ball('snow_cap', .022, sag(g, e, .035, 9)[k] + A(0, 0, .012), 6, 4, sq=(1.5, .8, .8), ao=.3) for k in (3, 6)]
+            g = f(.40, v); e = A(s * (X + .42), g[1] + (.12 if v > .5 else -.12), .04); tube('straw', sag(g + out * .01, e, .035, 2 if S.lod else 7), .010, n=4, tint=.95); beam(e + A(s * .05, 0, .16), e + A(-s * .04, 0, -.16), .042, .042, WL, up=(0, -1, 0), ch=.008, tint=.95, segs=1)
+            if not S.lod: ball(CL, .034, g + out * .012, 7, 4, sq=(1, 1, .8), tint=WARM * .7); [ball('snow_cap', .022, sag(g, e, .035, 9)[k] + A(0, 0, .012), 5, 3, sq=(1.5, .8, .8), ao=.3) for k in (3, 6)]
         cslab([[sh(s, q, v) + A(0, 0, .045) for q in ((0, .3, .6, 1) if s < 0 else (1, .6, .3, 0))] for v in (0, .5, 1)], .22)
     # door: the left flap is rolled up along its edge and tied, the right one is drawn half aside
     u = np.linspace(.05, .90, 3 if S.lod else 15); e = sh(-1, u, 0.) + A(.035, -.045, -.05); tube(CL, e, .058 + .010 * np.sin(np.arange(len(u)) * 1.9), n=9, tint=WARM * .92)
     if not S.lod:
         d = unit(e[-1] - e[0]); q = unit(np.cross(d, A(0, 1, 0))); [tube(CL, [e[-1] + d * .004 + (q * math.cos(a) + A(0, 1, 0) * math.sin(a)) * .058 * (1 - a / 14) for a in np.linspace(0, 11, 18)], .0065, n=3, tint=WARM * .6)]
-        for k in (2, 6, 11): c = e[k]; tube('straw', [c + (q * math.cos(a) + A(0, 1, 0) * math.sin(a)) * .068 for a in np.linspace(0, TAU, 11)], .009, n=4, tint=.7, caps=False); tube('straw', [c + A(0, -.068, 0), c + A(.02, -.085, -.09), c + A(.035, -.075, -.20)], .007, n=4, tint=.75); tube('straw', [c + A(0, -.068, 0), c + A(-.015, -.09, -.07), c + A(-.03, -.08, -.15)], .007, n=4, tint=.75)
+        for k in (2, 6, 11): c = e[k]; tube('straw', [c + (q * math.cos(a) + A(0, 1, 0) * math.sin(a)) * .068 for a in np.linspace(0, TAU, 9)], .009, n=4, tint=.7, caps=False); tube('straw', [c + A(0, -.068, 0), c + A(.02, -.085, -.09), c + A(.035, -.075, -.20)], .007, n=3, tint=.75); tube('straw', [c + A(0, -.068, 0), c + A(-.015, -.09, -.07), c + A(-.03, -.08, -.15)], .007, n=3, tint=.75)
     k = 3 if S.lod else 9; u = np.linspace(.0, 1, k); a = sh(1, u, 0.); wd = (.10 + .36 * np.sin(np.pi * u) ** .8 * (u > .02) + .28 * u); m = 3 if S.lod else 9; F = np.array([a - np.c_[np.minimum(wd, a[:, 0]) * t, .045 * t + .035 * math.sin(t * 11) * u + .05 * math.sin(math.pi * t) * u, .06 * t * u] for t in np.linspace(0, 1, m)]); grid(CL, F, np.array([np.c_[u * 0 + t * .5, u * 2.7] for t in np.linspace(0, 1, m)]), tint=WARM * .92, sm=80)
     # back panel, bulging a little, with a middle seam
     for u0, u1, m, tn in ((0., .88, CL, .94), (.88, 1., 'fabric_indigo', 1.6)):
@@ -364,13 +364,13 @@ def tent_a():
     for y in (-Y + .06, Y - .1): loft(WL, [(.04, -.16), (.036, H - .05)], ch=.01, bev=0, o=(0, y, 0), tint=1.); cbox(-.1, .1, y - .1, y + .1, -.16, H)
     t = np.linspace(-.08, 1.07, 3 if S.lod else 9); tube(WL, np.c_[t * 0, -Y + 2 * Y * t, ridge(np.clip(t, 0, 1)) - .028], .036, n=7, tint=1.)
     if not S.lod: [hoop('straw', .042, 0, .011, 9, o=(0, -Y + .06, H - .10 - .022 * k), tint=.8) for k in range(3)]
-    for e, x in ((-1, -.95), (-1, .95), (1, -.8), (1, .8)): p = A(0, e * (Y + .10), H - .02); q = A(x, e * (Y + .62), .04); tube('straw', sag(p, q, .03, 2 if S.lod else 8), .010, n=4, tint=.95); beam(q + A(0, e * .05, .16), q + A(0, -e * .04, -.16), .042, .042, WL, up=(1, 0, 0), ch=.008, tint=.95)
+    for e, x in ((-1, -.95), (-1, .95), (1, -.8), (1, .8)): p = A(0, e * (Y + .10), H - .02); q = A(x, e * (Y + .62), .04); tube('straw', sag(p, q, .03, 2 if S.lod else 8), .010, n=4, tint=.95); beam(q + A(0, e * .05, .16), q + A(0, -e * .04, -.16), .042, .042, WL, up=(1, 0, 0), ch=.008, tint=.95, segs=1)
     # snow: broken along the ridge, a few slabs that have not let go yet, the rest on the ground
-    hump = lambda v, c, w: np.exp(-((v - c) / w) ** 2)
-    blanket(sh, .015, .455, lambda v: -.10 - .15 * hump(v, .30, .09), lambda v: .12 + .20 * hump(v, .15, .10), .085, 3); blanket(sh, .50, .985, lambda v: -.13 - .20 * hump(v, .80, .11) - .06 * hump(v, .58, .05), lambda v: .10 + .10 * hump(v, .90, .08) + .16 * hump(v, .63, .07), .095, 8, m=24)
+    hump = lambda v, c, w: np.exp(-((v - c) / w) ** 4)
+    blanket(sh, .015, .47, lambda v: -.13 - .13 * hump(v, .33, .12), lambda v: .13 + .15 * hump(v, .13, .10) + .04 * hump(v, .36, .06), .085, 3); blanket(sh, .50, .985, lambda v: -.12 - .19 * hump(v, .83, .12), lambda v: .12 + .06 * hump(v, .90, .09) + .13 * hump(v, .63, .08), .095, 8, m=24)
     R_, L_ = (lambda e, u, v: sh(1, u, v)), (lambda e, u, v: sh(-1, u, v))      # slabs that stopped at the hem
-    blanket(R_, .38, .93, lambda v: .74 - .20 * hump(v, .52, .09) - .06 * hump(v, .80, .07), lambda v: .93 + 0 * v, .105, 11); blanket(L_, .10, .52, lambda v: .78 - .15 * hump(v, .22, .07), lambda v: .94 + 0 * v, .09, 21, m=18); blanket(L_, .72, .97, lambda v: .60 - .10 * hump(v, .88, .06), lambda v: .80 + .08 * hump(v, .84, .08), .07, 25, m=12)
-    heap(X + .10, .30, .34, .95, .24, 1); S.lod or heap(X + .16, -1.05, .20, .34, .11, 2, 14); heap(-X - .10, -.55, .30, .72, .21, 5); S.lod or heap(-X - .14, .95, .24, .42, .14, 6, 14); S.lod or [ball('snow_cap', r, (x, y, r * .5), 7, 5, sq=(1.1, 1, .8), noise=.2, seed=i, ao=.3) for i, (x, y, r) in enumerate(((X + .52, -.42, .07), (X + .44, .52, .05), (-X - .50, .05, .06), (X + .50, -1.0, .045)))]
+    blanket(R_, .38, .94, lambda v: .78 - .17 * hump(v, .55, .13), lambda v: .94 + 0 * v, .115, 11); blanket(L_, .10, .52, lambda v: .80 - .15 * hump(v, .22, .10), lambda v: .95 + 0 * v, .10, 21, m=18); blanket(L_, .70, .96, lambda v: .62 - .06 * hump(v, .86, .07), lambda v: .80 + .06 * hump(v, .82, .08), .07, 25, m=12)
+    heap(X + .10, .30, .34, .95, .24, 1); S.lod or heap(X + .16, -1.05, .20, .34, .11, 2, 14); heap(-X - .10, -.55, .30, .72, .21, 5); S.lod or heap(-X - .14, .95, .24, .42, .14, 6, 12); S.lod or [ball('snow_cap', r, (x, y, r * .5), 7, 5, sq=(1.1, 1, .8), noise=.2, seed=i, ao=.3) for i, (x, y, r) in enumerate(((X + .52, -.42, .07), (X + .44, .52, .05), (-X - .50, .05, .06), (X + .50, -1.0, .045)))]
     pad(-.028, .028, -Y - .19, -Y - .06, H + .010, .04, .012, .008, 3, step=.1)
     # inside: straw floor, bedding, small chest
     loft('straw', [(1.3, -.03), (1.28, .02), (1.1, .035), (.001, .04)], n=4, ch=.1, bev=0, tint=.9, sm=60, sq=(1.0, 1.05), noise=(.02, .008, 2)); box(-1.0, -.32, -.75, 1.05, .03, .12, 'fabric_indigo', ch=.035, tint=1.8); box(-1.02, -.3, -.3, 1.06, .1, .17, 'fabric_kotatsu', ch=.035, tint=1.); box(-.88, -.44, -.72, -.5, .1, .2, 'straw', ch=.05, tint=1.2) if not S.lod else None

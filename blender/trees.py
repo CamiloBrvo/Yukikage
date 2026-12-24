@@ -24,7 +24,7 @@ def finish(name, t, budget=(12000, 2400), snow=(.36, .30), sides=((12, 7, 4, 3),
         for i in range(5): a = i * 1.256 + t.H; q = t.rng.uniform(.8, 1.2); t.snow.lump((p[0] + math.cos(a) * R0 * 1.0, p[1] + math.sin(a) * R0 * 1.0, -.12), R0 * 1.0 * q, R0 * 1.2, (.19 + min(R0, .5) * .5) * q, a)
     t0 = time.time(); nodes = []; has = bool(t.snow.B); own = t.bark != 'bark_a'
     if has: t.snow.mesh(voxel, k, amp)
-    if low: zc, vx, kl, per, top = low; near = K.Snow(b for b in t.snow.B if b[0][2] < zc); far = K.Snow(b for b in t.snow.B if b[0][2] >= zc); near.mesh(vx, kl, .008, 4.); print(f'[{name}] lumps near {len(near.B)} far {len(far.B)}'); far.B and far.mesh(voxel, k, amp)          # LOD0: what hangs at the height of the lens is meshed finely, the crown above it more coarsely
+    if low: zc, vx, kl, per, top = low; near = K.Snow(b for b in t.snow.B if b[0][2] < zc); far = K.Snow(b for b in t.snow.B if b[0][2] >= zc); near.mesh(vx, kl, .015, 5.); print(f'[{name}] lumps near {len(near.B)} far {len(far.B)}'); far.B and far.mesh(voxel, k, amp)          # LOD0: what hangs at the height of the lens is meshed finely, the crown above it more coarsely
     for lod in range(2):
         wood, sn, leaf = K.Buf(), K.Buf(), K.Buf(); more = {}
         for b in t.br:
@@ -129,7 +129,7 @@ def sugi_branch(t, q, az, el, L, r0, tn, sag=-.95, lift=.45, parent=.12, snowk=1
         s = -s; l = L * .28 + .50; t.card(f'cedar{r.integers(2)}', o - UP * .03, unit(pol(a + s * r.uniform(.2, .6), -r.uniform(.25, .75))), l * 1.05, r.uniform(-.5, .5), .16, mid, tn * r.uniform(.66, .84))
     o = top(.12)[0]; t.card(f'cedar{r.integers(2)}', o - UP * .02, unit(B[-1] - B[1]), L * .92, r.uniform(-.25, .25), .06, mid, tn * .86)
     for f, k in ((.34, .20), (.62, .19), (.88, .12)): c, d = top(f); t.snow.lump(c + UP * .045, L * k * 1.22 + .05, (.075 + .046 * L) * r.uniform(.8, 1.25), (.05 + .022 * L) * r.uniform(.8, 1.3) * snowk, math.atan2(d[1], d[0]), math.asin(d[2]))
-SUGI = dict(low=(4.4, .032, .020, 24, 7), budget=(13500, 2400), snow=(.32, .26), segs=(2, 1), colr=.051, sides=((14, 4, 3, 3), (7, 3, 0, 0)), steps=((.6, .9, 1.2, .5), (2.4, 1.8, 9, 9)), k=.045, amp=.012, ao=1.4, root=.55, grow=.36)
+SUGI = dict(low=(4.4, .030, .024, 32, 6), budget=(13500, 2400), snow=(.32, .26), segs=(2, 1), colr=.051, sides=((14, 4, 3, 3), (7, 3, 0, 0)), steps=((.6, .9, 1.2, .5), (2.4, 1.8, 9, 9)), k=.045, amp=.012, ao=1.4, root=.55, grow=.36)
 def cedar(name, seed, H, Rm, n, z0, r0, voxel, shape=.72, el=(-.10, .50), sag=-.95, lift=.45, lean=.05, fork=None, tint=RED, lobes=6, flare=.45, **kw):
     t = Tree(seed, 'leaf_conifer', H, Rm, 'bark_sugi'); r = t.rng; P = A([[0, 0, -.2], [0, 0, .6], [lean, .02, H * .25], [-lean, .04, H * .5], [lean * .6, -.02, H * .75], [0, 0, H - .9]]); P2, _ = K.smooth(P, np.ones(len(P)), 1.); t.trunk = P2; t.branch(P2, r0, .05, 0, snow=0, lobes=lobes, flare=flare, knob=.04, pw=.85, tint=tint); az = r.uniform(0, 6.28); axes = [(P2, z0, H, n, 1.)]
     if fork:          # second leader

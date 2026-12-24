@@ -6,14 +6,15 @@ from arch_houses_kit import *
 from arch_houses_props import *
 from arch_houses_detail import *
 
-IRON = 'tile_roof'; WD = 'wood_dark'; NEW = (2.5, 2.05, 1.6); OLD = (1.5, 1.42, 1.3)
+IRON = 'tile_roof'; WD = 'wood_dark'; NEW = (2.2, 1.95, 1.68); OLD = (1.5, 1.42, 1.3)
+BAMBOO, ROPE, CLAY = (.5, .43, .29), (.52, .4, .23), (.27, .21, .165)      # on plain plaster, so that these small things add no material (= no draw call) to a house
 
 
 # ------------------------------------------------------------------------------------------------ surfaces
 def bay(x0, x1, z0, z1, y, tint=1., mat='plaster_white', runs=(), holes=(), foot=.16, cell=.16):
-    """one plaster panel with its own tone. runs: (x, z top, width, length, strength) = tracks left by water; holes: windows (x0, x1, z0, z1)"""
+    """one plaster panel with its own tone, 5 mm behind the wall plane because the corner posts of the next wall end in that plane. runs: (x, z top, width, length, strength) = tracks left by water; holes: windows (x0, x1, z0, z1)"""
     q = 9. if S.lod else .5 if S.mid else cell; cut = lambda a, b, v: np.array(sorted({w for c, d in zip(v, v[1:]) for w in np.linspace(c, d, max(1, round((d - c) / q)) + 1)})); X = cut(x0, x1, sorted({x0, x1, *[w for h in holes for w in h[:2] if x0 < w < x1]})); ZZ = cut(z0, z1, sorted({z0, z1, *[w for h in holes for w in h[2:] if z0 < w < z1]}))
-    Vx, Vz = np.meshgrid(X, ZZ); n = len(X); V = np.stack([Vx, np.full_like(Vx, y), Vz], -1).reshape(-1, 3); x, z = V[:, 0], V[:, 2]
+    Vx, Vz = np.meshgrid(X, ZZ); n = len(X); V = np.stack([Vx, np.full_like(Vx, y + .005), Vz], -1).reshape(-1, 3); x, z = V[:, 0], V[:, 2]
     k = 1 - foot * np.exp(-(z - z0) / .16) * (1 + .5 * wob(x * 2.3, z, x0)) + .055 * wob(x * 1.7, z * 1.9, x0 + z0) - .1 * np.exp(-(z1 - z) / .1); k = np.stack([k, k, k], 1)
     for a, t, w, l, s in runs: d = np.clip((t - z) / l, 0, 1); f = s * np.exp(-((x - a - .03 * np.sin(z * 5)) / (w * (.7 + .6 * d))) ** 2) * (z <= t + .02) * (1 - d) ** .7; k = k * (1 - f[:, None] * np.array([.85, .95, 1.1]))
     T = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(len(ZZ) - 1) for i in range(n - 1) if not any(h[0] < (X[i] + X[i + 1]) / 2 < h[1] and h[2] < (ZZ[j] + ZZ[j + 1]) / 2 < h[3] for h in holes)]
@@ -23,6 +24,7 @@ def bay(x0, x1, z0, z1, y, tint=1., mat='plaster_white', runs=(), holes=(), foot
 def weathered(x0, x1, z0, z1, y, w=.24, t=.03, tint=.95, foot=1., seed=0, fresh=(), battens=True):
     """vertical boards of uneven width: silvered by the sun, dark and a little green where the snow lies against them. fresh = numbers of boards that were replaced"""
     if S.lod: plane(WD, x0, x1, z0, z1, y - t, rot=True, tint=tint); return
+    if foot <= 0: add(WD, [(x0, y + .06, z0), (x1, y + .06, z0), (x1, y - t * 1.1, z0), (x0, y - t * 1.1, z0)], [(0, 2, 1), (0, 3, 2)], sm=0, tint=tint * .8); add(WD, [(x0, y - .003, z0), (x1, y - .003, z0), (x1, y - .003, z1), (x0, y - .003, z1)], [(0, 1, 2), (0, 2, 3)], sm=0, tint=.3)      # overhanging boards are seen from below: closed underneath and behind
     g = rnd('wea', x0, z0, seed); n = max(1, round((x1 - x0) / w)); e = np.r_[0, np.cumsum(.72 + .56 * g.random(n))]; e = x0 + e / e[-1] * (x1 - x0); H = z1 - z0; rows = [0, 1] if S.mid and foot <= 0 else [0, min(.5, H * .3) / H, 1] if S.mid else [0, .1 / H, min(.3, H * .2) / H, min(.65, H * .4) / H, 1]
     for i in range(n):
         a, b = e[i], e[i + 1]; new = i in fresh; tn = np.array(NEW if new else 1., float) * (tint if not new else .8) * (1 + .22 * (g.random() * 2 - 1)); silver = 0 if new else g.random() ** 2 * .5; tn = tn * (1 + silver * np.array([.75, .8, .85])); wet = (.3 + .25 * g.random()) * foot; hi = .75 + .6 * g.random(); u, v = g.random(2) * 2; P, uv, c = [], [], []
@@ -36,7 +38,7 @@ def weathered(x0, x1, z0, z1, y, w=.24, t=.03, tint=.95, foot=1., seed=0, fresh=
 
 
 # ------------------------------------------------------------------------------------------------ accidents
-def blob(cx, cz, w, h, seed, n=18, rough=.3):
+def blob(cx, cz, w, h, seed, n=26, rough=.34):
     g = rnd('blob', cx, cz, seed); a = np.arange(n) / n * 2 * math.pi; r = 1 + rough * (g.random(n) - .6) + .14 * np.sin(2 * a + g.random() * 6) + .1 * np.sin(3 * a + g.random() * 6); return np.stack([cx + w / 2 * r * np.cos(a), cz + h / 2 * r * np.sin(a)], 1)
 
 
@@ -54,27 +56,28 @@ def fallen(cx, cz, w, h, y, seed=0, wall_=(.9, .87, .8), mat='plaster_white'):
     """the plaster fell: brown clay and the lattice of split bamboo under it"""
     if S.lod: return
     P = blob(cx, cz, w, h, seed)
-    if S.mid: fan('plaster_ochre', P, y - .012, (.5, .4, .32)); return
-    fan('plaster_ochre', P, y - .003, (.42, .33, .27), (.62, .5, .4)); lip(mat, P, y, 0, .018, .003, .035, .012, wall_); g = rnd('lath', cx, cz); lo, hi = P.min(0), P.max(0); Q = P.mean(0) + (P - P.mean(0)) * .86
-    for ax, step, dy in ((0, .062, .0065), (1, .15, .0095)):       # horizontal strips, then uprights over them, each one cut where the hole ends
+    if S.mid: fan(PLAIN, P, y - .012, np.multiply(CLAY, 1.15)); return
+    fan(PLAIN, P, y, np.multiply(CLAY, .72), np.multiply(CLAY, 1.25)); lip(mat, P, y, -.005, .006, 0, .03, .01, wall_); g = rnd('lath', cx, cz); lo, hi = P.min(0), P.max(0); Q = P.mean(0) + (P - P.mean(0)) * .86
+    for ax, step, dy in ((0, .062, .002), (1, .15, .0045)):       # horizontal strips, then uprights over them, each one cut where the hole ends
         for v in np.arange(lo[1 - ax] + step * .6, hi[1 - ax], step):
             s = [Q[i][ax] + (Q[(i + 1) % len(Q)][ax] - Q[i][ax]) * (v - Q[i][1 - ax]) / (Q[(i + 1) % len(Q)][1 - ax] - Q[i][1 - ax]) for i in range(len(Q)) if (Q[i][1 - ax] - v) * (Q[(i + 1) % len(Q)][1 - ax] - v) < 0]
             if len(s) < 2 or max(s) - min(s) < .06 or g.random() < .14: continue
-            a, b = min(s), max(s); b = b if g.random() < .7 else a + (b - a) * (.4 + .4 * g.random()); j = .012 * (g.random() - .5); p, q = ((a, y - dy, v), (b, y - dy, v + j)) if ax == 0 else ((v, y - dy, a), (v + j, y - dy, b)); beam(p, q, .019, .008, 'tatami', up=(0, -1, 0), ch=0, caps=(0, 0), sides='trl', tint=np.array([.8, .62, .4]) * (.75 + .5 * g.random()), segs=1)
+            a, b = min(s), max(s); b = b if g.random() < .7 else a + (b - a) * (.4 + .4 * g.random()); j = .012 * (g.random() - .5); p, q = ((a, y - dy, v), (b, y - dy, v + j)) if ax == 0 else ((v, y - dy, a), (v + j, y - dy, b)); beam(p, q, .019, .005, PLAIN, up=(0, -1, 0), ch=0, caps=(0, 0), sides='trl', tint=np.array(BAMBOO) * (.75 + .5 * g.random()), segs=1)
 
 
 def crack(pts, y, w=.011, seed=0):
-    """hairline crack that wanders and closes at its end"""
+    """hairline crack that wanders and closes at its end; it lies under the edge of a fallen patch, so it may start in its middle"""
     if S.lod or S.mid: return
     g = rnd('crack', *pts[0], seed); pts = np.asarray(pts, float); P = [pts[0]]
     for a, b in zip(pts, pts[1:]): n = max(2, round(np.linalg.norm(b - a) / .075)); m = np.array([-(b - a)[1], (b - a)[0]]) / np.linalg.norm(b - a); P += [a + (b - a) * i / n + m * (g.random() - .5) * .05 * (i < n) for i in range(1, n + 1)]
-    P = np.array(P); d = unit(np.gradient(P, axis=0)); m = np.stack([-d[:, 1], d[:, 0]], 1); s = w / 2 * (1.1 - np.linspace(0, 1, len(P))) * (.7 + .6 * g.random(len(P))); L, R = P + m * s[:, None], P - m * s[:, None]; Q = np.stack([np.stack([q[:, 0], np.full(len(P), y - .003), q[:, 1]], 1) for q in (R, L)]); grid(WD, Q, Q[..., [0, 2]], sm=0, tint=(.3, .27, .25), ao=0)
+    P = np.array(P); d = unit(np.gradient(P, axis=0)); m = np.stack([-d[:, 1], d[:, 0]], 1); s = w / 2 * (1.1 - np.linspace(0, 1, len(P))) * (.7 + .6 * g.random(len(P))); L, R = P + m * s[:, None], P - m * s[:, None]; Q = np.stack([np.stack([q[:, 0], np.full(len(P), y + .002), q[:, 1]], 1) for q in (R, L)]); grid(WD, Q, Q[..., [0, 2]], sm=0, tint=(.3, .27, .25), ao=0)
 
 
+# the wall lies at y + .005 and the samples of bake() start 12 mm before it: what is thinner than that throws no false shadow round itself
 def mended(cx, cz, w, h, y, seed=0, tint=(1.12, 1.08, .98), mat='plaster_white'):
     """a fresh patch trowelled over an old hole, a little proud and cleaner than its wall"""
     if S.lod: return
-    P = blob(cx, cz, w, h, seed, rough=.12); fan(mat, P, y - .009, np.multiply(tint, .97), tint); S.mid or lip(mat, P, y, 0, .009, .009, .02, .004, np.multiply(tint, .8))
+    P = blob(cx, cz, w, h, seed, rough=.12); fan(mat, P, y - .001 if not S.mid else y - .008, np.multiply(tint, .97), tint); S.mid or lip(mat, P, y, -.005, .0015, .001, .022, .012, np.multiply(tint, .9))
 
 
 def nail(x, z, y, r=.011):
@@ -110,20 +113,20 @@ def mushiko(x0, x1, z0, z1, y, n=7, tint=(.97, .95, .9), mat='plaster_white'):
 
 def downpipe(x, z0, z1, y, top=(.4, -.28), r=.042):
     """thick bamboo that brings the water of the roof down, tied to the wall with rope; top = (dx, dy) where it comes from under the eave"""
-    c = np.array([.95, .82, .52]); n = 4 if S.lod else 5 if S.mid else 8; Y = y - r - .012; P = [(x, Y, z0 + .1), (x, Y, z1)]; sweep('tatami', P, ring(r, n), tint=c * .85, sm=60); a = A(x, Y, z1 - .05); b = A(x + top[0], y + top[1], z1 + .55); sweep('tatami', [a, b], ring(r * .92, n), tint=c * .9, sm=60)
+    c = np.array(BAMBOO) * 1.12; n = 4 if S.lod else 5 if S.mid else 8; Y = y - r - .012; P = [(x, Y, z0 + .1), (x, Y, z1)]; sweep(PLAIN, P, ring(r, n), tint=c * .85, sm=60); a = A(x, Y, z1 - .05); b = A(x + top[0], y + top[1], z1 + .55); sweep(PLAIN, [a, b], ring(r * .92, n), tint=c * .9, sm=60)
     if S.lod: return
-    sweep('tatami', [(x, Y, z0 + .17), (x, Y - .05, z0 + .05)], ring(r * 1.02, n), tint=c * .7, sm=60)
+    sweep(PLAIN, [(x, Y, z0 + .17), (x, Y - .05, z0 + .05)], ring(r * 1.02, n), tint=c * .7, sm=60)
     if S.mid: return
-    for z in np.arange(z0 + .45, z1 - .05, .47): sweep('tatami', [(x, Y, z - .012), (x, Y, z), (x, Y, z + .012)], ring(1, n), scale=[r * 1.0, r * 1.13, r * 1.0], tint=c * .62, sm=60, caps=False)
-    for z in np.arange(z0 + .75, z1 - .2, 1.35): box(x - .075, x + .075, y - .014, y, z - .05, z + .05, tint=1.3, ch=.003); [sweep('straw', [(x - r * 1.4, y - .012, z + q), (x - r * .8, Y - r * 1.05, z + q + .006), (x + r * .8, Y - r * 1.05, z + q - .004), (x + r * 1.4, y - .012, z + q)], ring(.0085, 5), tint=(.8, .68, .48), sm=60, caps=False) for q in (-.018, 0, .018)]
+    for z in np.arange(z0 + .45, z1 - .05, .47): sweep(PLAIN, [(x, Y, z - .012), (x, Y, z), (x, Y, z + .012)], ring(1, n), scale=[r * 1.0, r * 1.13, r * 1.0], tint=c * .62, sm=60, caps=False)
+    for z in np.arange(z0 + .75, z1 - .2, 1.35): box(x - .075, x + .075, y - .014, y, z - .05, z + .05, tint=1.3, ch=.003); [sweep(PLAIN, [(x - r * 1.4, y - .012, z + q), (x - r * .8, Y - r * 1.05, z + q + .006), (x + r * .8, Y - r * 1.05, z + q - .004), (x + r * 1.4, y - .012, z + q)], ring(.0085, 5), tint=ROPE, sm=60, caps=False) for q in (-.018, 0, .018)]
     [rod((x + dx, Y - .06, z0 + .06), (x + dx * 1.3, Y - .062, z0 - l), .013 - .003 * i, 'snow_cap', n=5, tint=(.8, .92, 1.05), r1=.002) for i, (dx, l) in enumerate(((0, .12), (.024, .07)))]
 
 
-def ladder_on_hooks(x0, x1, z, y, w=.36, tint=(1.75, 1.45, 1.1)):
+def ladder_on_hooks(x0, x1, z, y, w=.36, tint=(2.4, 2.2, 1.95)):
     """the ladder of the snow days, lying on two iron hooks under the eave"""
     Y = y - .052
     for q in (0, w): beam((x0, Y, z + q), (x1, Y, z + q + .012), .042, .05, WD, tint=tint, segs=1)
-    n = round((x1 - x0) / (.9 if S.lod else .3)); [beam((x, Y, z), (x, Y, z + w), .03, .03, WD, up=(0, -1, 0), ch=0, caps=(0, 0), tint=np.multiply(tint, .85 if i % 5 else 1.4), segs=1) for i, x in enumerate(np.linspace(x0 + .16, x1 - .16, n))]
+    n = round((x1 - x0) / (.9 if S.lod else .3)); [beam((x, Y, z), (x, Y, z + w), .036, .036, WD, up=(0, -1, 0), ch=0, caps=(0, 0), tint=np.multiply(tint, .85 if i % 5 else 1.4), segs=1) for i, x in enumerate(np.linspace(x0 + .16, x1 - .16, n))]
     if S.lod or S.mid: return
     for x in (x0 + (x1 - x0) * .2, x0 + (x1 - x0) * .78): sweep(IRON, [(x, y, z + .02), (x, y - .03, z - .036), (x, y - .086, z - .036), (x, y - .09, z + .045)], ring(.011, 5), tint=(.75, .6, .5), sm=60); box(x - .03, x + .03, y - .008, y, z - .02, z + .1, IRON, ch=0, tint=(.7, .55, .45))
     loaf([(x0 + .02, Y, z + w + .026), (x1 - .02, Y, z + w + .037)], .045, .035, seed=x0, over=.004)
@@ -136,10 +139,10 @@ def pegs(x0, x1, z, y, things=('coil', 'sickle', 'hat')):
     for i, k in enumerate(things):
         x = x0 + (x1 - x0) * (i + .5) / len(things); rod((x, y - .02, z), (x, y - .085, z + .02), .012, WD, n=5, tint=1.7)
         if k == 'coil':
-            for j in range(1 if S.mid else 3): t = np.linspace(0, 2 * math.pi, 11 if S.mid else 17); sweep('straw', np.stack([x + (.115 + .012 * j) * np.sin(t), y - .035 - .014 * j + 0 * t, z - .135 - .008 * j + (.15 + .01 * j) * np.cos(t)], 1), ring(.013, 4 if S.mid else 5), tint=np.array([.95, .8, .55]) * (.8 + .12 * j), sm=60, caps=False)
+            for j in range(1 if S.mid else 3): t = np.linspace(0, 2 * math.pi, 11 if S.mid else 17); sweep(PLAIN, np.stack([x + (.115 + .012 * j) * np.sin(t), y - .035 - .014 * j + 0 * t, z - .135 - .008 * j + (.15 + .01 * j) * np.cos(t)], 1), ring(.013, 4 if S.mid else 5), tint=np.array(ROPE) * (.95 + .12 * j), sm=60, caps=False)
         if k == 'sickle': rod((x, y - .05, z + .03), (x + .02, y - .05, z - .36), .013, WD, n=5, tint=1.9); t = np.linspace(0, 1, 6); s = np.stack([np.stack([x + .02 - .2 * t, np.full(6, y - .05), z - .34 - .07 * np.sin(t * 2.4) + o * (1 - t * .85)], 1) for o in (-.028, .012)]); grid(IRON, s, s[..., [0, 2]], tint=1.9, sm=0, flip=True)
         if k == 'hat':
-            with at((x, y - .012, z - .16), rx=90): lathe('straw', [(.2, 0), (.15, .03), (.06, .066), (.001, .078)], n=8 if S.mid else 14, tint=np.array([(.85, .7, .48), (1.05, .88, .6), (1.1, .92, .62), (.7, .55, .4)]), sm=60)
+            with at((x, y - .012, z - .16), rx=90): lathe(PLAIN, [(.205, 0), (.2, .006), (.165, .022), (.125, .042), (.08, .062), (.035, .079), (.001, .083)], n=8 if S.mid else 14, tint=np.array([(.3, .21, .11), (.62, .46, .26), (.42, .3, .16), (.64, .48, .27), (.44, .32, .17), (.62, .46, .26), (.3, .21, .11)]), sm=60)
 
 
 # ------------------------------------------------------------------------------------------------ the wall

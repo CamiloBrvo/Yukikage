@@ -32,7 +32,7 @@ def nest(X, Y, seed=0):
     n = 12 if S.lod else 44; a = np.arange(n) / n * TAU; c, s = np.cos(a), np.sin(a); e = .28; ux, uy = np.sign(c) * np.abs(c) ** e, np.sign(s) * np.abs(s) ** e; w = wob(c * 2.2 + seed, s * 2.2, seed); w2 = wob(c * 5 + seed, s * 5, seed + 3)
     R = [(-.30, .012, .26, 0), (-.12, .012, .28, 0), (-.02, .014, .36, .2), (.035, .036, .62, .5), (.085, .062, .95, 1), (.15, .058, 1., 1), (.23, .024, 1., .7), (.32, -.03, 1., .2)] if not S.lod else [(-.2, .012, .28, 0), (0, .016, .4, 0), (.10, .055, 1., .6), (.28, -.03, 1., 0)]
     P = np.array([np.c_[ux * (X + d + k * .05 * w), uy * (Y + d + k * .05 * w), z + k * (.022 * w + .010 * w2)] for d, z, t, k in R]); T = np.array([np.outer(np.ones(n), A(t, t * (1 + .06 * (1 - t)), t * (1 + .16 * (1 - t)))) for d, z, t, k in R])
-    grid('snow_cap', P, wrap=True, sm=80, tint=T, ao=.25); c0 = P[0]; add('snow_cap', np.r_[[A(0, 0, .012)], c0], [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)], sm=80, tint=T[0][0], ao=.25)
+    grid('snow_cap', P, wrap=True, flip=True, sm=80, tint=T, ao=.25); c0 = P[0]; add('snow_cap', np.r_[[A(0, 0, .012)], c0], [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)], sm=80, tint=T[0][0], ao=.25)
 
 
 # ------------------------------------------------------------------------------------------------ travel

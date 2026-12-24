@@ -94,7 +94,7 @@ def log(p, q, r, bow=.1, tint=1.2, n=8, seed=0):
 def side_farm(rz, a, b, y, zf, zt, win):
     """ochre earth walls: the frame, the window and the collision stay in minka_a()"""
     OC = 'plaster_ochre'; P = (a, a + 1.95, b - 1.95, b); B = y - .03; q = rz < 0; weathered(a, b, zf, 1.45, y, seed=rz, fresh=(4,) if q else (17, 18)); bays(P, 1.45, zt, y, ((1.02, .97, .9), (.86, .83, .8), (1.1, 1.06, 1.)) if q else ((.86, .84, .82), (1.08, 1.04, .98), (.97, .93, .86)), ((a + .6, zt, .2, 1.6, .3), (win[0] + .05, win[2], .07, .4, .4), (win[1] - .05, win[2], .07, .4, .4), (b - .9, zt, .14, 1.3, .3)), win, OC)
-    if q: fallen(b - .95, 2.15, .7, .55, y, 41, (1.05, 1., .92), OC); crack([(b - .7, 2.4), (b - .5, 2.8), (b - .75, 3.2)], y); mended(a + .95, 2.3, .8, .6, y, 42, (1.3, 1.22, 1.08), OC); pegs(a + .4, a + 1.5, 1.2, B, ('sickle', 'coil', 'hat')); nailed(b - 1.5, b - .6, (.5, .7), B, 11)
+    if q: crack([(b - 1.05, 1.62), (b - .95, 2.1), (b - .7, 2.4), (b - .5, 2.8), (b - .75, 3.2)], y); mended(a + .95, 2.3, .8, .6, y, 42, (1.3, 1.22, 1.08), OC); pegs(a + .4, a + 1.5, 1.2, B, ('sickle', 'coil', 'hat')); nailed(b - 1.5, b - .6, (.5, .7), B, 11)
     else: fallen(a + 1.0, 2.0, .6, .5, y, 43, (1.05, 1., .92), OC); crack([(a + 1.2, 2.25), (a + 1.45, 2.7), (a + 1.3, 3.2)], y); mended(b - 1.0, 2.5, .75, .7, y, 44, (1.3, 1.22, 1.08), OC); ladder_on_hooks(-1.2, 1.35, .92, B); nailed(a + .4, a + 1.2, (.45, .64), B, 12)
 
 

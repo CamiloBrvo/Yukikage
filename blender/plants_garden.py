@@ -169,19 +169,29 @@ def dwarfpine(lod, seed=151):
             if k % (4, 6)[lod] == 1: pat(sn, p + d * s * .60, rng.uniform(.05, .13), rng, w(p[2] + .2) + .06, .42)
         pat(sn, A([x, y, h * .90]), rx * .38, rng, .1, .34, 9)
     drift(sn, 1.2, .04, rng, (16, 10)[lod], ry=1.0); return out(g, sn)
+MOUNDS = [((-.30, .12), .66, .56, .135, .4), ((.52, -.20), .46, .38, .105, 1.9), ((.10, .62), .34, .26, .07, 2.8)]          # centre, radii, height, yaw
 def moss(lod, seed=161):
-    """cushions of moss showing through the snow, with tiny ferns and stalks"""
-    if lod == 2: rng = np.random.default_rng(seed); g, sn = G(), K.Buf(); [dome(g, 'moss', pol(k * GA) * .62 * math.sqrt(k / 6), .34, .28, .15 - .012 * k, SN, 0, 7, 2, k, seed=k) for k in range(6)]; [pat(sn, pol(k * GA) * .60 * math.sqrt(k / 6) + UP * .11, .15, rng, 0., .24, 7) for k in range(6)]; return out(g, sn)
-    rng = np.random.default_rng(seed); g, sn = G(), K.Buf(); n = (22, 13)[lod]; g.ym = .30; C = []
-    for k in range(n):
-        a, o = disc(rng, .92, k, n); r = rng.uniform(.13, .32) * lerp(1.15, .75, o / .92); h = r * rng.uniform(.40, .62); c = pol(a) * o; C.append((c, r, h)); dome(g, 'moss', c - UP * .02, r, r * rng.uniform(.75, .95), h, mix(['e8e4d8', 'd0d8c0', 'e0d4b0', 'c0d0c4'], rng) * A([1.05, .95, 1.1]), 0., (14, 9)[lod], (5, 3)[lod], rng.uniform(0, 6), .07, k, -.2, rng.uniform(.6, .95), .35, .45)
+    """three low mounds of moss that run into one another. Their rim sinks under the snow at a flat angle and wanders; snow lies on the tops and creeps up from the edge, moss shows on the flanks between"""
+    rng = np.random.default_rng(seed); g, sn = G(.30), K.Buf()
+    def height(x, y, grow=1.):
+        h = np.zeros_like(x)
+        for (cx, cy), a, b, z, w in MOUNDS: u, v = x - cx, y - cy; p, q = (u * math.cos(w) + v * math.sin(w)) / a, (v * math.cos(w) - u * math.sin(w)) / b; t = np.arctan2(q, p); r = np.sqrt(p * p + q * q) / (1 + .13 * np.sin(3 * t + w * 5) + .08 * np.sin(5 * t + w * 9) + .05 * np.sin(9 * t + w)) / grow; h = np.maximum(h, 0) + z * np.clip(1 - r * r, -.35, 1) * (h <= 0) + np.where(h > 0, z * np.clip(1 - r * r, 0, 1) * .5, 0)
+        return h
+    n = (42, 18, 9)[lod]; ax = np.linspace(-1.06, 1.06, n); X, Y = np.meshgrid(ax, ax); jit = (ax[1] - ax[0]) * .28; X = X + rng.uniform(-jit, jit, X.shape); Y = Y + rng.uniform(-jit, jit, Y.shape); P2 = np.stack([X, Y, X * 0], -1).reshape(-1, 3); nz = lambda f, s: K.vnoise(P2, f, s).reshape(X.shape)
+    base = height(X, Y); lump = .5 + .5 * nz(7., 3); Zm = base * (.80 + .34 * lump) - .012 + .010 * nz(16., 5) * (base > .01)
+    cover = T.sstep(.55, .95, base / .135 + .34 * nz(2.6, 8) + .16 * nz(6.5, 9)); rim = T.sstep(.34, .10, base / .135 + .22 * nz(3.1, 11) + .12 * nz(8., 12)); k = np.maximum(cover, rim); Zs = np.where(k > .02, np.maximum(Zm, -.02) + .034 * np.sqrt(np.clip(k, 0, 1)) - .012, Zm - .03); Zs = np.where(base < -.0, -.03 + .03 * np.clip(1 + base / .03, 0, 1), Zs)
+    def sheet(Z, keep):
+        V = np.stack([X, Y, Z], -1).reshape(-1, 3); q = np.arange(n * n).reshape(n, n); a, b, c, d = (q[:-1, :-1].ravel(), q[:-1, 1:].ravel(), q[1:, 1:].ravel(), q[1:, :-1].ravel()); F = np.vstack([np.stack([a, b, c], 1), np.stack([a, c, d], 1)]); N = K.vnormals(V, F); F = F[keep.ravel()[F].any(1)]; vid, inv = np.unique(F, return_inverse=True); return V[vid], inv.reshape(-1, 3), N[vid], vid
+    V, F, N, vid = sheet(Zm, base > .004); tone = lerp(A([.80, .84, .72]), A([1.18, 1.10, .86]), np.clip(lump.ravel()[vid] + .25 * nz(2., 4).ravel()[vid], 0, 1)[:, None]); uv = V[:, :2] / 2.2 + .5; g.add(V, F, X_moss(uv), N, tone * lerp(.62, 1.05, np.clip(base.ravel()[vid] / .10, 0, 1))[:, None], 0.)
+    V, F, N, vid = sheet(Zs, (k > .02) & (base > -.03)); sn.add(V, F, V[:, :2] / 4, unit(N + UP * .25), K.SNOWC(N), 0.)
     if lod == 0:
-        for k in range(190): c, r, h = C[rng.integers(n)]; a = rng.uniform(0, TAU); o = rng.uniform(.1, .92); p = c + pol(a) * r * o + UP * (h * math.sqrt(1 - o * o) - .02); L = rng.uniform(.035, .075); red = k % 3 == 0; P.stick(g, [p, p + unit(UP + pol(a) * .3) * L], .0012, .0009, [hx('6a7a2c'), hx('a85a2c' if red else '9ab04a')], lambda t: t * .1); red and P.berry(g, p + unit(UP + pol(a) * .3) * L, .0042, hx('b8703a'), .1)
-        for k in range(7):
-            c, r, h = C[(k * 3) % n]; p = c + pol(k * 2.) * r * .8
-            for i in range(5): blade(g, 'bracken', p, pol(k + i * 1.25, .7), .16, .10, A([.42, .95, .40]) * rng.uniform(.8, 1.1), .1, droop=.6, seg=1)
-    for k in range((15, 9)[lod]): c, r, h = C[(k * 7 + 1) % n]; pat(sn, c + pol(k * 2.4) * r * .5 + UP * h * .74, r * rng.uniform(.30, .58), rng, 0., .24, 10)
+        bare = np.argwhere((base > .02) & (k < .15)); spot = lambda: A([X[tuple(c := bare[rng.integers(len(bare))])], Y[tuple(c)], Zm[tuple(c)]])
+        for j in range(70): p = spot(); a = rng.uniform(0, TAU); L = rng.uniform(.025, .055); red = j % 3 == 0; P.stick(g, [p, p + unit(UP + pol(a) * .3) * L], .0012, .0009, [hx('6a7a2c'), hx('a85a2c' if red else '9ab04a')], lambda t: t * .1); red and P.berry(g, p + unit(UP + pol(a) * .3) * L, .0042, hx('b8703a'), .1)
+        for j in range(4):
+            p = spot()
+            for i in range(5): blade(g, 'bracken', p, pol(j * 2. + i * 1.25, .7), .15, .09, A([.42, .95, .40]) * rng.uniform(.8, 1.1), .1, droop=.6, seg=1)
     return out(g, sn)
+def X_moss(uv): return X.uv('moss', np.clip(uv[:, 0], .02, .98), np.clip(uv[:, 1], .02, .98))
 
 # ---------------------------------------------------------------- walls
 def ivy(lod, seed=171, W=1.18, H=2.1):

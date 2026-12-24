@@ -1,6 +1,6 @@
 """Katana: draw, sheathe, guard, cuts, defence, wounds. Every cut starts from the hips; the blade follows, the settle is a held zanshin."""
 from anim_kit import *
-from anim_clips_move import REST_POSE, step, pivot
+from anim_clips_move import REST_POSE, step, pivot, sprint, SPR_T
 
 S2 = lambda pos, blade, edge: dict(two=(1,), **sword(pos, blade, edge))
 GUARD = fit(P(STAND, hp=(0, -.02, -.105), hr=(4, 14, 0), sp=(5, -9, 0), hd=(1, 0, 0), fl=(.13, -.27, 0, 30, 9, 0, 0), fr=(-.10, .24, 0, -4, 0, 0, 0), kl=(6,), kr=(6,), gl=(1.,), gr=(1.,), re=(-.62, -.45, -.65), le=(.55, -.35, -.75), cl=(-2, 4), cr=(-2, 4), lp=(.1, .2, .9), lw=(0,), **S2((-.025, .345, .985), (.05, .90, .43), (0, .43, -.90))), roll=0)
@@ -23,6 +23,11 @@ def c_run(t, T=19 / 30, V=4.2):
     u = t / T; d = .33; st = V * T * d; s = lambda x, k=1: cs(u, k, x); mid = d / 2 + .015; f = lambda q, m: step(q, d, st, (m * .055, -.075), m, .25, strike=-7, off=56, fold=52, yaw=5 * m, heeloff=.42, flat=.2); w = .012 * s(mid + .08, 2)
     return P(GUARD, hp=(.012 * s(mid), 0, -.075 - .032 * s(mid, 2)), hr=(9 + 2 * sn(u, 2, mid), -7 * s(0), -2.5 * s(mid)), sp=(8 - 2 * sn(u, 2, mid + .03), -4 + 13 * s(.04), 3 * s(mid)), hd=(4, 0, 0), fl=f(u, 1), fr=f(u + .5, -1), two=(0,), gl=(.6,), re=(-.75, -.6, -.2), cr=(2, 5 * s(.03)), cl=(2, -5 * s(.03)),
         al=(-6 - 27 * s(.04), 20, 24 - 6 * s(.06), 66 - 16 * s(.10), 22, 4 - 7 * s(.16), 0), **sword((-.37 + .02 * s(.1), .13 + .10 * s(.06), .885 + 1.4 * w), (-.34 + .10 * s(.1), .80, -.42 + .10 * s(.12)), (-.10, -.40, -.90)))
+
+def c_sprint(t):
+    """flat out with the sword drawn: the legs, the lean and the left arm of the sprint; the right arm of c_run, quieter still, keeps the blade low in front on the right"""
+    u = t / SPR_T; s = lambda x, k=1: cs(u, k, x); w = .010 * s(.20, 2)
+    return P(sprint(t), gr=(1.,), re=(-.75, -.6, -.2), cr=(2, 4 * s(.03)), sp=(11.25 - 2.2 * sn(u, 2, .1425), 11 * s(.03) - 2, 2.4 * s(.12)), **sword((-.36 + .015 * s(.1), .19 + .08 * s(.06), .835 + w - .036 * s(.1225, 2)), (-.42 + .10 * s(.1), .80, -.42 + .11 * s(.12)), (-.10, -.40, -.90)))
 
 
 # ------------------------------------------------------------------ draw and sheathe
@@ -156,7 +161,7 @@ DF = Keys([(0, GUARD), (.10, P(add(GUARD, hp=(0, .10, .0), hr=(6, 4, 0), sp=(-24
     (1.14, P(FACE, hp=(0, .24, -.66), hr=(56, 0, 0), sp=(16, 0, 0), hd=(66, -10, 0), al=(40, 60, 0, 60, -30, 0, 0), ar=(10, 30, -20, 30, 0, 0, 0))), (1.30, FACE), (1.38, add(FACE, hp=(0, 0, .014), hr=(-2, 0, 0))), (1.48, FACE), (1.9, FACE)], lag=dict(hd=.04, al=.04, ar=.05))
 
 clip('draw', .8, draw, events=[(.02, 'hand'), (.28, 'grab'), (.51, 'drawn')]); clip('sheathe', 1.3, sheathe, events=[(.15, 'chiburi'), (.74, 'insert'), (1.06, 'sheathed')])
-clip('c_idle', 2.6, c_idle, True); clip('c_walk', 16 / 30, c_walk, True, 1.7, [(.02, 'step_r'), (.29, 'step_l')]); clip('c_back', 16 / 30, c_back, True, 1.5, [(.02, 'step_l'), (.29, 'step_r')]); clip('c_left', 16 / 30, c_left, True, 1.5, [(.02, 'step_l'), (.29, 'step_r')]); clip('c_right', 16 / 30, c_right, True, 1.5, [(.02, 'step_r'), (.29, 'step_l')]); clip('c_run', 19 / 30, c_run, True, 4.2, [(.02, 'step_l'), (.337, 'step_r')])
+clip('c_idle', 2.6, c_idle, True); clip('c_walk', 16 / 30, c_walk, True, 1.7, [(.02, 'step_r'), (.29, 'step_l')]); clip('c_back', 16 / 30, c_back, True, 1.5, [(.02, 'step_l'), (.29, 'step_r')]); clip('c_left', 16 / 30, c_left, True, 1.5, [(.02, 'step_l'), (.29, 'step_r')]); clip('c_right', 16 / 30, c_right, True, 1.5, [(.02, 'step_r'), (.29, 'step_l')]); clip('c_run', 19 / 30, c_run, True, 4.2, [(.02, 'step_l'), (.337, 'step_r')]); clip('c_sprint', SPR_T, c_sprint, True, 6.6, CLIPS['sprint']['events'] and [(e['t'], e['name']) for e in CLIPS['sprint']['events']])
 def cut(name, dur, fn, root, sw, h0, h1, cancel, *more): clip(name, dur, fn, root=root, events=sorted([(sw, 'swing'), (h0, 'hit_start'), (h1, 'hit_end'), (cancel, 'cancel'), *more]))
 cut('attack1', .75, A1, A1R, .17, .23, .34, .46, (.26, 'step_r')); cut('attack2', .75, A2, A2R, .17, .23, .34, .46, (.26, 'step_r')); cut('attack3', 1.0, A3, A3R, .24, .29, .44, .66, (.35, 'step_r')); cut('heavy', 1.3, HV, HVR, .53, .57, .70, .95, (.47, 'step_l'), (.62, 'step_r'))
 cut('e_attack1', 1.25, E1, E1R, .57, .63, .76, 1.0, (.68, 'step_r')); cut('e_attack2', 1.4, E2, E2R, .68, .72, .86, 1.12, (.74, 'step_r')); cut('finisher', 2.1, FN, FNR, .48, .52, .68, 1.85, (.52, 'step_r'), (.66, 'step_l'), (1.46, 'chiburi'))
